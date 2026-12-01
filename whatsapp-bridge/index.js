@@ -78,6 +78,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   downloadMediaMessage,
 } = baileys;
 
@@ -194,21 +195,45 @@ function pushInbound(event) {
 }
 
 // ── Baileys connection ───────────────────────────────────────────────────────
+// The WhatsApp Web version the bridge says it is. WhatsApp keeps a connection that is already
+// open, but refuses a NEW one from a client it finds too old, with code 405 ("Method Not
+// Allowed"): nothing links and nothing reconnects until the version is current again. Baileys'
+// own list (fetchLatestBaileysVersion, its repository's baileys-version.json) stopped moving in
+// July 2026 at 2.3000.1043857760, and on 1 Dec 2026 every reconnect after a restart was refused
+// with 405. So the version is read from WhatsApp Web itself (the client_revision in
+// web.whatsapp.com/sw.js), then Baileys' list, then its built-in default. It is kept for 30
+// minutes, and read again after a 405.
+let knownVersion = null;
+let knownAt = 0;
+async function waVersion() {
+  if (knownVersion && Date.now() - knownAt < 30 * 60 * 1000) return knownVersion;
+  let version;
+  try {
+    const web = await fetchLatestWaWebVersion();
+    if (web && web.isLatest && Array.isArray(web.version)) version = web.version;
+    else info('WhatsApp Web version not read: ' + ((web && web.error && web.error.message) || 'no answer'));
+  } catch (e) {
+    info('WhatsApp Web version not read: ' + e.message);
+  }
+  if (!version) {
+    try {
+      version = (await fetchLatestBaileysVersion()).version;
+    } catch (e) {
+      info("Baileys' version list not read: " + e.message);
+    }
+  }
+  if (version) {
+    knownVersion = version;
+    knownAt = Date.now();
+    info('Using WhatsApp Web version ' + version.join('.'));
+  }
+  return version;  // undefined: Baileys' built-in default
+}
+
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
 
-  // Pin to whatever WA-Web version Baileys' fetchLatestBaileysVersion()
-  // resolves to.  Without this WhatsApp's servers reject the handshake with
-  // code 405 ("Method Not Allowed") and the bridge never reaches the QR
-  // phase.
-  let version;
-  try {
-    const fetched = await fetchLatestBaileysVersion();
-    version = fetched.version;
-    log('Using WA-Web version', version.join('.'), 'isLatest=', fetched.isLatest);
-  } catch (e) {
-    log('fetchLatestBaileysVersion failed, using Baileys default:', e.message);
-  }
+  const version = await waVersion();
 
   sock = makeWASocket({
     version,
@@ -255,6 +280,7 @@ async function connect() {
         process.exit(1);
       } else {
         connectionStatus = 'connecting';
+        if (code === 405) knownVersion = null;  // refused as too old: read the version again
         info(`Connection closed (code=${code ?? 'n/a'}). Reconnecting in 2s…`);
         setTimeout(() => connect().catch((e) => info('reconnect failed: ' + e.message)), 2000);
       }
