@@ -21,7 +21,7 @@ RUN git clone --depth 1 --branch ${GOGCLI_REF} https://github.com/steipete/gogcl
 # and npm out of the matching Debian release keeps the glibc the same and needs
 # no third-party apt repository. Bump the tag deliberately; the signature's
 # "schema" moves with it (lionclaw_docker._container_signature).
-FROM node:24.22.3-bookworm-slim AS node-runtime
+FROM node:26.13.1-bookworm-slim AS node-runtime
 
 
 FROM debian:bookworm-slim
