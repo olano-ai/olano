@@ -144,7 +144,7 @@ dependencies = [
     "aiosqlite>=0.20.0",
     # Web tools (Phase 1)
     "tavily-python>=0.8.5",
-    "firecrawl-py>=4.57.0",
+    "firecrawl-py>=4.59.0",
     # Pinned to the 1.56.x line: its bundled Chromium build (1194) matches the
     # browsers pre-baked into the managed/CI image, so the dashboard E2E suite
     # (tests/e2e, `make test-e2e`) runs without a network browser download.
@@ -164,7 +164,7 @@ dependencies = [
     # Dashboard REST API (Phase 6)
     "fastapi>=0.165.0",
     "uvicorn>=0.54.0",
-    "sse-starlette>=3.7.0",
+    "sse-starlette>=3.7.1",
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
     # deployment-settings Ed25519 verification all import it directly.

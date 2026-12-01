@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -2085,7 +2085,7 @@ wheels = [
 
 [[package]]
 name = "firecrawl-py"
-version = "4.57.0"
+version = "4.59.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -2097,9 +2097,9 @@ dependencies = [
     { name = "requests" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/22/41/66a35172924c175eddda06f2aa125a0136100e7137784b0427ccd24f9e9c/firecrawl_py-4.57.0.tar.gz", hash = "sha256:df270015fd7db613b058386ba32b7b21d80f28a339fa56a120342ea9bdd133ca", size = 283054, upload-time = "2026-11-12T15:19:04.707Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/78/c0/fd561a4e0bdb152b75a3ac87b19d6ab74c22c5018dbc3f04dc7450afa962/firecrawl_py-4.59.0.tar.gz", hash = "sha256:9423ed8530ed36f42f874bb067fe4f3b060a7c38ce8150bbd9f07bbe7b7f4c23", size = 167583, upload-time = "2026-11-27T20:51:39.864Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e8/6e/8497fecd42aea1e3ada996bc56a146fbf133d0b87f81d85d594598f81fe6/firecrawl_py-4.57.0-py3-none-any.whl", hash = "sha256:3f21227eb97fc7dabbc33c6637e3544aa7febb613fc312d4e6cc9bb30367733d", size = 346258, upload-time = "2026-11-12T15:19:02.84Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/51/7f6934ed14c027174efa54d4ce250742d74334bb425f7b16f703f2f0f91d/firecrawl_py-4.59.0-py3-none-any.whl", hash = "sha256:312fdc7e35993bcd31342b9a7d35a81eccf9faaec4392fe90ae0d273951ff944", size = 182425, upload-time = "2026-11-27T20:51:38.353Z" },
 ]
 
 [[package]]
@@ -5160,7 +5160,7 @@ requires-dist = [
     { name = "facebook-business", specifier = ">=27.0.1" },
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "fastembed", specifier = ">=0.9.1" },
-    { name = "firecrawl-py", specifier = ">=4.57.0" },
+    { name = "firecrawl-py", specifier = ">=4.59.0" },
     { name = "google-api-python-client", specifier = ">=2.202.0" },
     { name = "google-auth-httplib2", specifier = ">=0.4.4" },
     { name = "google-auth-oauthlib", specifier = ">=1.5.0" },
@@ -5250,7 +5250,7 @@ requires-dist = [
     { name = "segno", specifier = ">=1.6.0" },
     { name = "simple-salesforce", specifier = ">=1.12.11" },
     { name = "slack-sdk", specifier = ">=3.48.0" },
-    { name = "sse-starlette", specifier = ">=3.7.0" },
+    { name = "sse-starlette", specifier = ">=3.7.1" },
     { name = "stripe", specifier = ">=17.1.0" },
     { name = "tavily-python", specifier = ">=0.8.5" },
     { name = "tenacity", specifier = ">=8.3.0" },
@@ -7742,16 +7742,16 @@ wheels = [
 
 [[package]]
 name = "sse-starlette"
-version = "3.7.0"
+version = "3.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", version = "4.14.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
     { name = "anyio", version = "4.15.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
     { name = "starlette" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/43/a232e3cd804293bd4f6d01e8895bc0f6f83ea148d712baf9d783c7d93d23/sse_starlette-3.7.0.tar.gz", hash = "sha256:326416da2ab52e9a41b3f409d3ff897eda45aa68c9f3b7b17d0913aab8d219c3", size = 43869, upload-time = "2026-11-07T11:15:49.389Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/12/c0/eb8c9eec5c0e29ce2a1c4d4654ddfb06c77b52b4db63ab40226198456be6/sse_starlette-3.7.1.tar.gz", hash = "sha256:9a8256e3e80a0fdc8d1dec14f2bb0b3f304c99f23a6d4d26c61ff50145761597", size = 45764, upload-time = "2026-11-22T19:19:59.535Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/11/25cabac0a24fa76f58637d8671b549c90d818d69d26beecf0c59a3b186e0/sse_starlette-3.7.0-py3-none-any.whl", hash = "sha256:f1d3136caa12d129284fca3d2ded79bc9af943320b6472712955fea52a6d3eea", size = 18432, upload-time = "2026-11-07T11:15:47.86Z" },
+    { url = "https://files.pythonhosted.org/packages/78/4d/6b0380b7dbb965b84c3368c0bfd85aa6ba1b9b825e9b8f42b8643efbab11/sse_starlette-3.7.1-py3-none-any.whl", hash = "sha256:c1bb3af0508c6c24cd4ab6257047654bbec01456a424bed36b36e8020cd7a37f", size = 18969, upload-time = "2026-11-22T19:19:58.344Z" },
 ]
 
 [[package]]
