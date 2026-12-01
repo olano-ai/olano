@@ -11,7 +11,7 @@ characters).
 Olano is the mobile app for Olano, a platform where a business runs AI agents on its own Olano deployment (a server at its own address, e.g. acme.olano.run). The app is a native client for that deployment: it signs in with the account the person already has there. It cannot create accounts, and it contains no purchases.
 
 HOW TO REVIEW
-1. On the first screen, tap "Try the demo". The app opens a demo deployment we run for review, with sample agents, already signed in as a demo member. No address or password is needed.
+1. On the first screen, tap "Try the demo". The app opens a demo deployment we run for review, with sample agents, already signed in as a demo member. No address or password is needed. The "Before you start" screen comes next: it discloses that what you send goes to that deployment and to the AI models (which may be third-party AI providers) its operator chose, and asks you to accept the App Terms of Use. Tap "Agree and continue".
 2. Chats: tap an agent, send a message, watch the reply stream in with the steps the agent takes. Try a photo (camera or library) and a voice note (hold the microphone).
 3. Cortex: the agents' ideas and projects; open one, promote or discard it.
 4. Inbox: approvals and alerts from the deployment.
@@ -26,10 +26,12 @@ NOTES
 - Guideline 4.2: the app is its own native interface (tab bar, stack navigation, swipe back, pull to refresh, haptics, widgets, Siri intents, a share extension), not a website in a wrapper; it never loads the deployment's web pages.
 - Guideline 5.1.1(v): the app does not support account creation. Accounts are created by each deployment's administrator in its web dashboard, which is also where accounts and their data are deleted.
 - Guideline 2.3.1: the demo entry is visible to every user permanently. A small public configuration file can hide it or point it at another demo server; it cannot enable any feature.
+- Guideline 5.1.2(i): before anything can be sent, a "Before you start" screen discloses that content goes to the deployment and may be processed by third-party AI providers chosen by its operator, and nothing is sent until the person taps "Agree and continue". The app does not choose or name the providers: each deployment's operator configures its own models, outside the app. The same disclosure is in the privacy policy.
+- Guideline 1.2: the App Terms of Use (accepted on that screen, https://olano.ai/app-terms) prohibit objectionable content. Every AI reply can be reported (press and hold it, Report): the report goes to the deployment's administrators and, with the reply's text, to us, and we act on reports for the deployments we run within 24 hours. Contact details: https://olano.ai/support.
 - Generative AI: replies come from the AI models the deployment's owner configured. The demo's agents run on an inexpensive model with conservative instructions; each visitor has a separate account that sees only its own conversations and is deleted with them after a day, and nothing in the demo reaches the outside world.
 - Push notifications, the camera, the microphone, speech recognition, Face ID and the photo library are requested only when the person uses the feature that needs them.
 - Encryption: standard HTTPS only (ITSAppUsesNonExemptEncryption is false).
-- The app talks only to the deployment the person chose, plus Apple's speech recognition when on-device transcription is unavailable and our push relay. No analytics, advertising or tracking.
+- The app talks only to the deployment the person chose, plus Apple's speech recognition when on-device transcription is unavailable, our push relay, our public configuration file and, when the person reports a reply, our report endpoint. No analytics, advertising or tracking.
 
 Contact: support@olano.ai
 ```
@@ -45,7 +47,7 @@ of instructions:
 - **Any other information required to access your app**:
 
 ```
-No credentials are needed: on the first screen tap "Try the demo" and the app opens our demo deployment, signed in, with sample agents. To use the credentials above instead, type demo.olano.run in the address field, tap Continue, then sign in. The app is a client for a business's own Olano server; it cannot create accounts.
+No credentials are needed: on the first screen tap "Try the demo" and the app opens our demo deployment, signed in, with sample agents; tap "Agree and continue" on the "Before you start" screen (the App Terms of Use and the AI disclosure). To use the credentials above instead, type demo.olano.run in the address field, tap Continue, then sign in. The app is a client for a business's own Olano server; it cannot create accounts.
 ```
 
 - **Is this login information reusable?** Yes (the account itself is kept;

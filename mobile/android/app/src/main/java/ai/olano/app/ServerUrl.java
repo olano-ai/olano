@@ -30,6 +30,22 @@ final class ServerUrl {
     }
 
     /**
+     * Where a person's report of an AI reply goes, besides the deployment
+     * (src/chat/olanoReport.ts, OLANO_REPORTS_URL): POST only, never with
+     * cookies. The iOS twin is {@code OlanoHttpPlugin.appReportsURL}.
+     */
+    static final String APP_REPORTS_URL = "https://cloud.olano.ai/api/v1/mobile/reports";
+
+    /**
+     * The two Olano Cloud requests the app makes off the saved deployment, each
+     * one exact method and URL: the config read and a reply report. Both are
+     * public and sent without cookies.
+     */
+    static boolean isOlanoCloud(String url, String method) {
+        return isAppConfig(url, method) || ("POST".equals(method) && APP_REPORTS_URL.equals(url));
+    }
+
+    /**
      * @param raw what the page passed to {@code OlanoShell.setServer({ url })}
      * @param allowHttp true only in debug builds, for a deployment on the local network
      * @return the normalised origin

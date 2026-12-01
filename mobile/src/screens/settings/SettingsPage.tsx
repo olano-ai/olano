@@ -29,11 +29,14 @@ import {
 import {
   alarmOutline,
   chatbubbleEllipsesOutline,
+  documentTextOutline,
   folderOpenOutline,
+  helpCircleOutline,
   lockClosedOutline,
   logOutOutline,
   micOutline,
   notificationsOutline,
+  shieldCheckmarkOutline,
   sparklesOutline,
   swapHorizontalOutline,
   walletOutline,
@@ -65,6 +68,8 @@ import { displayName } from "../../ui/Avatar.tsx";
 import { useAgents } from "../chats/AgentsPage.tsx";
 import { currentApi, hostOf, isDemo, session, signOut, switchDeployment } from "../../state/session.ts";
 import { needsUpdate } from "../../appConfig.ts";
+import { APP_TERMS_URL, PRIVACY_URL, SUPPORT_URL } from "../../consent.ts";
+import { openLink } from "../../ui/Markdown.tsx";
 import { appConfig } from "../../state/appConfig.ts";
 import { useStore } from "../../state/store.ts";
 import { setVoicePrefs, useVoicePrefs, type ReadAloud } from "../../state/voicePrefs.ts";
@@ -499,6 +504,22 @@ export function SettingsPage() {
               <IonLabel color="danger">Sign out</IonLabel>
             </IonItem>
           )}
+        </IonList>
+
+        <div className="olano-section">About</div>
+        <IonList inset>
+          <IonItem button detail onClick={() => void openLink(SUPPORT_URL)}>
+            <IonIcon slot="start" icon={helpCircleOutline} color="medium" />
+            <IonLabel>Help and support</IonLabel>
+          </IonItem>
+          <IonItem button detail onClick={() => void openLink(APP_TERMS_URL)}>
+            <IonIcon slot="start" icon={documentTextOutline} color="medium" />
+            <IonLabel>Terms of Use</IonLabel>
+          </IonItem>
+          <IonItem button detail lines="none" onClick={() => void openLink(PRIVACY_URL)}>
+            <IonIcon slot="start" icon={shieldCheckmarkOutline} color="medium" />
+            <IonLabel>Privacy Notice</IonLabel>
+          </IonItem>
         </IonList>
 
         <IonNote className="olano-version">

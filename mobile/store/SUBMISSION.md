@@ -24,7 +24,11 @@ demo).
       and 2) and `curl -si -X POST https://demo.olano.run/api/auth/demo`
       answers 200.
 - [ ] https://olano.ai/privacy.html (with its "The Olano app" section),
-      https://olano.ai/support and https://olano.ai/account-deletion load. The
+      https://olano.ai/app-terms, https://olano.ai/support and
+      https://olano.ai/account-deletion load, and
+      `curl -si -X OPTIONS https://cloud.olano.ai/api/v1/mobile/reports`
+      answers 204 (the cloud release with the reports endpoint and migration
+      0112 is deployed). The
       pages live in the cloud repository (`apps/web/public/`); `COMPLIANCE.md`
       says what the deletion page must say.
 - [ ] Version: `package.json` `version`, `android/app/build.gradle`

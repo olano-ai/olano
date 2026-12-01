@@ -33,10 +33,12 @@ import Capacitor
 /// - `socketSend({ id, text })` sends a text message; `socketClose({ id })`
 ///   closes it (its `socketClose` event still follows).
 ///
-/// Every URL must be on the deployment saved by OlanoShell. Two exceptions:
+/// Every URL must be on the deployment saved by OlanoShell. Three exceptions:
 /// `GET <origin>/api/status` on any address, which the connect screen uses
-/// to check an address before saving it, and `GET` of the app's own public
-/// config, `appConfigURL` exactly (src/appConfig.ts), sent without cookies.
+/// to check an address before saving it, `GET` of the app's own public
+/// config, `appConfigURL` exactly (src/appConfig.ts), and `POST` of a reply
+/// report to `appReportsURL` exactly (src/chat/olanoReport.ts); the last two
+/// are sent without cookies.
 @objc(OlanoHttpPlugin)
 public class OlanoHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelegate, URLSessionWebSocketDelegate {
     public let identifier = "OlanoHttpPlugin"
@@ -453,7 +455,7 @@ public class OlanoHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelegat
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.httpMethod = method
         // Cookies are the deployment's session; the app config is public and gets none.
-        request.httpShouldHandleCookies = !Self.isAppConfig(url, method: method)
+        request.httpShouldHandleCookies = !Self.isOlanoCloud(url, method: method)
         if let headers = call.getObject("headers") {
             for (name, value) in headers {
                 if let value = value as? String {
@@ -482,6 +484,18 @@ public class OlanoHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelegat
         method == "GET" && url.absoluteString == appConfigURL
     }
 
+    /// Where a person's report of an AI reply goes besides the deployment
+    /// (src/chat/olanoReport.ts, OLANO_REPORTS_URL): POST only, no cookies.
+    /// The Android twin is `ServerUrl.APP_REPORTS_URL`.
+    static let appReportsURL = "https://cloud.olano.ai/api/v1/mobile/reports"
+
+    /// The two Olano Cloud requests the app makes off the saved deployment, each
+    /// one exact method and URL: the config read and a reply report. Both are
+    /// public and sent without cookies.
+    static func isOlanoCloud(_ url: URL, method: String) -> Bool {
+        isAppConfig(url, method: method) || (method == "POST" && url.absoluteString == appReportsURL)
+    }
+
     /// The deployment saved by OlanoShell, a status probe of any address, or the app config.
     static func check(_ url: URL, method: String) throws {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || (scheme == "http" && ServerURL.allowsHTTP) else {
@@ -494,7 +508,7 @@ public class OlanoHttpPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDataDelegat
         if method == "GET" && url.path == "/api/status" {
             return
         }
-        if isAppConfig(url, method: method) {
+        if isOlanoCloud(url, method: method) {
             return
         }
         throw Refused(message: "The app only talks to the deployment it is connected to.")

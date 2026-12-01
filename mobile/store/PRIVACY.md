@@ -16,12 +16,19 @@ permission or a purpose string changes without this file being looked at.
 | Replies they ask to hear | Their own deployment, for text to speech, when it has a voice; otherwise the phone reads | `src/ui/readAloud.ts` |
 | Push token, with a generic device name ("iPhone", "Android phone") and the app version | Their own deployment, which stores it to notify them; the deployment hands it to the Olano Cloud relay inside each notification, and the relay stores nothing | `src/native/push.ts`, `olano/push/` |
 | The app's remote config request | Olano Cloud, `GET /api/v1/mobile/config`, no cookies, no identifiers beyond what any HTTPS request carries | `src/state/appConfig.ts` |
+| A reported reply: the reason, the reply's text, the agent's name, the deployment's host, the app's version and platform | The deployment's administrators, and Olano Cloud (`POST /api/v1/mobile/reports`, no cookies, no account or device identifier), which stores it to review the content and emails support; only when the person taps Report and picks a reason | `src/chat/olanoReport.ts` |
 | Firebase installation ID (Android only, with push) | Google, by the Firebase Cloud Messaging SDK, to deliver notifications | `firebase-messaging` |
 
 Nothing else: no analytics, advertising, attribution or crash-reporting SDK
 on either platform, no tracking across apps or websites (`NSPrivacyTracking`
 false, no tracking domains, the Android advertising ID permission stripped).
 Location is never read.
+
+**Third-party AI.** A deployment hands what a person sends an agent to the
+AI models its operator configured, which may be third-party providers. The
+app does not choose or know them, so it names none: the "Before you start"
+screen (`src/consent.ts`) discloses this and asks for agreement before anything
+can be sent (Apple 5.1.2(i)), and the privacy notice says the same.
 
 **Whose servers.** A deployment is the customer's. On a self-hosted deployment
 Olano never sees the data. On a managed one (`*.olano.run`) Olano runs the
@@ -46,7 +53,7 @@ Purpose: App Functionality** (and nothing else).
 | Identifiers | Device ID | The push token the deployment stores |
 | User Content | Photos or Videos | Photos attached to messages |
 | User Content | Audio Data | Voice notes sent as recordings (Android, or when the phone cannot transcribe) |
-| User Content | Other User Content | Messages, documents and files sent to agents |
+| User Content | Other User Content | Messages, documents and files sent to agents; a reported reply's text (sent to Olano when the person reports it, for moderation, still App Functionality) |
 
 Not collected: Health and Fitness, Financial Info, Location, Sensitive Info,
 Contacts, Browsing History, Search History, Purchases, Usage Data,

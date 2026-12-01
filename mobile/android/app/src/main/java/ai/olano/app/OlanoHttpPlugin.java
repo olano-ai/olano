@@ -66,10 +66,12 @@ import okio.ByteString;
  *       still follows)</li>
  * </ul>
  *
- * <p>Every URL must be on the deployment saved by OlanoShell. Two exceptions:
+ * <p>Every URL must be on the deployment saved by OlanoShell. Three exceptions:
  * {@code GET <origin>/api/status} on any address, which the connect screen
- * uses to check an address before saving it, and {@code GET} of the app's own
- * public config, {@link ServerUrl#APP_CONFIG_URL} exactly, sent without cookies.
+ * uses to check an address before saving it, {@code GET} of the app's own
+ * public config, {@link ServerUrl#APP_CONFIG_URL} exactly, and {@code POST} of a
+ * reply report to {@link ServerUrl#APP_REPORTS_URL} exactly; the last two are
+ * sent without cookies.
  */
 @CapacitorPlugin(name = "OlanoHttp")
 public class OlanoHttpPlugin extends Plugin {
@@ -441,8 +443,8 @@ public class OlanoHttpPlugin extends Plugin {
             String name = names.next();
             connection.setRequestProperty(name, headers.optString(name));
         }
-        // Cookies are the deployment's session; the app config is public and gets none.
-        if (!ServerUrl.isAppConfig(url.toString(), method)) {
+        // Cookies are the deployment's session; the app config and reports are public and get none.
+        if (!ServerUrl.isOlanoCloud(url.toString(), method)) {
             String cookie = CookieManager.getInstance().getCookie(url.toString());
             if (cookie != null && !cookie.isEmpty()) {
                 connection.setRequestProperty("Cookie", cookie);
@@ -482,12 +484,12 @@ public class OlanoHttpPlugin extends Plugin {
         String saved = ServerStore.get(getContext());
         if (saved != null && saved.equals(origin)) return;
         if ("GET".equals(method) && "/api/status".equals(url.getPath())) return;
-        if (ServerUrl.isAppConfig(url.toString(), method)) return;
+        if (ServerUrl.isOlanoCloud(url.toString(), method)) return;
         throw new Refused("The app only talks to the deployment it is connected to.");
     }
 
     private static void storeCookies(HttpURLConnection connection) {
-        if (ServerUrl.isAppConfig(connection.getURL().toString(), connection.getRequestMethod())) return;
+        if (ServerUrl.isOlanoCloud(connection.getURL().toString(), connection.getRequestMethod())) return;
         CookieManager cookies = CookieManager.getInstance();
         boolean changed = false;
         for (Map.Entry<String, List<String>> header : connection.getHeaderFields().entrySet()) {
