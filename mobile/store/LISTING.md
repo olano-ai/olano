@@ -15,7 +15,7 @@ and the listing is reviewed against the app.
 | Category | Productivity (primary), Business (secondary, App Store only) |
 | Support URL | https://olano.ai/support |
 | Marketing URL (App Store, optional) | https://olano.ai |
-| Privacy policy URL | https://olano.ai/privacy |
+| Privacy policy URL | https://olano.ai/privacy.html |
 | Contact email (Play) | support@olano.ai |
 | Copyright (App Store) | 2026 Olano |
 

@@ -1,0 +1,139 @@
+name: Mobile Google Play
+
+# Builds the Android app in mobile/ as a release App Bundle (.aab), signed with
+# the Google Play upload key, with push wired in, and keeps it as an artifact
+# to upload to a Play Console track (Internal testing first). Run by hand from
+# the Actions tab, on the commit being released. The Android sibling of
+# mobile-testflight.yml; mobile.yml only ever builds a debug APK, so this is
+# also the one place the release variant (lintVitalRelease included) compiles.
+#
+# Five repository secrets, none of which ever touches the repository:
+#
+#   ANDROID_UPLOAD_KEYSTORE_BASE64        the upload keystore (.jks) on one line
+#                                         (`base64 -w0 olano-upload.jks`, or
+#                                         `base64 -i olano-upload.jks | tr -d '\n'`
+#                                         on a Mac)
+#   ANDROID_UPLOAD_STORE_PASSWORD         its store password
+#   ANDROID_UPLOAD_KEY_ALIAS              the key alias (`upload` if made with
+#                                         the command in mobile/store/SUBMISSION.md)
+#   ANDROID_UPLOAD_KEY_PASSWORD           the key password
+#   ANDROID_GOOGLE_SERVICES_JSON_BASE64   the Firebase project's
+#                                         google-services.json for ai.olano.app,
+#                                         base64 on one line. Without it the build
+#                                         would install and never receive a
+#                                         notification, so its absence fails the run.
+#
+# The version code is this workflow's run number plus an offset, so every run
+# produces a bundle Play has not seen; the version name is mobile/package.json's
+# (android/app/build.gradle's versionName must agree, which `npm test` checks).
+# Google Play keeps its own counter, independent of TestFlight's.
+#
+# The first upload of a new app is done by hand in Play Console (it is also
+# where Play App Signing is accepted); this workflow does not publish anything.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-play
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build and sign the release App Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+      ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+      ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+      ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+      ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check the signing secrets
+        working-directory: .
+        run: |
+          missing=""
+          for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_STORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD ANDROID_GOOGLE_SERVICES_JSON_BASE64; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See the header of .github/workflows/mobile-play.yml."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      # The same gate as mobile.yml's web job: unit tests, the version check
+      # and the store-readiness check, on the exact commit being released.
+      - run: npm test
+      - run: npm run sync:android
+
+      - name: Install the upload key and google-services.json
+        run: |
+          key="$RUNNER_TEMP/olano-upload.jks"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$key"
+          chmod 600 "$key"
+          echo "OLANO_UPLOAD_STORE_FILE=$key" >> "$GITHUB_ENV"
+          printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          # The google-services plugin fails late and obscurely on a file made
+          # for another package; say so up front.
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("android/app/google-services.json", "utf8"));
+            const ids = (j.client || []).map((c) => c.client_info?.android_client_info?.package_name);
+            if (!ids.includes("ai.olano.app")) {
+              console.error(`::error::google-services.json has no Android app ai.olano.app (it lists: ${ids.join(", ") || "none"})`);
+              process.exit(1);
+            }
+          '
+
+      - name: Version code
+        run: echo "VERSION_CODE=$(( 100 + ${{ github.run_number }} ))" >> "$GITHUB_ENV"
+
+      - name: Build the release bundle
+        working-directory: mobile/android
+        env:
+          OLANO_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          OLANO_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          OLANO_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease -PolanoVersionCode="$VERSION_CODE" --no-daemon --stacktrace
+
+      - name: Check the bundle is signed with the upload key
+        working-directory: mobile/android
+        run: |
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab"
+          # An unsigned bundle (a signing value that came through empty) is
+          # refused by Play only after the upload; catch it here.
+          jarsigner -verify "$aab" | tee "$RUNNER_TEMP/verify.log"
+          grep -q "jar verified" "$RUNNER_TEMP/verify.log"
+          version=$(node -p "require('../package.json').version")
+          cp "$aab" "$RUNNER_TEMP/olano-$version-$VERSION_CODE.aab"
+          echo "Built olano-$version-$VERSION_CODE.aab (versionName $version, versionCode $VERSION_CODE). Download it from this run's artifacts and upload it to a Play Console track." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: olano-android-release-aab
+          path: ${{ runner.temp }}/olano-*.aab
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Remove the key and the Firebase file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/olano-upload.jks" android/app/google-services.json

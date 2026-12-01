@@ -18,11 +18,12 @@ deleted with their conversations after a day.
 - **Google Play account deletion policy** (apps that let users create an
   account from within the app): does not apply for the same reason. Play
   Console still asks every app with sign-in for a deletion URL in the Data
-  safety form; give `https://olano.ai/account-deletion` (to publish: a page
-  saying that accounts on an Olano deployment are created and deleted by that
-  deployment's administrator in its dashboard, that an Olano Cloud customer
-  deletes their organization and deployments from the console or by writing
-  to privacy@olano.ai, and what is deleted and kept).
+  safety form; give `https://olano.ai/account-deletion` (cloud repository,
+  `apps/web/public/account-deletion.html`: accounts on an Olano deployment are
+  created and deleted by that deployment's administrator in its dashboard, an
+  Olano Cloud customer deletes deployments in the console and the account and
+  organization by writing to support@olano.ai, demo accounts go by
+  themselves after a day, and what is deleted and kept).
 - If a future version adds sign-up (for example "Create a deployment" in the
   app), it must add in-app account deletion in the same release (Apple) and
   the web deletion URL above must cover it (Google).

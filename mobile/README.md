@@ -933,7 +933,10 @@ listed in `mobile/.gitignore`.
   `OLANO_UPLOAD_KEY_ALIAS` and `OLANO_UPLOAD_KEY_PASSWORD` variables name it:
   `cd android && ./gradlew bundleRelease -PolanoVersionCode=<n>` then writes
   `app/build/outputs/bundle/release/app-release.aab`. Without them Android
-  Studio's *Generate Signed App Bundle* still works.
+  Studio's *Generate Signed App Bundle* still works. With no Android toolchain
+  at hand, run **Mobile Google Play** from the Actions tab
+  (`.github/workflows/mobile-play.yml`, whose header lists its five secrets):
+  it builds, signs and checks the bundle and keeps it as the run's artifact.
 - The manifest strips permissions a library could merge in that the app must
   not hold (`tools:node="remove"`): the advertising ID and `READ_MEDIA_*` /
   external storage. `targetSdkVersion` is 36, Google Play's floor for new apps
