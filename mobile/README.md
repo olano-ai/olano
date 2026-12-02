@@ -257,6 +257,38 @@ appear only after review (guideline 2.3.1). Keep it that way; `store/DEMO.md`
 is the procedure around it. In a browser the request is a credential-less
 `fetch()`, which the build's CSP allows for that one URL.
 
+## Before you start, and reporting
+
+**The agreement.** After signing in, and before any tab opens, the app shows
+*Before you start* once per deployment (`src/consent.ts`,
+`screens/start/ConsentScreen.tsx`). It says that what the person sends an agent
+goes to that deployment, that its agents answer with AI models chosen by
+whoever runs it (possibly third-party providers, never named: the operator
+picks them, outside the app), that a deployment off `olano.run` is not run by
+Olano, that replies can be wrong, and that objectionable content is not
+allowed; *Agree and continue* accepts the App Terms of Use
+(https://olano.ai/app-terms) and that sharing. Apple's guideline 5.1.2(i) asks
+for this before personal data reaches third-party AI, and Google Play's UGC
+policy for terms accepted in the app before anyone posts. The agreement is kept
+in the app's own localStorage per deployment origin and per `TERMS_VERSION`;
+bump that constant when the terms change significantly and everyone is asked
+again. A store that refuses the write costs another tap next launch, never a
+skipped screen. Notification quick replies need no check of their own: push can
+only be turned on from Settings, behind this screen.
+
+**Reporting.** Press and hold a reply, Report, pick a reason. The report goes
+to the deployment's administrators (`POST /api/chat/feedback`, a thumbs-down
+with the reason) and, in the same tap, to Olano (`POST
+https://cloud.olano.ai/api/v1/mobile/reports`, `src/chat/olanoReport.ts`) with
+the reason, the reply's text, the agent's name, the deployment's host and the
+app's version and platform: nothing that identifies the person. It counts as
+sent when either copy lands. The cloud stores it in `mobile_content_reports`
+and emails support; Google Play's AI-Generated Content policy asks that
+offensive output be reportable to the developer without leaving the app.
+
+**About.** Settings ends with Help and support, Terms of Use and Privacy
+Notice, which open the olano.ai pages in the in-app browser.
+
 ## Native plugins
 
 ### OlanoHttp
@@ -276,12 +308,15 @@ method returns a promise.
 
 Rules both platforms keep:
 
-- **One origin.** Only URLs on the deployment saved by OlanoShell, with two
+- **One origin.** Only URLs on the deployment saved by OlanoShell, with three
   exceptions: `GET <any https origin>/api/status`, which the connect screen uses
-  to check an address before saving it, and `GET` of exactly
+  to check an address before saving it, `GET` of exactly
   `https://cloud.olano.ai/api/v1/mobile/config`, the app's remote config (see
-  *Remote config and the demo*), sent and answered without cookies. Sockets
-  only to the deployment's `/api/` paths.
+  *Remote config and the demo*), and `POST` of exactly
+  `https://cloud.olano.ai/api/v1/mobile/reports`, the copy of a reported reply
+  that goes to Olano (see *Before you start, and reporting*). The last two are
+  sent and answered without cookies. Sockets only to the deployment's `/api/`
+  paths.
 - **https only**, plus `http` in debug builds (a box on the local network).
 - **No redirects followed.** A redirect could lead the session cookie's
   requests off the deployment; it is returned to the screens as it is.
@@ -933,7 +968,10 @@ listed in `mobile/.gitignore`.
   `OLANO_UPLOAD_KEY_ALIAS` and `OLANO_UPLOAD_KEY_PASSWORD` variables name it:
   `cd android && ./gradlew bundleRelease -PolanoVersionCode=<n>` then writes
   `app/build/outputs/bundle/release/app-release.aab`. Without them Android
-  Studio's *Generate Signed App Bundle* still works.
+  Studio's *Generate Signed App Bundle* still works. With no Android toolchain
+  at hand, run **Mobile Google Play** from the Actions tab
+  (`.github/workflows/mobile-play.yml`, whose header lists its five secrets):
+  it builds, signs and checks the bundle and keeps it as the run's artifact.
 - The manifest strips permissions a library could merge in that the app must
   not hold (`tools:node="remove"`): the advertising ID and `READ_MEDIA_*` /
   external storage. `targetSdkVersion` is 36, Google Play's floor for new apps

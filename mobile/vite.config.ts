@@ -44,10 +44,11 @@ const CSP = [
   // A PDF from a reply is drawn from a blob: URL (ui/FileViewer.tsx).
   "frame-src blob:",
   "font-src 'self' data:",
-  // The app's public remote config (src/appConfig.ts) when the screens run in
-  // a browser; inside the app it goes through OlanoHttp and CSP never sees it.
-  // A path source: that one URL, nothing else on the host.
-  "connect-src 'self' https://cloud.olano.ai/api/v1/mobile/config",
+  // The app's public remote config (src/appConfig.ts) and the copy of a
+  // reported reply (src/chat/olanoReport.ts) when the screens run in a
+  // browser; inside the app both go through OlanoHttp and CSP never sees them.
+  // Path sources: those two URLs, nothing else on the host.
+  "connect-src 'self' https://cloud.olano.ai/api/v1/mobile/config https://cloud.olano.ai/api/v1/mobile/reports",
   "base-uri 'none'",
   "form-action 'none'",
   "object-src 'none'",

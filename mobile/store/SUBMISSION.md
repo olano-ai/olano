@@ -23,9 +23,14 @@ demo).
 - [ ] The demo deployment is provisioned and hardened (`DEMO.md` sections 1
       and 2) and `curl -si -X POST https://demo.olano.run/api/auth/demo`
       answers 200.
-- [ ] https://olano.ai/privacy, https://olano.ai/support and
-      https://olano.ai/account-deletion load (`COMPLIANCE.md` says what the
-      last one must say).
+- [ ] https://olano.ai/privacy.html (with its "The Olano app" section),
+      https://olano.ai/app-terms, https://olano.ai/support and
+      https://olano.ai/account-deletion load, and
+      `curl -si -X OPTIONS https://cloud.olano.ai/api/v1/mobile/reports`
+      answers 204 (the cloud release with the reports endpoint and migration
+      0112 is deployed). The
+      pages live in the cloud repository (`apps/web/public/`); `COMPLIANCE.md`
+      says what the deletion page must say.
 - [ ] Version: `package.json` `version`, `android/app/build.gradle`
       `versionName` and the Xcode `MARKETING_VERSION` agree (`npm test` checks).
       Build numbers come from CI (below).
@@ -145,8 +150,12 @@ demo).
       where `<n>` is higher than any code uploaded before (use the same
       `100 + run number` scheme as TestFlight, or a date like `2026111301`).
       The bundle is `app/build/outputs/bundle/release/app-release.aab`.
-      (CI builds only a debug APK today; a release job would need the upload
-      key as secrets, a follow-up.)
+- [ ] Or, without a local Android toolchain: Actions tab, **Mobile Google
+      Play**, Run workflow on the release commit. It needs five repository
+      secrets (the upload keystore, its two passwords and alias, and
+      `google-services.json`; the workflow's header names them), numbers the
+      bundle `100 + run number`, checks it is signed, and keeps the `.aab` as
+      the run's artifact.
 - [ ] Install the release build on a phone once (`bundletool` or an internal
       test) before uploading to production.
 

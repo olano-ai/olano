@@ -56,6 +56,7 @@ import type { PreparedVoice } from "../../chat/voice.ts";
 import { useGroupsEnabled } from "../../state/capabilities.ts";
 import { invalidate, useResource } from "../../state/resources.ts";
 import { currentApi, session } from "../../state/session.ts";
+import { reportReply } from "../../state/report.ts";
 import { agentHealth, unavailableNotice } from "../../agents/health.ts";
 import { invalidate as invalidateResource } from "../../state/resources.ts";
 import { messageOf } from "../../native/shell.ts";
@@ -859,7 +860,14 @@ export function ConversationPage() {
                   onRetry={message === failed && retryable ? retry : undefined}
                   onReport={
                     message.role === "assistant" && message.turnId && state.threadId && !message.streaming
-                      ? (reason) => currentApi().reportReply(agentName, state.threadId as string, message.turnId as string, reason)
+                      ? (reason) =>
+                          reportReply({
+                            agent: agentName,
+                            threadId: state.threadId as string,
+                            turnId: message.turnId as string,
+                            reason,
+                            reply: message.body,
+                          })
                       : undefined
                   }
                   onApprovePlan={

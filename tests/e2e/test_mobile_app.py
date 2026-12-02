@@ -71,6 +71,12 @@ document.addEventListener("DOMContentLoaded", () => {
 """
 PUSH_TOKEN = "a" * 64
 APP_CONFIG_URL = "https://cloud.olano.ai/api/v1/mobile/config"
+OLANO_REPORTS_URL = "https://cloud.olano.ai/api/v1/mobile/reports"
+# The terms version the app asks agreement to (mobile/src/consent.ts), read
+# from the source so a bump there cannot leave the seed below behind.
+TERMS_VERSION = re.search(
+    r'TERMS_VERSION = "([^"]+)"', (MOBILE_DIR / "src" / "consent.ts").read_text(encoding="utf-8")
+).group(1)
 REPLY_TEXT = "Three suppliers ship within a week; Meridian is cheapest at 4.10 a unit."
 SLOW_FIRST = "Working on the forecast token HJKLQ"
 SLOW_REST = "and the forecast is done token ZXCVB"
@@ -478,6 +484,7 @@ def phone(mobile_app: MobileApp) -> Iterator[Any]:
         )
         context.grant_permissions(["microphone"], origin=mobile_app.base_url)
         context.add_init_script(IPHONE_INSETS)
+        _seed_consent(context)
         # The app's remote config (mobile/src/appConfig.ts) comes from Olano
         # Cloud; no test reaches the internet for it. The app then draws from
         # its bundled copy, and a test that needs a served one routes the URL
@@ -493,6 +500,17 @@ def phone(mobile_app: MobileApp) -> Iterator[Any]:
         finally:
             context.close()
             browser.close()
+
+
+def _seed_consent(context: Any) -> None:
+    """Agree to the "Before you start" screen (mobile/src/consent.ts) for the
+    page's own origin, which is the deployment in these tests, so every test
+    lands on the tabs. Only an absent key is filled: a test that wants the
+    screen sets the key to ``{}`` and reloads (test_consent_before_first_use)."""
+    context.add_init_script(
+        "if (localStorage.getItem('olano.consent') === null) localStorage.setItem('olano.consent',"
+        f" JSON.stringify({{[location.origin]: {{version: {json.dumps(TERMS_VERSION)}, at: 0}}}}));"
+    )
 
 
 def _shot(page: Any, name: str) -> None:
@@ -556,6 +574,34 @@ def _connect(page: Any, mobile_app: MobileApp) -> None:
     page.locator("ion-input input").fill(mobile_app.base_url)
     page.get_by_role("button", name="Continue").click()
     _active(page).get_by_text("nova", exact=True).wait_for(timeout=20000)
+
+
+def test_consent_before_first_use(phone: Any, mobile_app: MobileApp) -> None:
+    """Nothing reaches the tabs until the person agrees to the App Terms and to
+    their content going to the deployment's AI providers; the agreement is kept
+    per deployment (mobile/src/consent.ts)."""
+    page = phone
+    page.evaluate("localStorage.setItem('olano.consent', '{}')")
+    page.reload(wait_until="domcontentloaded")
+    page.get_by_text("Connect to your Olano").wait_for()
+    page.locator("ion-input input").fill(mobile_app.base_url)
+    page.get_by_role("button", name="Continue").click()
+    page.get_by_role("heading", name="Before you start").wait_for(timeout=20000)
+    page.get_by_text("third-party AI providers").wait_for()
+    page.get_by_text("App Terms of Use").wait_for()
+    # A local test box is not under olano.run: the screen says Olano does not run it.
+    page.get_by_text("is not run by Olano").wait_for()
+    assert page.locator("ion-tab-bar").count() == 0, "no tabs before agreeing"
+    _shot(page, "00-consent")
+    page.get_by_role("button", name="Agree and continue").click()
+    _active(page).get_by_text("nova", exact=True).wait_for(timeout=20000)
+    stored = json.loads(page.evaluate("localStorage.getItem('olano.consent')"))
+    assert stored[mobile_app.base_url.rstrip("/")]["version"] == TERMS_VERSION
+
+    # Agreed once: a relaunch goes straight to the tabs.
+    page.reload(wait_until="domcontentloaded")
+    _active(page).get_by_text("nova", exact=True).wait_for(timeout=20000)
+    assert page.get_by_role("heading", name="Before you start").count() == 0
 
 
 def test_chat_cortex_inbox_settings(phone: Any, mobile_app: MobileApp) -> None:
@@ -1949,7 +1995,8 @@ def test_starters_and_message_menu(phone: Any, mobile_app: MobileApp) -> None:
 
 def test_a_reply_can_be_reported(phone: Any, mobile_app: MobileApp) -> None:
     """A reply's menu has Report: the reason goes to the deployment as a
-    thumbs-down its administrators see (POST /api/chat/feedback), the
+    thumbs-down its administrators see (POST /api/chat/feedback) and, with
+    the reply's text, to Olano (POST /api/v1/mobile/reports on the cloud), the
     in-app way to flag what an agent wrote that App Review 1.2 and Google
     Play's AI-generated content policy ask for."""
     home = Path(os.environ["LIONCLAW_HOME"])
@@ -1970,14 +2017,38 @@ def test_a_reply_can_be_reported(phone: Any, mobile_app: MobileApp) -> None:
     )
 
     page = phone
+    cors = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Accept",
+    }
+
+    def olano(route: Any) -> None:
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors)
+        else:
+            route.fulfill(status=201, headers=cors, json={"status": "received"})
+
+    page.route(OLANO_REPORTS_URL, olano)
     _connect(page, mobile_app)
     page.goto(f"{mobile_app.base_url}/chats/nova/report-me", wait_until="domcontentloaded")
     _active(page).get_by_text("A reply worth reporting.").wait_for(timeout=20000)
     _active(page).locator(".olano-bubble.agent").last.click(button="right")
     page.locator("ion-action-sheet").get_by_role("button", name="Report").click()
     reasons = page.locator("ion-action-sheet", has_text="Report this reply")
-    reasons.get_by_role("button", name="Inaccurate or misleading").click()
+    reasons.get_by_text("and to Olano").wait_for()
+    with page.expect_request(lambda r: r.url == OLANO_REPORTS_URL and r.method == "POST") as sent:
+        reasons.get_by_role("button", name="Inaccurate or misleading").click()
     page.get_by_text("Reported. Thank you.").wait_for()
+    body = sent.value.post_data_json
+    assert body["reason"] == "Inaccurate or misleading"
+    assert body["reply"] == "A reply worth reporting."
+    assert body["agent"] == "nova"
+    assert body["deployment"] == mobile_app.base_url.split("://", 1)[1].rstrip("/")
+    assert body["platform"] == "web"
+    # A browser build has no app version the cloud would accept.
+    assert "appVersion" not in body
+    assert sent.value.headers.get("cookie") is None
 
     votes = [
         json.loads(line)
@@ -2111,6 +2182,12 @@ def test_try_the_demo(phone: Any, mobile_app: MobileApp, monkeypatch: pytest.Mon
     page.get_by_text("A demo with sample agents, under an account of your own.").wait_for()
     _shot(page, "30-connect-demo")
     page.get_by_role("button", name="Try the Olano demo").click()
+    # What App Review sees next: the agreement, for the demo's own origin (the
+    # seed covers only the test box). The demo is Olano's, so the screen does
+    # not call it someone else's server.
+    page.get_by_role("heading", name="Before you start").wait_for(timeout=20000)
+    assert page.get_by_text("is not run by Olano").count() == 0
+    page.get_by_role("button", name="Agree and continue").click()
     _active(page).get_by_text("nova", exact=True).wait_for(timeout=20000)
 
     page.locator("ion-tab-button[tab='settings']").click()
@@ -2158,6 +2235,7 @@ def test_dark_mode(mobile_app: MobileApp) -> None:
             user_agent=IPHONE_UA,
             color_scheme="dark",
         )
+        _seed_consent(context)
         page = context.new_page()
         try:
             page.goto(mobile_app.base_url, wait_until="domcontentloaded")

@@ -28,6 +28,17 @@ only when it expires or you sign out. A deployment with no accounts yet asks
 you to finish setting it up in its dashboard first. A single-user deployment
 (no accounts at all) opens straight away.
 
+The first time you use the app with a deployment, **Before you start** comes
+next. It says that what you send an agent (messages, files, photos, voice
+notes) goes to that deployment, that its agents answer with the AI models
+chosen by whoever runs it, which may be third-party AI providers that then
+process what you send, and, for a deployment at an address of its own rather
+than `olano.run`, that Olano does not run it. **Agree and continue** accepts
+the [App Terms of Use](https://olano.ai/app-terms) and that sharing; nothing
+is sent until you do. The app asks once per deployment, and again only when
+the terms change. **Use a different deployment** and **Sign out** leave
+without agreeing.
+
 The app remembers the last few addresses you opened, so someone with more than
 one deployment switches between them with one tap. **Settings, Switch
 deployment** goes back to that screen.
@@ -186,8 +197,11 @@ transcript.
 To flag a reply that is offensive, harmful or wrong, press and hold it and
 choose **Report**, then a reason. The report is recorded on the deployment as
 negative feedback on that reply, with the reason kept beside it, and counted
-for the administrators in the dashboard's Insights; nothing leaves the
-deployment.
+for the administrators in the dashboard's Insights. A copy also goes to Olano,
+so offensive output can be reviewed even on a deployment Olano does not run:
+the reason, the reply's text, the agent's name, the deployment's address and
+the app's version, and nothing that identifies you. The report counts as sent
+when either copy arrives.
 
 A conversation keeps going on your deployment if you leave it, lock the phone
 or switch apps: come back and the app picks up where the reply has got to.
@@ -253,7 +267,8 @@ The tab's badge counts approvals waiting plus unread alerts.
 **Settings** shows who you are signed in as and where, the agents'
 [scheduled tasks](#scheduled-tasks), the app's [appearance](#appearance),
 [voice](#hearing-replies), the phone's notifications, **Switch deployment** and
-**Sign out**. What the app does not do (agent configuration, tools, files,
+**Sign out**, and under **About**: **Help and support**, **Terms of Use** and
+**Privacy Notice**, which open the olano.ai pages. What the app does not do (agent configuration, tools, files,
 connections and the rest) stays in the dashboard, in a browser.
 
 The app grants and removes no permission: a member sees the agents they have

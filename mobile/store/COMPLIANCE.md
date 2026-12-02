@@ -18,11 +18,12 @@ deleted with their conversations after a day.
 - **Google Play account deletion policy** (apps that let users create an
   account from within the app): does not apply for the same reason. Play
   Console still asks every app with sign-in for a deletion URL in the Data
-  safety form; give `https://olano.ai/account-deletion` (to publish: a page
-  saying that accounts on an Olano deployment are created and deleted by that
-  deployment's administrator in its dashboard, that an Olano Cloud customer
-  deletes their organization and deployments from the console or by writing
-  to privacy@olano.ai, and what is deleted and kept).
+  safety form; give `https://olano.ai/account-deletion` (cloud repository,
+  `apps/web/public/account-deletion.html`: accounts on an Olano deployment are
+  created and deleted by that deployment's administrator in its dashboard, an
+  Olano Cloud customer deletes deployments in the console and the account and
+  organization by writing to support@olano.ai, demo accounts go by
+  themselves after a day, and what is deleted and kept).
 - If a future version adds sign-up (for example "Create a deployment" in the
   app), it must add in-app account deletion in the same release (Apple) and
   the web deletion URL above must cover it (Google).
@@ -75,8 +76,11 @@ itself ships.
   **Yes**.
 - Does the app contain generative AI features? **Yes**: AI agents write
   replies. The app lets a person report a reply from its menu (Report, with a
-  reason), which records it for the deployment's administrators, as Play's
-  AI-generated content policy requires.
+  reason), which records it for the deployment's administrators and sends it
+  to Olano, the developer, without leaving the app, as Play's AI-Generated
+  Content policy requires. Play's User Generated Content policy also wants
+  terms accepted in the app before posting: the "Before you start" screen does
+  that, and the App Terms of Use define and prohibit objectionable content.
 
 Expected result: Everyone / PEGI 3 / USK 0 class ratings with the
 "Users Interact" and "Unrestricted Internet" interactive elements, or Teen in
@@ -110,5 +114,6 @@ business app, and choosing under-18 audiences brings the Families policy.
 | 4.2 Minimum functionality | Native screens, widgets, Siri intents, share extension; never loads the deployment's web pages |
 | 5.1.1(i) Privacy policy | Link in the listing and in App Store Connect; see `LISTING.md` |
 | 5.1.1(ii) Permission strings | Specific purpose strings for each permission, asked on first use |
-| 5.1.2 Data use | No tracking, no data sold or shared; App Tracking Transparency is not needed |
-| 1.2 User-generated content | Report on every reply; per-visitor demo accounts; the deployment's admins moderate their own deployment |
+| 5.1.2 Data use | No tracking, no data sold; App Tracking Transparency is not needed |
+| 5.1.2(i) Third-party AI | "Before you start" (`src/consent.ts`): discloses that content goes to the deployment and may be processed by third-party AI providers its operator chose, and nothing is sent until the person taps Agree; once per deployment and terms version. Providers are not named because the app does not choose them |
+| 1.2 User-generated content | App Terms of Use accepted on the same screen prohibit objectionable content; Report on every reply goes to the deployment's admins and to Olano (`mobile_content_reports` in the cloud, support emailed); 24-hour response for deployments Olano runs; per-visitor demo accounts; contact on the support page |

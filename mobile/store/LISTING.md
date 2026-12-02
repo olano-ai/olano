@@ -15,11 +15,13 @@ and the listing is reviewed against the app.
 | Category | Productivity (primary), Business (secondary, App Store only) |
 | Support URL | https://olano.ai/support |
 | Marketing URL (App Store, optional) | https://olano.ai |
-| Privacy policy URL | https://olano.ai/privacy |
+| Privacy policy URL | https://olano.ai/privacy.html |
+| Terms of use (shown in the app) | https://olano.ai/app-terms |
+| License agreement (App Store) | Apple's standard EULA (leave App Store Connect's License Agreement at the default); the App Terms of Use above add the app's own rules and link to it |
 | Contact email (Play) | support@olano.ai |
 | Copyright (App Store) | 2026 Olano |
 
-Check that the three URLs answer before submitting: both stores reject a
+Check that the URLs answer before submitting: both stores reject a
 listing whose privacy policy or support page does not load.
 
 ## App Store
@@ -94,8 +96,10 @@ must not promise them.)
 - App Store icon: generated into `ios/App/App/Assets.xcassets/AppIcon.appiconset`
   by `scripts/make_icons.py` (1024 px, no alpha); App Store Connect takes it from
   the build.
-- Google Play icon: 512 x 512 PNG, 32-bit, under 1 MB. Export from
-  `assets/icon.svg`.
-- Google Play feature graphic: 1024 x 500 PNG or JPEG, no alpha. To design;
-  keep text out of the outer 15 % (Play crops it on some surfaces).
+- Google Play icon: `store/graphics/play-icon-512.png` (512 x 512, full bleed;
+  Play rounds the corners itself).
+- Google Play feature graphic: `store/graphics/play-feature-1024x500.png`
+  (1024 x 500, opaque, everything inside the middle 70 % that Play may crop
+  to). Both come from `scripts/make_store_graphics.py`, which draws with the
+  app icon's own code; rerun it after an icon change.
 - Screenshots: `SCREENSHOTS.md`.

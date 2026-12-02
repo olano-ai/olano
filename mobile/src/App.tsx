@@ -42,6 +42,8 @@ import { UsagePage } from "./screens/settings/UsagePage.tsx";
 import { ConnectScreen } from "./screens/start/ConnectScreen.tsx";
 import { OfflineScreen, SetupScreen } from "./screens/start/StatusScreens.tsx";
 import { SignInScreen } from "./screens/start/SignInScreen.tsx";
+import { ConsentScreen } from "./screens/start/ConsentScreen.tsx";
+import { agreed, isAgreed } from "./state/consent.ts";
 import { installAppLock } from "./native/appLock.ts";
 import { installLifecycle } from "./native/lifecycle.ts";
 import { pendingRoute } from "./native/push.ts";
@@ -62,7 +64,11 @@ import { useStore } from "./state/store.ts";
 import { loadAppConfig } from "./state/appConfig.ts";
 
 export function App() {
-  const { phase } = useStore(session);
+  const { phase, origin } = useStore(session);
+  // Re-render when the person agrees; the answer itself is read below.
+  useStore(agreed);
+  // Nothing is sent until the deployment has been agreed to (src/consent.ts).
+  const ready = phase === "ready" && isAgreed(origin);
 
   useEffect(() => {
     void startSession();
@@ -92,13 +98,14 @@ export function App() {
       {phase === "signin" && <SignInScreen />}
       {phase === "setup" && <SetupScreen />}
       {phase === "offline" && <OfflineScreen />}
-      {phase === "ready" && (
+      {phase === "ready" && !ready && <ConsentScreen />}
+      {ready && (
         <IonReactRouter>
           <Tabs />
         </IonReactRouter>
       )}
-      {phase === "ready" && <PhotoViewer />}
-      {phase === "ready" && <FileViewer />}
+      {ready && <PhotoViewer />}
+      {ready && <FileViewer />}
       <LockScreen active={phase === "ready"} />
     </IonApp>
   );

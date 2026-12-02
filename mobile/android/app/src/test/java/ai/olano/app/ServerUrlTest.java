@@ -54,4 +54,16 @@ public class ServerUrlTest {
         assertFalse(ServerUrl.isAppConfig("http://cloud.olano.ai/api/v1/mobile/config", "GET"));
         assertFalse(ServerUrl.isAppConfig("https://cloud.olano.ai.evil.example/api/v1/mobile/config", "GET"));
     }
+
+    @Test
+    public void olanoCloudIsTheConfigGetAndTheReportPostOnly() {
+        assertTrue(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/mobile/config", "GET"));
+        assertTrue(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/mobile/reports", "POST"));
+        assertFalse(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/mobile/reports", "GET"));
+        assertFalse(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/mobile/config", "POST"));
+        assertFalse(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/mobile/reports?x=1", "POST"));
+        assertFalse(ServerUrl.isOlanoCloud("https://cloud.olano.ai/api/v1/push", "POST"));
+        assertFalse(ServerUrl.isOlanoCloud("http://cloud.olano.ai/api/v1/mobile/reports", "POST"));
+        assertFalse(ServerUrl.isOlanoCloud("https://cloud.olano.ai.evil.example/api/v1/mobile/reports", "POST"));
+    }
 }

@@ -7,12 +7,21 @@ password ships in the app or in its public remote config; the procedure around
 it (provisioning, hardening, the review notes, switching it off) is
 ``mobile/store/DEMO.md``.
 
-It is off everywhere unless the deployment's environment names a demo account:
+It is off everywhere unless the deployment names a demo account, in one of
+two places only Olano or the box's operator controls:
 
-``OLANO_DEMO_ACCOUNT=<email>`` (``LIONCLAW_DEMO_ACCOUNT`` is the same variable,
-``env_aliases``). Unset, the route answers ``404 demo_disabled``, exactly as a
-runtime without it would, so a customer box can never hand out a session by
-accident.
+- the environment: ``OLANO_DEMO_ACCOUNT=<email>`` (``LIONCLAW_DEMO_ACCOUNT`` is
+  the same variable, ``env_aliases``);
+- the signed settings the control plane delivers to a managed box:
+  ``extensions.demo_account`` (``DEMO_ACCOUNT_EXTENSION``), set per deployment
+  in the cloud's settings overrides. A managed box's environment is baked at
+  provisioning and nothing Olano runs can change it afterwards, so this is how
+  the Olano-run demo box gets switched on; a customer cannot forge it, because
+  the settings are signed.
+
+The environment wins when both name one. Unset, the route answers
+``404 demo_disabled``, exactly as a runtime without it would, so a customer box
+can never hand out a session by accident.
 
 **Each visitor gets an account of their own** by default: the named account is
 a *template*, and every sign-in creates a fresh member (``visitor-<hex>@`` +
@@ -68,6 +77,8 @@ logger = logging.getLogger(__name__)
 
 DEMO_ACCOUNT_ENV = ("OLANO_DEMO_ACCOUNT", "LIONCLAW_DEMO_ACCOUNT")
 DEMO_SHARED_ENV = ("OLANO_DEMO_SHARED", "LIONCLAW_DEMO_SHARED")
+# The key in the control plane's signed settings (``DeploymentSettings.extensions``).
+DEMO_ACCOUNT_EXTENSION = "demo_account"
 DEMO_PATH = "/api/auth/demo"
 # A visitor account is deleted after a day, so its session need not outlive it.
 DEMO_SESSION_DAYS = 1
@@ -87,9 +98,28 @@ def _env(names: tuple[str, ...]) -> str | None:
     return None
 
 
+def _settings_extension(key: str) -> str | None:
+    """A string the control plane delivered in the signed settings' ``extensions``.
+
+    The resolver memoizes for two seconds and never raises; anything but a
+    non-empty string (a missing key, a number, an unreadable posture) reads as
+    unset, so a malformed delivery can only leave the route off.
+    """
+    try:
+        from olano.deployment.resolver import get_effective_settings
+
+        value = get_effective_settings().extensions.get(key)
+    except Exception:
+        return None
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 def demo_account_email() -> str | None:
-    """The demo template account's email from the environment, or ``None`` when the route is off."""
-    return _env(DEMO_ACCOUNT_ENV)
+    """The demo template account's email, or ``None`` when the route is off.
+
+    The environment first, then the control plane's ``extensions.demo_account``.
+    """
+    return _env(DEMO_ACCOUNT_ENV) or _settings_extension(DEMO_ACCOUNT_EXTENSION)
 
 
 def shared_account() -> bool:
@@ -114,9 +144,11 @@ def scopes_threads(user: Any) -> bool:
     """
     if user is None or getattr(user, "is_admin", False):
         return False
-    if demo_account_email() is None:
+    # The address first: it is free, and every thread surface asks this, while
+    # the demo account may need the settings resolver.
+    if not is_visitor_email(str(getattr(user, "email", "") or "")):
         return False
-    return is_visitor_email(str(getattr(user, "email", "") or ""))
+    return demo_account_email() is not None
 
 
 class _MinuteLimiter:

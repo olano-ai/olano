@@ -198,7 +198,7 @@ function SentFiles({ message }: { message: ChatMessage }) {
  * transcript, or edit what you sent. Pressed on a link, the link's own
  * choices: open it, copy it, share it.
  */
-/** What a person can report a reply for (the deployment's admins read the reason). */
+/** What a person can report a reply for (the deployment's admins and Olano read the reason; the cloud accepts exactly these). */
 export const REPORT_REASONS = ["Offensive or harmful", "Inaccurate or misleading", "Something else"];
 
 function useMessageMenu(message: ChatMessage, onEdit?: (text: string) => void, onReport?: (reason: string) => Promise<unknown>) {
@@ -231,7 +231,7 @@ function useMessageMenu(message: ChatMessage, onEdit?: (text: string) => void, o
         ? () =>
             void present({
               header: "Report this reply",
-              subHeader: "The deployment's administrators will see it, with the reason you pick.",
+              subHeader: "The reply and the reason you pick go to this deployment's administrators and to Olano.",
               buttons: [
                 ...REPORT_REASONS.map((reason) => ({
                   text: reason,
@@ -389,7 +389,7 @@ export const MessageView = memo(function MessageView({
   onEdit?: (text: string) => void;
   /** Sends the message before a failed reply again. */
   onRetry?: () => void;
-  /** Reports a reply to the deployment's administrators, with a reason; in the message menu. */
+  /** Reports a reply to the deployment's administrators and to Olano, with a reason; in the message menu. */
   onReport?: (reason: string) => Promise<unknown>;
   /** The person's own messages show their buttons on the latest one only. */
   showActions?: boolean;
