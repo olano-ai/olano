@@ -96,9 +96,15 @@ The demo is public. Assume anyone will try anything.
   email, no webhooks, no external access, no A2A. Disable `talk_to_agent` to
   anything outside the demo agents. Browser control **off**. Agent shell on the
   default sandbox only, and preferably `backend: filesystem` (no shell).
-- **No autonomy that acts outside.** Cortex may stay on for the screens to have
-  content, but Fully Autonomous **off** and `approval_required` at its default.
-  Scheduled tasks only ones that write inside the workspace.
+- **No background work.** On the demo box the runtime runs no heartbeat and no
+  Cortex for any agent without its own explicit setting
+  (`system_settings.demo_box`): the agents are shared by strangers, and a
+  heartbeat task or a Cortex run spends the demo's credits in no visitor's
+  conversation, where the visitor limits cannot see it (a visitor could
+  otherwise ask an agent to add an hourly heartbeat task). The demo
+  deployment's signed settings also carry `features.cortex: false`. An agent
+  an administrator explicitly switches on still runs, so do not. Scheduled
+  tasks: none.
 - **Shared memory.** Turn self-learning off on the demo agents (otherwise one
   visitor's words reach another's replies through MEMORY.md), and keep the
   agents' instructions telling them not to store visitor details.

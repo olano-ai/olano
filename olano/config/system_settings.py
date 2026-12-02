@@ -3288,6 +3288,24 @@ def clamp_heartbeat_interval(minutes: int) -> int:
     )
 
 
+def demo_box() -> bool:
+    """True on the Olano-run public demo deployment (``runtime/demo_access.py``).
+
+    There, background work an agent has no explicit setting for is off: the
+    agents are shared by strangers, and a heartbeat task or a Cortex run costs
+    the demo's credits with nobody in the conversation, so the per-visitor
+    limits never see it (a visitor could otherwise ask an agent to add an hourly
+    heartbeat task). An agent an administrator explicitly switches on still
+    runs. Never raises; anything unreadable reads as "not the demo".
+    """
+    try:
+        from olano.runtime.demo_access import demo_account_email
+
+        return demo_account_email() is not None
+    except Exception:
+        return False
+
+
 def effective_heartbeat_enabled(
     agent_cfg: AgentConfig | None = None,
     *,
@@ -3296,11 +3314,14 @@ def effective_heartbeat_enabled(
     """Whether the heartbeat poll runs for this agent.
 
     Per-agent ``heartbeat.enabled`` override (non-None) wins; otherwise the
-    home-wide ``heartbeat.enabled`` default (on).
+    home-wide ``heartbeat.enabled`` default (on), except on the demo box
+    (:func:`demo_box`), where an agent without its own setting stays off.
     """
     override = getattr(getattr(agent_cfg, "heartbeat", None), "enabled", None)
     if override is not None:
         return bool(override)
+    if demo_box():
+        return False
     return (settings or load_heartbeat_settings()).enabled
 
 
@@ -3403,8 +3424,13 @@ def cortex_enabled(
     """
     if not _deployment_cortex_enabled():
         return False
+    block = _cog_block(agent_cfg)
+    # On the demo box an agent without its own switch runs no Cortex
+    # (:func:`demo_box`); one an administrator turned on explicitly still does.
+    if not isinstance(getattr(block, "enabled", None), bool) and demo_box():
+        return False
     settings = settings or load_system_settings()
-    return _master_enabled(_cog_block(agent_cfg), settings)
+    return _master_enabled(block, settings)
 
 
 def feature_enabled(
