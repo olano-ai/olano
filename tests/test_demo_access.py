@@ -487,3 +487,50 @@ def test_visitor_ids_are_read_from_bare_and_agent_scoped_thread_ids():
     assert demo_access._visitor_id_of("nova::u:abc:t1") == "abc"
     assert demo_access._visitor_id_of("nova::t1") is None
     assert demo_access._visitor_id_of("") is None
+
+
+# ── No background work on the demo box ──────────────────────────────────────
+
+
+def _agent(heartbeat: bool | None = None, cortex: bool | None = None) -> Any:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        heartbeat=SimpleNamespace(enabled=heartbeat), cognition=SimpleNamespace(enabled=cortex)
+    )
+
+
+def test_the_demo_box_runs_no_heartbeat_or_cortex_unless_switched_on(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A visitor could otherwise ask a shared agent to add an hourly heartbeat
+    task, which spends the demo's credits in no visitor's conversation."""
+    from types import SimpleNamespace
+
+    from olano.config import system_settings as ss
+
+    monkeypatch.setattr(ss, "_deployment_cortex_enabled", lambda: True)
+    on = SimpleNamespace(enabled=True)  # the home-wide defaults, both on
+
+    # Not a demo box: the home-wide defaults apply.
+    assert ss.demo_box() is False
+    assert ss.effective_heartbeat_enabled(_agent(), settings=on) is True
+    assert ss.cortex_enabled(_agent(), settings=on) is True
+
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    assert ss.demo_box() is True
+    assert ss.effective_heartbeat_enabled(_agent(), settings=on) is False
+    assert ss.cortex_enabled(_agent(), settings=on) is False
+    # An agent an administrator switched on explicitly still runs.
+    assert ss.effective_heartbeat_enabled(_agent(heartbeat=True), settings=on) is True
+    assert ss.cortex_enabled(_agent(cortex=True), settings=on) is True
+
+
+def test_the_demo_switch_from_the_control_plane_counts_too(monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace
+
+    from olano.config import system_settings as ss
+
+    _settings_with(monkeypatch, {demo_access.DEMO_ACCOUNT_EXTENSION: DEMO_EMAIL})
+    assert ss.demo_box() is True
+    assert ss.effective_heartbeat_enabled(_agent(), settings=SimpleNamespace(enabled=True)) is False
