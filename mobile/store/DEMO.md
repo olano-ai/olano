@@ -57,8 +57,13 @@ password manager, never in this repository.
    "Demo", role **Member** (never Admin), a long random password (password
    manager, entry "Olano demo template"). Grant it the demo agents as a
    member.
-6. In the deployment's environment (console, deployment settings, environment
-   variables), set `OLANO_DEMO_ACCOUNT=demo@olano.run` and restart.
+6. Switch the demo sign-in on. A managed box's environment is fixed when it is
+   provisioned, so use its settings instead: founder console, the deployment,
+   **Settings**, and in the Overrides JSON add
+   `{"extensions": {"demo_account": "demo@olano.run"}}`, then save. The box
+   picks it up on its next settings poll (about 15 minutes; no restart). The
+   runtime reads `OLANO_DEMO_ACCOUNT` from the environment first, which is the
+   way for a self-hosted demo.
 7. Check from a terminal:
    `curl -si -X POST https://demo.olano.run/api/auth/demo | head -20`
    must answer 200 with a `Set-Cookie` and a `visitor-...@demo.invalid` user.
@@ -170,8 +175,8 @@ too. If it must go:
    before submitting an update. The "switch to production" is this one
    variable; there is no hidden mode in the app.
 3. To retire the demo for good, remove the entry from the app in a normal,
-   reviewed release, and only then unset `OLANO_DEMO_ACCOUNT` and delete the
-   box.
+   reviewed release, and only then remove `extensions.demo_account` (or
+   `OLANO_DEMO_ACCOUNT`) and delete the box.
 
 To move the demo (a new box, a new name), stand up the new box, set
 `MOBILE_DEMO_URL`, and keep the old one for a day while phones refresh.

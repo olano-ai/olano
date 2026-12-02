@@ -4644,19 +4644,26 @@ class RuntimeServer:
         return payload
 
     async def _demo_visitor_sweep_loop(self) -> None:
-        """Hourly ``demo_access.asweep_visitors`` on the demo box; nothing elsewhere."""
+        """Hourly ``demo_access.asweep_visitors`` on the demo box; nothing elsewhere.
+
+        Asked every hour, not once at boot: the demo account can arrive later,
+        on the control plane's settings poll (``extensions.demo_account``), and
+        a loop that gave up at boot would then never delete a visitor.
+        """
         from olano.runtime import demo_access
 
-        if demo_access.demo_account_email() is None:
-            return
         while True:
             try:
-                await demo_access.asweep_visitors()
+                if demo_access.demo_account_email() is not None:
+                    await demo_access.asweep_visitors()
             except asyncio.CancelledError:
                 break
             except Exception:
                 logger.warning("demo visitor sweep failed", exc_info=True)
-            await asyncio.sleep(3600)
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                break
 
     async def _checkpoint_gc_loop(self) -> None:
         """Sweep dead checkpoint history on a timer (``config.yaml → checkpoint_gc``).

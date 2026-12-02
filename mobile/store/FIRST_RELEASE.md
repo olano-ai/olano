@@ -68,8 +68,9 @@ app is rejected. Full procedure: `DEMO.md`, sections 1 and 2. In short:
 5. Hardening from `DEMO.md` section 2: a monthly credit cap with alerts at 50 %
    and 80 %, no connectors, MCP servers, messengers, email, webhooks or
    external access, browser control off.
-6. In the deployment's settings on cloud.olano.ai, environment variables:
-   `OLANO_DEMO_ACCOUNT=demo@olano.run`, then restart it.
+6. Founder console, the deployment, **Settings**, Overrides JSON:
+   `{"extensions": {"demo_account": "demo@olano.run"}}`, save. It takes effect
+   on the box's next settings poll (about 15 minutes).
 7. Check:
    ```
    curl -si -X POST https://demo.olano.run/api/auth/demo | head -5

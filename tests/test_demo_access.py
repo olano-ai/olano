@@ -51,6 +51,53 @@ def test_off_unless_the_environment_names_a_demo_account():
     assert "set-cookie" not in response.headers
 
 
+def _settings_with(monkeypatch: pytest.MonkeyPatch, extensions: object) -> None:
+    """Stand in for the control plane's signed settings (``DeploymentSettings.extensions``)."""
+    from types import SimpleNamespace
+
+    from olano.deployment import resolver
+
+    monkeypatch.setattr(
+        resolver, "get_effective_settings", lambda now=None: SimpleNamespace(extensions=extensions)
+    )
+
+
+def test_the_control_plane_can_switch_the_demo_on(monkeypatch: pytest.MonkeyPatch):
+    """A managed box's environment is fixed at provisioning, so the Olano-run demo
+    box is switched on through its signed settings instead."""
+    _settings_with(monkeypatch, {demo_access.DEMO_ACCOUNT_EXTENSION: DEMO_EMAIL})
+    assert demo_access.demo_account_email() == DEMO_EMAIL
+    client = _client()
+    _template()
+    response = client.post("/api/auth/demo")
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["email"].endswith("@demo.invalid")
+
+
+def test_the_environment_wins_and_a_malformed_setting_reads_as_off(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _settings_with(monkeypatch, {demo_access.DEMO_ACCOUNT_EXTENSION: "other@olano.run"})
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    assert demo_access.demo_account_email() == DEMO_EMAIL
+    monkeypatch.delenv("OLANO_DEMO_ACCOUNT")
+
+    for value in (42, "", "   ", None, ["demo@olano.run"]):
+        _settings_with(monkeypatch, {demo_access.DEMO_ACCOUNT_EXTENSION: value})
+        assert demo_access.demo_account_email() is None, value
+    _settings_with(monkeypatch, {})
+    assert demo_access.demo_account_email() is None
+
+    from olano.deployment import resolver
+
+    def broken(now=None):
+        raise RuntimeError("no posture")
+
+    monkeypatch.setattr(resolver, "get_effective_settings", broken)
+    assert demo_access.demo_account_email() is None
+    assert _client().post("/api/auth/demo").status_code == 404
+
+
 def _template():
     store = get_user_store()
     template = store.create_user(email=DEMO_EMAIL, password="unused-by-the-app", name="Demo")
