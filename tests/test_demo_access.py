@@ -7,6 +7,8 @@ must never hand out an administrator's session, and must be bounded.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -371,3 +373,117 @@ async def test_the_sweep_deletes_day_old_visitors_and_their_conversations(
 
 async def test_the_sweep_does_nothing_off_a_demo_box():
     assert await demo_access.asweep_visitors() is None
+
+
+# ── What a visitor may spend ────────────────────────────────────────────────
+
+
+def _signed_in_visitor(client: TestClient) -> Any:
+    email = client.post("/api/auth/demo").json()["user"]["email"]
+    return get_user_store().db.get_user_by_email(email)
+
+
+def _spend(user_id: str, credits: float, agent: str = "nova") -> None:
+    from olano.analytics.usage_ledger import record_usage_event
+
+    record_usage_event(
+        agent, "olano:turbo", 100, 50, 0.0, credits=credits, thread_id=f"{agent}::u:{user_id}:t1"
+    )
+
+
+def _now() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+def test_a_visitor_is_stopped_at_its_credit_limit(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    client = _client()
+    _template()
+    visitor = _signed_in_visitor(client)
+    other = _signed_in_visitor(TestClient(client.app))
+
+    _spend(visitor.id, 60)
+    assert demo_access.visitor_refusal(visitor, now=_now()) is None
+    _spend(visitor.id, 45)
+    refusal = demo_access.visitor_refusal(visitor, now=_now())
+    assert refusal == {"code": "demo_visitor_limit", "message": demo_access.VISITOR_LIMIT_MESSAGE}
+    # Another visitor's allowance is its own.
+    assert demo_access.visitor_refusal(other, now=_now()) is None
+    # Never the administrator or the template, whatever was spent.
+    store = get_user_store()
+    assert (
+        demo_access.visitor_refusal(store.db.get_user_by_email("owner@x.com"), now=_now()) is None
+    )
+    assert demo_access.visitor_refusal(store.db.get_user_by_email(DEMO_EMAIL), now=_now()) is None
+
+
+def test_all_visitors_share_a_daily_total(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    _settings_with(monkeypatch, {"demo_daily_credits": 50, "demo_visitor_credits": 0})
+    client = _client()
+    _template()
+    first, second = _signed_in_visitor(client), _signed_in_visitor(TestClient(client.app))
+    _spend(first.id, 30)
+    assert demo_access.visitor_refusal(second, now=_now()) is None
+    _spend(second.id, 25)
+    refusal = demo_access.visitor_refusal(first, now=_now())
+    assert refusal is not None and refusal["code"] == "demo_daily_limit"
+
+
+def test_limits_come_from_the_control_plane_and_zero_turns_one_off(monkeypatch: pytest.MonkeyPatch):
+    assert demo_access.demo_limit("visitor_credits") == 100.0
+    _settings_with(
+        monkeypatch,
+        {"demo_visitor_credits": 250, "demo_daily_credits": 0, "demo_signins_per_address": "lots"},
+    )
+    assert demo_access.demo_limit("visitor_credits") == 250.0
+    assert demo_access.demo_limit("daily_credits") == 0.0
+    # Not a number: the default, so a malformed delivery keeps the demo bounded.
+    assert demo_access.demo_limit("signins_per_address") == 10.0
+    _settings_with(monkeypatch, {"demo_visitor_credits": True})
+    assert demo_access.demo_limit("visitor_credits") == 100.0
+
+
+def test_a_visitor_over_its_limit_gets_a_429_it_can_show(monkeypatch: pytest.MonkeyPatch):
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from olano.runtime import auth as auth_mod
+
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    client = _client()
+    _template()
+    visitor = _signed_in_visitor(client)
+    _spend(visitor.id, 150)
+    demo_access.reset_for_tests()
+    monkeypatch.setattr(auth_mod, "current_user", lambda: visitor)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(demo_access.aenforce_visitor_limits())
+    assert caught.value.status_code == 429
+    assert caught.value.detail["message"] == demo_access.VISITOR_LIMIT_MESSAGE
+
+
+def test_sign_ins_per_network_address_are_capped(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OLANO_DEMO_ACCOUNT", DEMO_EMAIL)
+    _settings_with(monkeypatch, {"demo_signins_per_address": 2})
+    client = _client()
+    _template()
+    here = {"X-Forwarded-For": "203.0.113.5, 10.0.0.1"}
+    assert client.post("/api/auth/demo", headers=here).status_code == 200
+    assert client.post("/api/auth/demo", headers=here).status_code == 200
+    third = client.post("/api/auth/demo", headers=here)
+    assert third.status_code == 429
+    assert third.json()["detail"]["code"] == "demo_address_limit"
+    # Another network is not affected.
+    assert (
+        client.post("/api/auth/demo", headers={"X-Forwarded-For": "198.51.100.7"}).status_code
+        == 200
+    )
+
+
+def test_visitor_ids_are_read_from_bare_and_agent_scoped_thread_ids():
+    assert demo_access._visitor_id_of("u:abc:t1") == "abc"
+    assert demo_access._visitor_id_of("nova::u:abc:t1") == "abc"
+    assert demo_access._visitor_id_of("nova::t1") is None
+    assert demo_access._visitor_id_of("") is None

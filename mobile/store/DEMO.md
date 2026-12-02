@@ -80,6 +80,16 @@ The demo is public. Assume anyone will try anything.
   `message_policy.max_input_chars` (for example 2000) and `max_output_tokens`
   on each demo agent; check on the release in use which surfaces enforce them
   (they are external-ingress caps), so they are a second belt, not the first.
+- **What visitors may spend.** The demo is reachable by anyone with an HTTP
+  client, not only the app (the code is open source), so the box bounds it
+  itself. Three limits, each set in the same Overrides JSON under
+  `extensions` (a number; `0` turns that one off):
+  `demo_visitor_credits` (default 100 credits per visitor account),
+  `demo_daily_credits` (default 1000 credits for all visitors together per UTC
+  day) and `demo_signins_per_address` (default 10 demo sign-ins per network
+  address per UTC day). A visitor over a limit gets a message in the app
+  instead of a reply; the administrator and the template are never limited.
+  The deployment's credit balance stays the hard bound under all three.
 - **No outbound reach.** No connectors, no MCP servers, no messengers, no
   email, no webhooks, no external access, no A2A. Disable `talk_to_agent` to
   anything outside the demo agents. Browser control **off**. Agent shell on the

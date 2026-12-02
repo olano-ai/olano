@@ -19,6 +19,7 @@ from olano.core.runs import sse_run_view as _sse_run_view
 from olano.core.thread_labels import CHANNEL_MOBILE, CLIENT_METADATA_KEY
 from olano.runtime import api as _api
 from olano.runtime import auth as auth_layer
+from olano.runtime import demo_access
 from olano.runtime.agent_lifecycle import agent_unavailable_http_exc
 from olano.security.request_context import AGENT_ADMIN_KEY
 
@@ -60,6 +61,7 @@ def register_chat_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
 
         thread_id = auth_layer.namespace_thread_id(body.thread_id)
         _api._assert_message_rate_limit(body.agent, runner)
+        await demo_access.aenforce_visitor_limits()
         body.message = await _api._screen_message_policy(body.agent, runner, body.message or "")
 
         # Same attachment handling as /api/chat/stream, within ainvoke's
@@ -173,6 +175,7 @@ def register_chat_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
 
         thread_id = auth_layer.namespace_thread_id(body.thread_id)
         _api._assert_message_rate_limit(body.agent, runner)
+        await demo_access.aenforce_visitor_limits()
         body.message = await _api._screen_message_policy(body.agent, runner, body.message or "")
         # The client's handle on THIS turn, advertised in the `start` frame:
         # `POST /api/chat/steer` names it so a mid-turn message can never be
