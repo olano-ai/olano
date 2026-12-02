@@ -57,13 +57,14 @@ password manager, never in this repository.
    "Demo", role **Member** (never Admin), a long random password (password
    manager, entry "Olano demo template"). Grant it the demo agents as a
    member.
-6. Switch the demo sign-in on. A managed box's environment is fixed when it is
-   provisioned, so use its settings instead: founder console, the deployment,
-   **Settings**, and in the Overrides JSON add
-   `{"extensions": {"demo_account": "demo@olano.run"}}`, then save. The box
-   picks it up on its next settings poll (about 15 minutes; no restart). The
-   runtime reads `OLANO_DEMO_ACCOUNT` from the environment first, which is the
-   way for a self-hosted demo.
+6. Switch the demo on: founder console, **Mobile demo**, turn **Try the demo**
+   on and save. That one switch shows the app's button and writes the box's
+   `extensions.demo_account` (and the limits below) into the demo deployment's
+   signed settings; the box picks them up on its next settings poll (about 15
+   minutes; no restart). A managed box's environment is fixed when it is
+   provisioned, which is why this goes through its settings. The runtime reads
+   `OLANO_DEMO_ACCOUNT` from the environment first, which is the way for a
+   self-hosted demo.
 7. Check from a terminal:
    `curl -si -X POST https://demo.olano.run/api/auth/demo | head -20`
    must answer 200 with a `Set-Cookie` and a `visitor-...@demo.invalid` user.
@@ -82,8 +83,9 @@ The demo is public. Assume anyone will try anything.
   (they are external-ingress caps), so they are a second belt, not the first.
 - **What visitors may spend.** The demo is reachable by anyone with an HTTP
   client, not only the app (the code is open source), so the box bounds it
-  itself. Three limits, each set in the same Overrides JSON under
-  `extensions` (a number; `0` turns that one off):
+  itself. Three limits, set on the founder console's **Mobile demo** page
+  (stored as `extensions` numbers in the demo deployment's settings; `0` turns
+  that one off):
   `demo_visitor_credits` (default 100 credits per visitor account),
   `demo_daily_credits` (default 1000 credits for all visitors together per UTC
   day) and `demo_signins_per_address` (default 10 demo sign-ins per network
@@ -148,7 +150,7 @@ product decision (see the end of this file).
 
 | Variable | Default | Effect |
 |---|---|---|
-| `MOBILE_DEMO_ENABLED` | on | `false` hides the entry for every new launch |
+| `MOBILE_DEMO_ENABLED` | on | `false` hides the entry for every new launch, whatever the console's **Mobile demo** switch says (the emergency override; day to day, use the switch) |
 | `MOBILE_DEMO_URL` | `https://demo.olano.run` | Where the button goes (https, olano.run or olano.ai only) |
 | `MOBILE_DEMO_LABEL` | `Try the demo` | The button (40 characters) |
 | `MOBILE_DEMO_ACCOUNT_HINT` | the bundled sentence | The line under the button (280 characters) |
@@ -176,9 +178,10 @@ the "Google Play App access" text.
 The demo is meant to stay, as the guideline-safe default: prospects use it
 too. If it must go:
 
-1. Set `MOBILE_DEMO_ENABLED=false` on the cloud web app and redeploy its
-   configuration. Within about ten minutes new launches stop showing the
-   entry; nothing else in the app changes, and nothing is unlocked.
+1. Founder console, **Mobile demo**, turn **Try the demo** off and save.
+   Within about ten minutes new launches stop showing the entry, and on its
+   next settings poll the box refuses demo sign-ins; nothing else in the app
+   changes, and nothing is unlocked.
 2. Keep the demo box running until the next app version has been reviewed:
    a phone that is offline keeps its last copy, and **every future submission
    needs a working demo again**, so turn the entry back on (and the box up)
