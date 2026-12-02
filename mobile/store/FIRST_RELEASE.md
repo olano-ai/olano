@@ -68,9 +68,9 @@ app is rejected. Full procedure: `DEMO.md`, sections 1 and 2. In short:
 5. Hardening from `DEMO.md` section 2: a monthly credit cap with alerts at 50 %
    and 80 %, no connectors, MCP servers, messengers, email, webhooks or
    external access, browser control off.
-6. Founder console, the deployment, **Settings**, Overrides JSON:
-   `{"extensions": {"demo_account": "demo@olano.run"}}`, save. It takes effect
-   on the box's next settings poll (about 15 minutes).
+6. Founder console, **Mobile demo**: **Try the demo** on, check the three
+   visitor limits, save. The box picks it up on its next settings poll (about
+   15 minutes).
 7. Check:
    ```
    curl -si -X POST https://demo.olano.run/api/auth/demo | head -5
@@ -79,10 +79,8 @@ app is rejected. Full procedure: `DEMO.md`, sections 1 and 2. In short:
 8. On your phone: Settings, Switch deployment, **Try the demo**, then
    **Agree and continue**: you land on the demo's agents.
 
-Until step 7 passes you can hide the button by setting
-`MOBILE_DEMO_ENABLED=false` on the cloud web app (`.do/app-cloud.yaml` in the
-cloud repository, then the Deploy cloud workflow). Turn it back on before
-submitting.
+Until step 7 passes you can hide the button with the same **Mobile demo**
+switch. Turn it back on before submitting.
 
 ## C. Apple
 
