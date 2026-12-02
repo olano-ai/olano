@@ -6889,8 +6889,9 @@ Under the address field, **Try the demo** opens a demo deployment Olano runs,
 with sample agents, already signed in: no address, email or password to type.
 Each visitor gets a demo account of their own, and no other visitor sees your
 conversations, but the agents themselves are shared with other visitors, so
-type nothing private there. Your demo account and its conversations are
-deleted after a day; after that, **Enter the demo again** on the sign-in
+type nothing private there. The demo has a usage limit per visitor and per
+day; when you reach it the app says so instead of answering. Your demo account
+and its conversations are deleted after a day; after that, **Enter the demo again** on the sign-in
 screen opens a fresh one. **Settings** says when you are in the demo, and
 **Switch deployment** takes you back to connect your own. Olano may remove the
 demo entry at any time; it never changes anything about your own deployment.

@@ -1152,6 +1152,12 @@ def register_groups_routes(app: Any, runtime: Any) -> None:
         text = str(body.get("text") or "").strip()
         if not text:
             raise HTTPException(status_code=400, detail="A message needs text.")
+        # A demo visitor over its credit limits starts no turn here either.
+        from olano.runtime import demo_access
+
+        refusal = await asyncio.to_thread(demo_access.visitor_refusal, user)
+        if refusal is not None:
+            raise HTTPException(status_code=429, detail=refusal)
 
         store = get_group_store()
         group = await asyncio.to_thread(lambda: _require_visible(group_id, user))
