@@ -4,7 +4,9 @@
 //   node demo/reels/make.mjs <id> --stills 1.2,5,9.5  -> full-size PNGs of those moments (out/stills/)
 //   node demo/reels/make.mjs <id> --sheet             -> also a 2 fps contact sheet (out/olano-reel-<id>-sheet.jpg)
 //   node demo/reels/make.mjs <id> --audio            -> remix the sound only, reusing the rendered frames
-//   SFX=1 ...                                         -> adds code-generated whooshes on the cuts (off by default)
+//   node demo/reels/make.mjs <id> --no-sfx           -> no sound effects (also SFX=0). By default a soft whoosh
+//                                                       on every cut and a small pop on every cue are mixed in,
+//                                                       both synthesised here and kept well under the voice
 //
 // 1. voice   one gpt-4o-mini-tts take of the whole script (audio/<id>/voice.mp3), transcribed once with
 //            whisper-1 for word timestamps (audio/<id>/words.json). Both are reused until the text or
@@ -37,9 +39,20 @@ const voiceCfg = { voice: 'marin', tempo: 1.0, maxPause: 0.34, start: 0.25, ...s
 const FF = 'ffmpeg';
 
 // ---- 1. voice ---------------------------------------------------------------------------------
-const { spoken, words, phrases } = parseText(voiceCfg.text);
+const { spoken, words, phrases, hidden } = parseText(voiceCfg.text);
 const style = voiceCfg.style ?? STYLE;
-const { mp3, whisperWords, calls } = await ensureVoice(path.join(DIR, 'audio', ID), spoken, style, voiceCfg.voice);
+// The speech model now and then stops before the last sentence. A take whose final words are not in
+// its own transcript is thrown away and made again (three times at most).
+let { mp3, whisperWords, calls } = await ensureVoice(path.join(DIR, 'audio', ID), spoken, style, voiceCfg.voice);
+const nrm = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+const endsEarly = (ww) => !ww.slice(-3).some((w) => nrm(w.word) === nrm(words.at(-1)));
+for (let tries = 0; tries < 3 && endsEarly(whisperWords); tries++) {
+  console.error('  voice: the take ends early, making a new one');
+  fs.rmSync(path.join(DIR, 'audio', ID, 'meta.json'), { force: true });
+  const again = await ensureVoice(path.join(DIR, 'audio', ID), spoken, style, voiceCfg.voice);
+  again.calls.tts += calls.tts; again.calls.transcribe += calls.transcribe;
+  ({ mp3, whisperWords, calls } = again);
+}
 
 // ---- 2. timing --------------------------------------------------------------------------------
 const take = silences(FF, mp3, -38, 0.14);
@@ -60,8 +73,8 @@ const capPhrases = phrases.map((idx, p) => {
   }
   const next = phrases[p + 1];
   return {
-    words: idx, key,
-    start: timed[idx[0]].start - 0.05,
+    words: idx, key, hidden: hidden[p],
+    start: p === 0 ? 0 : timed[idx[0]].start - 0.05,          // the first phrase is on the cover frame
     end: Math.min(next ? timed[next[0]].start - 0.05 : Infinity, timed[idx.at(-1)].end + 0.9),
   };
 });
@@ -78,27 +91,28 @@ const scenes = script.scenes.map((s, k) => {
   const cues = {};
   for (const [name, ph] of Object.entries(s.cues ?? {})) cues[name] = timed[findPhrase(words, ph, i)].start;
   const { at, scene, cues: _c, lead: _l, ...props } = s;
-  return { scene, start: k === 0 ? 0 : timed[i].start - lead, cues, props };
+  return { scene, start: k === 0 ? -1.5 : timed[i].start - lead, cues, props };   // the first scene is already settled at t = 0
 });
 scenes.forEach((s, k) => { s.end = k + 1 < scenes.length ? scenes[k + 1].start : endStart; });
 
 const timeline = {
   fps: FPS, duration: DURATION, words: timed.map(({ word, start, end }) => ({ word, start, end })), phrases: capPhrases, scenes,
   end: { start: endStart, line: endCfg.line },
-  logo: fs.readFileSync(path.join(REPO, 'olano/dashboard_2.0/public/favicon.svg'), 'utf8'),
+  logo: fs.readFileSync(path.join(DIR, 'assets/logo-mark.svg'), 'utf8'),
 };
 fs.writeFileSync(path.join(WORK, 'timeline.json'), JSON.stringify(timeline, null, 1));
 console.error(`  voice ${(voiceEnd - voiceCfg.start).toFixed(2)} s, reel ${DURATION.toFixed(2)} s, ${scenes.length} scenes, ${capPhrases.length} caption phrases`);
 for (const s of scenes) console.error(`    ${s.start.toFixed(2).padStart(6)}  ${s.scene}${Object.keys(s.cues).length ? '  ' + Object.entries(s.cues).map(([k, v]) => `${k}@${v.toFixed(2)}`).join(' ') : ''}`);
 
 // ---- 3. frames --------------------------------------------------------------------------------
-function fontDir() {
-  for (const d of [path.join(DIR, '.work/node_modules/@fontsource-variable'), path.join(REPO, 'demo/.work/node_modules/@fontsource-variable')])
-    if (fs.existsSync(path.join(d, 'inter'))) return d;
-  console.error('  fonts: installing Inter and JetBrains Mono into demo/reels/.work');
-  fs.writeFileSync(path.join(DIR, '.work/package.json'), '{"private":true}\n');
-  execFileSync('npm', ['i', '--silent', '@fontsource-variable/inter@5.1.0', '@fontsource-variable/jetbrains-mono@5.1.1'], { cwd: path.join(DIR, '.work'), stdio: 'inherit' });
-  return path.join(DIR, '.work/node_modules/@fontsource-variable');
+function fontDir() {       // Poppins (the brand's family) for everything, JetBrains Mono where code is shown
+  const nm = path.join(DIR, '.work/node_modules');
+  if (!fs.existsSync(path.join(nm, '@fontsource/poppins/files/poppins-latin-800-normal.woff2')) || !fs.existsSync(path.join(nm, '@fontsource-variable/jetbrains-mono'))) {
+    console.error('  fonts: installing Poppins and JetBrains Mono into demo/reels/.work');
+    if (!fs.existsSync(path.join(DIR, '.work/package.json'))) fs.writeFileSync(path.join(DIR, '.work/package.json'), '{"private":true}\n');
+    execFileSync('npm', ['i', '--silent', '@fontsource/poppins@5.1.0', '@fontsource-variable/jetbrains-mono@5.1.1'], { cwd: path.join(DIR, '.work'), stdio: 'inherit' });
+  }
+  return nm;
 }
 const FONTS = fontDir();
 const req = createRequire(import.meta.url);
@@ -108,8 +122,9 @@ async function openPage(browser) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   await ctx.route('http://reel.local/**', (r) => {
     const p = new URL(r.request().url()).pathname.slice(1);
-    const file = p === 'inter.woff2' ? path.join(FONTS, 'inter/files/inter-latin-opsz-normal.woff2')
-      : p === 'mono.woff2' ? path.join(FONTS, 'jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    const pop = p.match(/^poppins-(500|600|700|800|900)\.woff2$/);
+    const file = pop ? path.join(FONTS, `@fontsource/poppins/files/poppins-latin-${pop[1]}-normal.woff2`)
+      : p === 'mono.woff2' ? path.join(FONTS, '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
       : path.join(DIR, p);
     if (!file.startsWith(DIR) && !file.startsWith(FONTS)) return r.fulfill({ status: 403 });
     if (!fs.existsSync(file)) return r.fulfill({ status: 404 });
@@ -119,6 +134,9 @@ async function openPage(browser) {
   page.on('pageerror', (e) => console.error('  page error:', e.message));
   await page.goto('http://reel.local/reel.html');
   await page.evaluate((tl) => window.init(tl), timeline);
+  const missing = await page.evaluate(() => [500, 600, 700, 800, 900].filter((w) => !document.fonts.check(`${w} 40px Poppins`)).map((w) => 'Poppins ' + w)
+    .concat(document.fonts.check('700 40px Mono') ? [] : ['Mono']));
+  if (missing.length) throw new Error('fonts did not load: ' + missing.join(', '));
   return page;
 }
 
@@ -163,14 +181,25 @@ const ln = JSON.parse(probe.slice(probe.lastIndexOf('{')));
 const loud = `loudnorm=I=-14:TP=-1.5:LRA=9:measured_I=${ln.input_i}:measured_TP=${ln.input_tp}:measured_LRA=${ln.input_lra}:measured_thresh=${ln.input_thresh}:offset=${ln.target_offset}:linear=true`;
 const inputs = ['-i', mp3];
 let fc = `${cut},${pre},${loud},aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(voiceCfg.start * 1000)}:all=1,asetpts=N/SR/TB,apad,atrim=0:${DURATION.toFixed(3)}[vo]`;
-if (process.env.SFX) {                     // whooshes on the cuts, synthesised here (no sound files)
-  const cuts = scenes.slice(1).map((s) => s.start).concat(endStart);
-  cuts.forEach((c, k) => {
-    inputs.push('-f', 'lavfi', '-i', `anoisesrc=d=0.32:c=pink:a=0.5:seed=${k + 1}`);
-    fc += `;[${k + 1}:a]bandpass=f=${1400 + 300 * (k % 3)}:width_type=h:w=1800,afade=t=in:d=0.16,afade=t=out:st=0.14:d=0.18,volume=0.22,`
-      + `aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.max(0, Math.round((c - 0.16) * 1000))}:all=1,asetpts=N/SR/TB[s${k}]`;
-  });
-  fc += `;[vo]${cuts.map((_, k) => `[s${k}]`).join('')}amix=inputs=${cuts.length + 1}:normalize=0,atrim=0:${DURATION.toFixed(3)}[out]`;
+const sfxOn = !opt('no-sfx') && !['0', 'off', 'false'].includes(String(process.env.SFX ?? '1').toLowerCase());
+if (sfxOn) {                               // synthesised here (no sound files): a whoosh on each cut, a pop on each cue
+  const whooshAt = scenes.slice(1).map((s) => s.start).concat(endStart);
+  const popAt = [];
+  for (const c of scenes.flatMap((s) => Object.values(s.cues)).sort((a, b) => a - b))
+    if (c > 0.3 && whooshAt.every((w) => Math.abs(w - c) > 0.2) && (!popAt.length || c - popAt.at(-1) > 0.22)) popAt.push(c);
+  const WH = path.join(WORK, 'whoosh.wav'), PO = path.join(WORK, 'pop.wav');
+  execFileSync(FF, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=d=0.36:c=pink:a=0.6:seed=3', '-af',
+    'bandpass=f=1700:width_type=h:w=2200,afade=t=in:d=0.2:curve=qsin,afade=t=out:st=0.2:d=0.16,volume=1.1', '-ar', '48000', '-ac', '2', WH]);
+  execFileSync(FF, ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='sin(2*PI*(760-1900*t)*t)*exp(-30*t)':d=0.13:s=48000", '-af', 'volume=0.2', '-ar', '48000', '-ac', '2', PO]);
+  inputs.push('-i', WH, '-i', PO);
+  const lay = (src, times, tag, lead) => {
+    if (!times.length) return [];
+    fc += `;[${src}:a]asplit=${times.length}${times.map((_, k) => `[${tag}i${k}]`).join('')}`;
+    return times.map((c, k) => { fc += `;[${tag}i${k}]adelay=${Math.max(0, Math.round((c - lead) * 1000))}:all=1[${tag}${k}]`; return `[${tag}${k}]`; });
+  };
+  const all = [...lay(1, whooshAt, 'w', 0.2), ...lay(2, popAt, 'p', 0.01)];
+  fc += `;[vo]${all.join('')}amix=inputs=${all.length + 1}:normalize=0:duration=first,alimiter=limit=0.94,atrim=0:${DURATION.toFixed(3)}[out]`;
+  console.error(`  sfx: ${whooshAt.length} whooshes, ${popAt.length} pops (--no-sfx to leave them out)`);
 } else fc += ';[vo]anull[out]';
 const MIX = path.join(WORK, 'mix.wav');
 if (process.env.REEL_DEBUG) console.error(fc);

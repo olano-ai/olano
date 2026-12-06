@@ -19,15 +19,21 @@ const KEY = () => {
 };
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
-/** The script's spoken text (phrase markers removed) and its phrases, each a list of word indexes. */
+/**
+ * The script's spoken text (phrase markers removed) and its phrases, each a list of word indexes.
+ * A phrase that starts with `~` is spoken but not captioned (`hidden[i]`): the graphic shows those
+ * words at that moment, and a word is never on screen twice.
+ */
 export function parseText(text) {
-  const words = [], phrases = [];
+  const words = [], phrases = [], hidden = [];
   for (const chunk of text.split('|')) {
-    const ws = chunk.split(/\s+/).filter(Boolean);
+    const quiet = chunk.trim().startsWith('~');
+    const ws = chunk.replace('~', ' ').split(/\s+/).filter(Boolean);
     if (!ws.length) continue;
     phrases.push(ws.map((w) => { words.push(w); return words.length - 1; }));
+    hidden.push(quiet);
   }
-  return { spoken: words.join(' '), words, phrases };
+  return { spoken: words.join(' '), words, phrases, hidden };
 }
 
 /** Makes (or reuses) audio/<id>/voice.mp3 and words.json. Returns { mp3, whisperWords, calls }. */
