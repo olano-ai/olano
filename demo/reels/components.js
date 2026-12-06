@@ -57,6 +57,14 @@
     sliders: I('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     chat: I('<path d="M4 5h16v11H9l-5 4z"/>'),
     x: I('<path d="M6 6l12 12M18 6L6 18"/>', 'stroke-width="3"'),
+    cpu: I('<rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>'),
+    cloud: I('<path d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.6 5.2 5.2 0 0 1 17.5 19z"/>'),
+    folder: I('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.5h8.4A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>'),
+    file: I('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
+    laptop: I('<rect x="4" y="5" width="16" height="11" rx="1.8"/><path d="M2 19.5h20"/>'),
+    server: I('<rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/><path d="M7 7.25h.01M7 16.75h.01M11 7.25h6M11 16.75h6"/>'),
+    chevron: I('<path d="M6 9.5l6 6 6-6"/>', 'stroke-width="3"'),
+    disk: I('<path d="M4.5 13L7 5h10l2.5 8"/><rect x="3" y="13" width="18" height="6.5" rx="2"/><path d="M7 16.25h.01M11 16.25h6"/>'),
     org: I('<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>'),
   };
   const icon = (name, size, parent, cls = '') => { const e = el('div', 'icon ' + cls, ICONS[name], parent); e.style.width = e.style.height = size + 'px'; return e; };
@@ -1183,6 +1191,278 @@
         o.locks.forEach((l, k) => { const q = rise(l, t, tOnly + k * .1 + i * .08, .22, 10); l.style.opacity = q ? .4 + .6 * eo(q) : 0; });
         o.c.style.setProperty('--g', t > tOnly ? .35 + .4 * (1 - prog(t, tOnly + .4, .8)) : .12);
       });
+    };
+  };
+  // ===============================================================================================
+  // Series 3: any model per agent (models), and Olano on your own machine (local)
+
+  // ---- The team, one model each. A row is an agent (name and icon) and the model chip that snaps on:
+  // the model's family, and under it how the setting is written (provider:model). The script hides the
+  // caption for each family name; the caption says what that agent's job is.
+  SCENES.modelteam = (root, s) => {
+    const P = s.props, rows = P.rows, Y0 = 338, STEP = 208, AX = 318, CXX = 682, CW = 332, CH = 150;
+    const svg = svgLayer(root);
+    const R2 = rows.map((r, i) => {
+      const y = Y0 + i * STEP;
+      const link = svg.add('line', { x1: AX + 150, y1: y, x2: CXX - CW / 2, y2: y, stroke: '#ff6a3d', 'stroke-width': 8, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1 });
+      const a = agentCard(root, { name: r.name, icon: r.icon }, AX, y, 332, CH);
+      const slot = el('div', 'c', null, root); at(slot, CXX, y, CW, CH); slot.style.cssText += ';border-radius:30px;border:4px dashed rgba(255,255,255,.3)';
+      const chip = el('div', 'c', '', root); at(chip, CXX, y, CW, CH);
+      chip.style.cssText += ';border-radius:30px;background:var(--accent);border:5px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 0 40px rgba(255,106,61,.7),0 16px 34px rgba(0,0,0,.55);z-index:2';
+      el('div', '', r.model, chip).style.cssText = `font-size:${r.model.length > 7 ? 52 : 60}px;font-weight:900;letter-spacing:-.04em;line-height:1.05;color:#fff;white-space:nowrap`;
+      el('div', 'mono', r.setting, chip).style.cssText = 'font-size:26px;font-weight:700;color:#160d09;white-space:nowrap';
+      return { a, slot, chip, link, at: s.cues['m' + i] ?? s.start + .8 + i * .7 };
+    });
+    return (t) => {
+      const lt = t - s.start;
+      R2.forEach((o, i) => {
+        pop(o.a, t, s.start + .04 + i * .07, { d: .34, from: .4, y: 24, over: 2.6, dy: float(t, 5, 2.6, i * .25) });
+        o.slot.style.opacity = t < o.at - .05 ? clamp(lt * 4 - i * .3) * .9 : 0;
+        pop(o.chip, t, o.at - .06, { d: .3, from: .3, over: 3.2, y: 0, dx: (1 - eo(prog(t, o.at - .06, .3))) * 160, rot0: 14, dy: float(t, 5, 2.6, i * .25) });
+        o.link.setAttribute('stroke-dashoffset', 1 - eo(prog(t, o.at - .02, .25)));
+        o.a.style.setProperty('--g', t >= o.at ? Math.max(.25, 1 - prog(t, o.at + .15, .6)) : .1);
+      });
+    };
+  };
+
+  // ---- One conversation, two models: the model chip opens, another provider is picked, and the chat
+  // carries on below the same messages. Bubbles carry a small tag of the model that wrote them.
+  SCENES.modelpick = (root, s) => {
+    const P = s.props, X = CX, Y = 650, Hd = 730;
+    const c = card(root, X, Y, BOX.w, Hd);
+    c.style.overflow = 'visible';
+    txt(c, `${badgeIcon(P.icon ?? 'headset', 84, 18)}<span style="margin-left:18px">${P.agent}</span>`, 'left:30px;top:26px;font-size:46px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center');
+    const chip = txt(c, '', 'right:30px;top:32px;height:76px;border-radius:999px;border:4px solid var(--accent);background:#15151c;display:flex;align-items:center;gap:10px;padding:0 20px 0 22px;font-size:36px;font-weight:800;letter-spacing:-.03em;white-space:nowrap;transform-origin:100% 50%');
+    txt(c, '', 'left:0;right:0;top:132px;height:3px;background:#3a3a46');
+    const list = txt(c, '', 'left:26px;right:26px;top:158px;bottom:26px;display:flex;flex-direction:column;gap:16px');
+    const bubble = (m) => {
+      const me = m.who === 'user';
+      const e = el('div', '', '', list);
+      e.style.cssText = `max-width:520px;padding:18px 26px;border-radius:30px;font-size:35px;line-height:1.22;font-weight:700;letter-spacing:-.025em;${me ? 'align-self:flex-end;background:#fff;color:#15151c;border-bottom-right-radius:8px' : 'align-self:flex-start;background:#2a2a36;border:3px solid var(--edge);border-bottom-left-radius:8px'}`;
+      e.innerHTML = m.text + (m.by ? `<div style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;padding:3px 16px 4px 12px;border-radius:999px;background:var(--accent);color:#fff;font-size:25px;font-weight:800">${icn('cpu', 26)}${m.by}</div>` : '');
+      return { e, me };
+    };
+    const before = P.before.map(bubble), after = P.after.map(bubble);
+    const menu = txt(c, '', 'right:30px;top:120px;width:430px;border-radius:28px;background:#101016;border:4px solid var(--accent);padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 50px rgba(255,106,61,.5),0 30px 60px rgba(0,0,0,.8);z-index:5;transform-origin:100% 0');
+    const opts = P.options.map((o) => {
+      const e = el('div', '', `<span>${o.provider}</span><span class="mono" style="font-size:25px;font-weight:700;opacity:.85">${o.setting}</span>`, menu);
+      e.style.cssText = 'height:86px;border-radius:18px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:37px;font-weight:800;letter-spacing:-.03em;white-space:nowrap';
+      return e;
+    });
+    const finger = el('div', 'c', null, root); at(finger, 0, 0, 96, 96);
+    finger.style.cssText += ';border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 0 0 8px rgba(255,255,255,.28),0 12px 30px rgba(0,0,0,.6);z-index:6';
+    const tOpen = s.cues.open ?? s.start + .5, tPick = s.cues.pick ?? tOpen + .7, tGo = s.cues.go ?? tPick + .8;
+    const fromI = P.from ?? 0, toI = P.to ?? 1;
+    return (t) => {
+      pop(c, t, s.start, { d: .34, from: .6, y: 40, dy: float(t, 5, 2.6) });
+      const picked = t >= tPick;
+      chip.innerHTML = `${icn('cpu', 38, 'var(--accent)')}<span>${P.options[picked ? toI : fromI].label}</span>${icn('chevron', 30, 'var(--dim)')}`;
+      const cq = prog(t, tPick, .3);
+      chip.style.transform = `scale(${1 + (picked ? .14 * Math.sin(cq * Math.PI) : .06 * Math.sin(prog(t, tOpen - .1, .25) * Math.PI))})`;
+      chip.style.boxShadow = picked ? `0 0 ${30 + 30 * (1 - cq)}px rgba(255,106,61,.8)` : 'none';
+      chip.style.background = picked && cq < 1 ? 'var(--accent)' : '#15151c';
+      before.forEach((o, i) => { const q = prog(t, s.start + .12 + i * .14, .24); o.e.style.opacity = eo(q); o.e.style.transform = `translateY(${(1 - eo(q)) * 20}px)`; });
+      after.forEach((o, i) => {
+        const at0 = tGo + i * .42;
+        o.e.style.visibility = t >= at0 - .04 ? 'visible' : 'hidden';
+        const q = prog(t, at0 - .04, .26);
+        o.e.style.opacity = eo(q); o.e.style.transform = `translateY(${(1 - eo(q)) * 30}px) scale(${lerp(.8, 1, back(q, 2.4))})`;
+        o.e.style.transformOrigin = o.me ? '100% 100%' : '0 100%';
+      });
+      const mo = eo(prog(t, tOpen, .22)) * (1 - prog(t, tPick + .16, .16));
+      menu.style.opacity = mo; menu.style.transform = `scale(${lerp(.7, 1, back(prog(t, tOpen, .22), 2))})`;
+      menu.style.visibility = mo > 0 ? 'visible' : 'hidden';
+      opts.forEach((e, i) => {
+        const cur = picked ? i === toI : i === fromI, hov = !picked && i === toI && t > tPick - .3;
+        e.style.background = cur ? 'var(--accent)' : hov ? '#2a2a36' : 'transparent';
+        e.style.color = '#fff';
+      });
+      // the finger: to the chip, then down to the option it picks
+      const top = Y - Hd / 2, cx0 = X + BOX.w / 2 - 130, cy0 = top + 70, ox = X + BOX.w / 2 - 150, oy = top + 120 + 14 + toI * 94 + 43;
+      const a = eo(prog(t, tOpen - .45, .35)), b = eo(prog(t, tPick - .4, .32));
+      const fx = lerp(lerp(cx0 + 150, cx0, a), ox, b), fy = lerp(lerp(cy0 + 220, cy0 + 8, a), oy + 8, b) + float(t, 5, 2.6);
+      finger.style.left = fx + 'px'; finger.style.top = fy + 'px';
+      const down = Math.max(prog(t, tOpen - .08, .08) * (1 - prog(t, tOpen + .08, .1)), prog(t, tPick - .08, .08) * (1 - prog(t, tPick + .08, .1)));
+      finger.style.opacity = clamp((t - (tOpen - .5)) / .15) * (1 - prog(t, tPick + .22, .2));
+      finger.style.transform = `translate(-50%,-50%) scale(${1 - .18 * down})`;
+      c.style.setProperty('--g', t >= tGo ? .3 + .5 * (1 - prog(t, tGo + .2, .8)) : .2);
+    };
+  };
+
+  // ---- A laptop with the Olano mark on its screen. `hero`: the cover picture (rings and three icons).
+  // Otherwise: a model chip appears on the screen, a dashed line is drawn around the machine, and the
+  // way out to a cloud is cut (no words: the caption says what stays inside).
+  SCENES.laptop = (root, s) => {
+    const P = s.props, hero = !!P.hero, X = CX, Y = hero ? 640 : 690, LW = hero ? 600 : 560, LH = hero ? 384 : 350;
+    const ring = hero ? rings(root, X, Y - 30, 330) : null;
+    const glow = el('div', 'c', null, root); at(glow, X, Y - 20, 900, 900);
+    glow.style.cssText += ';border-radius:50%;background:radial-gradient(closest-side, rgba(255,106,61,.42), transparent)';
+    const svg = svgLayer(root);
+    const fence = hero ? null : svg.add('rect', { x: 160, y: 440, width: 680, height: 510, rx: 60, fill: 'rgba(255,106,61,.07)', stroke: '#ff6a3d', 'stroke-width': 7, 'stroke-dasharray': '26 18', 'stroke-linecap': 'round' });
+    const way = hero ? null : svg.add('line', { x1: X + 120, y1: Y - LH / 2 - 10, x2: 716, y2: 362, stroke: '#c9c9d3', 'stroke-width': 7, 'stroke-dasharray': '4 18', 'stroke-linecap': 'round' });
+    const lap = el('div', 'c', '', root); at(lap, X, Y, 696, LH + 50);
+    const lid = el('div', 'abs', '', lap);
+    lid.style.cssText += `;left:${(696 - LW) / 2}px;top:0;width:${LW}px;height:${LH}px;border-radius:30px 30px 8px 8px;background:linear-gradient(160deg,#8a8a92,#3a3a40 40%,#5a5a62);padding:14px;box-shadow:0 0 0 4px var(--accent),0 0 70px rgba(255,106,61,.5),0 40px 80px -20px rgba(0,0,0,.9)`;
+    const scr = el('div', '', '', lid); scr.style.cssText = 'position:relative;width:100%;height:100%;border-radius:18px;background:radial-gradient(closest-side at 50% 45%, #2a1812, #0e0e13 90%);overflow:hidden';
+    const base = el('div', 'abs', '', lap);
+    base.style.cssText += `;left:0;right:0;top:${LH}px;height:44px;border-radius:6px 6px 26px 26px;background:linear-gradient(#b9b9c2,#6a6a72);box-shadow:0 22px 40px -8px rgba(0,0,0,.8)`;
+    el('div', 'abs', '', base).style.cssText += ';left:50%;top:0;width:150px;height:14px;margin-left:-75px;border-radius:0 0 12px 12px;background:#3a3a40';
+    const m = mark(scr, hero ? 210 : 150); at(m, hero ? (LW - 28) / 2 : 150, (LH - 28) / 2); m.draw(1);
+    let chip = null, dotEl = null, cloudE = null, stop = null;
+    if (!hero) {
+      chip = el('div', 'c', `${icn('cpu', 44, '#fff')}<span>${P.chip ?? 'Ollama'}</span>`, scr); at(chip, 380, (LH - 28) / 2);
+      chip.style.cssText += ';height:96px;border-radius:26px;background:var(--accent);border:4px solid #fff;display:flex;align-items:center;gap:12px;padding:0 24px 0 20px;font-size:44px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;box-shadow:0 0 30px rgba(255,106,61,.8)';
+      dotEl = el('div', 'c', null, scr); at(dotEl, 0, (LH - 28) / 2, 20, 20); dotEl.style.cssText += ';border-radius:50%;background:#fff;box-shadow:0 0 16px 6px rgba(255,106,61,.95);z-index:3';
+      cloudE = el('div', 'c', ICONS.cloud, root); at(cloudE, 742, 318, 150, 150); cloudE.style.color = '#c9c9d3';
+      stop = el('div', 'c', ICONS.x, root); at(stop, 0, 0, 84, 84);
+      stop.style.cssText += ';border-radius:50%;background:#15151c;border:5px solid #fff;color:#fff;padding:18px;z-index:4;box-shadow:0 0 30px rgba(0,0,0,.7)';
+    }
+    const orbit = hero ? (P.orbit ?? ['code', 'cpu', 'lock']).map((i) => { const a = el('div', 'avatar', ICONS[i], root); at(a, 0, 0, 120, 120); a.style.borderWidth = '5px'; return a; }) : [];
+    const tChip = s.cues.chip ?? s.start + .5, tFence = s.cues.fence ?? tChip + .7;
+    return (t) => {
+      const lt = t - s.start;
+      glow.style.opacity = .7 + .3 * Math.sin(t * 3);
+      pop(lap, t, s.start + .02, { d: .4, from: .5, y: 40, dy: float(t, 7, 2.6) });
+      if (hero) {
+        ring(t, clamp(lt / .4));
+        m.style.transform = `translate(-50%,-50%) scale(${1 + .03 * Math.sin(t * 4.2)})`;
+        orbit.forEach((a, i) => {
+          const ang = (t * .62 + i / orbit.length) * Math.PI * 2;
+          a.style.left = X + Math.cos(ang) * 290 - 60 + 'px'; a.style.top = Y - 30 + Math.sin(ang) * 350 - 60 + 'px';
+          a.style.opacity = 1; a.style.transform = `scale(${1 + .08 * Math.sin(t * 5 + i * 2)})`;
+          a.style.zIndex = Math.sin(ang) > 0 ? 3 : 0;
+        });
+        return;
+      }
+      pop(chip, t, tChip - .05, { d: .32, from: .2, y: 0, over: 3, rot0: -10 });
+      const q = ((t - tChip) / .9) % 1;
+      dotEl.style.left = lerp(150, 300, q) + 'px'; dotEl.style.opacity = t > tChip + .2 ? Math.sin(q * Math.PI) : 0;
+      const fq = eo(prog(t, tFence - .1, .4));
+      fence.style.opacity = fq; fence.setAttribute('stroke-dashoffset', -t * 30);
+      fence.style.filter = `drop-shadow(0 0 ${10 + 14 * (1 - prog(t, tFence + .2, .6))}px rgba(255,106,61,.9))`;
+      cloudE.style.opacity = clamp(lt / .3) * (t >= tFence ? .45 : 1);
+      cloudE.style.transform = `translate(-50%,-50%) translateY(${float(t, 6, 3)}px)`;
+      way.style.opacity = clamp(lt / .3) * (t >= tFence ? .3 : .9);
+      way.setAttribute('stroke-dashoffset', t >= tFence ? 0 : -t * 60);
+      at(stop, 652, 440);
+      pop(stop, t, tFence, { d: .3, from: .2, y: 0, over: 3.2, rot0: -40 });
+    };
+  };
+
+  // ---- Agents in someone else's cloud: three names in a cloud (names and makers in plain text, no
+  // logos), then two badges below it light as the caption says where they run and on whose models.
+  SCENES.clouds = (root, s) => {
+    const P = s.props, X = CX, items = P.items;
+    const cl = el('div', 'c', `<svg viewBox="0 0 24 24" width="720" height="720" fill="rgba(28,28,37,.92)" stroke="#c9c9d3" stroke-width=".3" stroke-linejoin="round"><path d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.6 5.2 5.2 0 0 1 17.5 19z"/></svg>`, root);
+    at(cl, X, 520); cl.style.filter = 'drop-shadow(0 30px 50px rgba(0,0,0,.7))';
+    const ys = [412, 532, 652], ws = [286, 470, 470];
+    const pills = items.map((it, i) => {
+      const e = el('div', 'c', `<span>${it.name}</span><span style="font-size:28px;font-weight:700;color:#55555f;letter-spacing:-.01em">${it.by}</span>`, root); at(e, X - 6, ys[i], ws[i], 104);
+      e.style.cssText += ';border-radius:28px;background:#fff;color:#15151c;display:flex;align-items:baseline;justify-content:center;gap:18px;font-size:54px;font-weight:900;letter-spacing:-.04em;line-height:100px;white-space:nowrap;box-shadow:0 14px 34px rgba(0,0,0,.6);z-index:2';
+      return e;
+    });
+    const svg = svgLayer(root);
+    const bx = [330, 670], by = 930;
+    const lines = bx.map((x) => svg.add('line', { x1: X + (x - X) * .5, y1: 742, x2: x, y2: by - 84, stroke: '#c9c9d3', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '4 16' }));
+    const badges = ['server', 'cpu'].map((ic, i) => {
+      const b = el('div', 'icon c', ICONS[ic], root); at(b, bx[i], by, 160, 160);
+      b.style.cssText += ';border-radius:44px;padding:34px;background:#15151c;border:5px solid var(--edge);color:var(--dim);z-index:2';
+      return b;
+    });
+    const lock = el('div', 'icon c', ICONS.lock, root); at(lock, bx[1] + 70, by - 66, 76, 76);
+    lock.style.cssText += ';border-radius:50%;background:#fff;color:#15151c;padding:15px;z-index:3;box-shadow:0 8px 20px rgba(0,0,0,.6)';
+    const tN = items.map((_, i) => s.cues['n' + i] ?? s.start + .3 + i * .4), tB = [s.cues.cloud ?? tN[2] + 1, s.cues.models ?? tN[2] + 2];
+    return (t) => {
+      const lt = t - s.start;
+      pop(cl, t, s.start, { d: .38, from: .6, y: 30, dy: float(t, 8, 3) });
+      pills.forEach((e, i) => pop(e, t, tN[i] - .06, { d: .3, from: .25, over: 3, y: 20, rot0: i % 2 ? 8 : -8, dy: float(t, 8, 3) }));
+      badges.forEach((b, i) => {
+        const lit = t >= tB[i] - .05, q = prog(t, tB[i] - .05, .3);
+        pop(b, t, s.start + .2 + i * .08, { d: .3, from: .5, y: 20, scale: lit ? 1 + .25 * (1 - eo(q)) * Math.sin(q * 6) : 1 });
+        b.style.background = lit ? 'var(--accent)' : '#15151c'; b.style.borderColor = lit ? '#fff' : 'var(--edge)'; b.style.color = lit ? '#fff' : 'var(--dim)';
+        b.style.boxShadow = lit ? `0 0 ${40 + 30 * (1 - q)}px rgba(255,106,61,.8)` : 'none';
+        lines[i].style.opacity = clamp(lt / .3) * (lit ? 1 : .4); lines[i].setAttribute('stroke', lit ? '#ff6a3d' : '#c9c9d3');
+        lines[i].setAttribute('stroke-dashoffset', -t * 40);
+      });
+      at(lock, bx[1] + 70, by - 66);
+      pop(lock, t, tB[1] + .1, { d: .28, from: .2, over: 3.2, y: 0, rot0: 30 });
+    };
+  };
+
+  // ---- A terminal: the one-line install is typed and run, the installer's own lines scroll by, and
+  // the local address lights up
+  SCENES.terminal = (root, s) => {
+    const P = s.props, X = CX, Y = 640, Hd = 690;
+    const c = card(root, X, Y, BOX.w, Hd); c.style.background = '#0c0c11'; c.style.overflow = 'hidden';
+    txt(c, `<span style="display:flex;gap:14px">${['#ff5f57', '#febc2e', '#28c840'].map((k) => `<i style="width:26px;height:26px;border-radius:50%;background:${k};display:block"></i>`).join('')}</span><span style="margin-left:24px;display:flex;align-items:center;gap:12px;color:var(--dim)">${icn('laptop', 36)}${P.title ?? 'bash'}</span>`,
+      'left:0;right:0;top:0;height:84px;padding:0 30px;display:flex;align-items:center;background:#1c1c25;border-bottom:3px solid #3a3a46;font-family:Mono;letter-spacing:0;font-size:28px;font-weight:700');
+    const cmd = txt(c, '', 'left:34px;right:30px;top:114px;font-family:Mono;letter-spacing:0;font-size:33px;font-weight:700;line-height:1.38;word-break:break-all;color:#fff');
+    const out = txt(c, '', 'left:34px;right:30px;top:312px;display:flex;flex-direction:column;gap:16px;font-family:Mono;letter-spacing:0;font-size:31px;font-weight:600;color:var(--dim)');
+    const lines = (P.lines ?? []).map((l) => el('div', '', `<span style="color:${l.ok ? '#4ade80' : 'var(--accent)'};font-weight:800;margin-right:14px">${l.ok ? '✓' : '→'}</span>${l.text}`, out));
+    const addr = txt(c, `${dot('#4ade80', 22)}<span>${P.address}</span>`, 'left:30px;right:30px;bottom:34px;height:118px;border-radius:26px;background:var(--accent);border:5px solid #fff;display:flex;align-items:center;justify-content:center;font-family:Mono;letter-spacing:0;font-size:42px;font-weight:800;color:#fff;white-space:nowrap;box-shadow:0 0 40px rgba(255,106,61,.7)');
+    const tRun = s.cues.run ?? s.start + 1.2, tUp = s.cues.up ?? tRun + 1.2;
+    const t0 = s.start + .15, dur = Math.max(.4, tRun - .12 - t0), full = P.command;
+    return (t) => {
+      pop(c, t, s.start, { d: .34, from: .6, y: 40, dy: float(t, 5, 2.6) });
+      const n = Math.floor(clamp((t - t0) / dur) * full.length);
+      const blink = Math.floor(t * 3) % 2 === 0 || n < full.length;
+      cmd.innerHTML = `<span style="color:var(--accent)">$ </span>${full.slice(0, n)}${t < tRun && blink ? '<span style="display:inline-block;width:18px;height:36px;background:#fff;vertical-align:-6px;margin-left:3px"></span>' : ''}`;
+      const span = Math.max(.3, tUp - tRun - .15);
+      lines.forEach((e, i) => { const a = tRun + .05 + span * i / lines.length; e.style.opacity = t < a ? 0 : .35 + .65 * prog(t, a, .12); e.style.transform = `translateY(${(1 - eo(prog(t, a, .14))) * 10}px)`; });
+      const q = prog(t, tUp - .04, .3);
+      addr.style.opacity = t < tUp - .04 ? 0 : 1; addr.style.transform = `scale(${lerp(.6, 1, back(q, 3))})`;
+      c.style.setProperty('--g', t >= tUp ? 1 - .6 * prog(t, tUp + .2, .8) : .2);
+    };
+  };
+
+  // ---- Your data: one directory. A big folder, its path, and what it holds
+  SCENES.datafolder = (root, s) => {
+    const P = s.props, X = CX, items = P.items ?? [];
+    const fo = el('div', 'c', `<svg viewBox="0 0 200 160" width="330" height="264"><path d="M10 30a14 14 0 0 1 14-14h50l20 22h82a14 14 0 0 1 14 14v84a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14z" fill="#c9502a"/><path d="M10 62a14 14 0 0 1 14-14h152a14 14 0 0 1 14 14v74a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14z" fill="#ff6a3d"/></svg>`, root);
+    at(fo, X, 392); fo.style.filter = 'drop-shadow(0 0 50px rgba(255,106,61,.6)) drop-shadow(0 24px 30px rgba(0,0,0,.6))';
+    const m = mark(root, 120); at(m, X, 412); m.draw(1); m.style.zIndex = 2;
+    const Hd = 150 + Math.ceil(items.length / 2) * 124, Y = 560 + Hd / 2;
+    const c = card(root, X, Y, BOX.w, Hd);
+    txt(c, `${icn('disk', 52, 'var(--accent)')}<span style="margin-left:16px">${P.path}</span>`, 'left:34px;top:34px;font-family:Mono;letter-spacing:0;font-size:46px;font-weight:800;display:flex;align-items:center;white-space:nowrap');
+    const cells = items.map((it, i) => txt(c, `${icn(it.file ? 'file' : 'folder', 42, 'var(--accent)')}<span>${it.name}</span>`,
+      `left:${34 + (i % 2) * 320}px;width:308px;top:${128 + Math.floor(i / 2) * 124}px;height:104px;border-radius:22px;background:var(--field);border:3px solid var(--edge);display:flex;align-items:center;gap:14px;padding:0 20px;font-family:Mono;letter-spacing:0;font-size:31px;font-weight:700;white-space:nowrap`));
+    const tOpen = s.cues.open ?? s.start + .5;
+    return (t) => {
+      pop(fo, t, s.start, { d: .38, from: .3, y: 30, over: 2.8, dy: float(t, 7, 2.6) });
+      pop(m, t, s.start + .12, { d: .34, from: .2, y: 30, over: 3, dy: float(t, 7, 2.6) });
+      pop(c, t, tOpen - .1, { d: .34, from: .6, y: 50, dy: float(t, 5, 2.6, .3) });   // the path says "data": it waits for the caption to move on
+      cells.forEach((e, i) => rise(e, t, tOpen + .08 + i * .09, .24, 14));
+      c.style.setProperty('--g', t >= tOpen ? 1 - .7 * prog(t, tOpen + .2, .8) : 0);
+    };
+  };
+
+  // ---- Side by side: agents in a vendor's cloud and Olano, three rows. A row is an icon and two short
+  // values; the caption names what the row is about.
+  SCENES.compare = (root, s) => {
+    const P = s.props, X = CX, rows = P.rows, RH = 184, Hd = 190 + rows.length * RH + 20, Y = 650;
+    const c = card(root, X, Y, BOX.w, Hd);
+    const AXc = 268, BXc = 524, CWd = 250;
+    txt(c, ICONS.cloud, `left:${AXc - 55}px;top:36px;width:110px;height:110px;color:var(--dim)`);
+    const hm = mark(c, 112); at(hm, BXc, 92); hm.draw(1);
+    const col = txt(c, '', `left:${BXc - CWd / 2 - 8}px;width:${CWd + 16}px;top:18px;bottom:18px;border-radius:30px;background:rgba(255,106,61,.16);box-shadow:inset 0 0 0 4px var(--accent)`);
+    c.insertBefore(col, c.firstChild);
+    const R3 = rows.map((r, i) => {
+      const y = 180 + i * RH;
+      const ic = txt(c, ICONS[r.icon], `left:28px;top:${y + 38}px;width:100px;height:100px;border-radius:28px;background:#15151c;border:4px solid var(--edge);color:#fff;padding:22px`);
+      const a = txt(c, r.them, `left:${AXc - 112}px;width:224px;top:${y + 26}px;height:124px;border-radius:26px;background:var(--field);border:3px solid var(--edge);display:grid;place-items:center;font-size:44px;font-weight:800;letter-spacing:-.03em;color:var(--dim);white-space:nowrap`);
+      const b = txt(c, r.us, `left:${BXc - CWd / 2 + 10}px;width:${CWd - 20}px;top:${y + 26}px;height:124px;border-radius:26px;background:var(--accent);border:5px solid #fff;display:grid;place-items:center;font-size:${r.us.length > 6 ? 44 : 52}px;font-weight:900;letter-spacing:-.04em;color:#fff;white-space:nowrap;box-shadow:0 0 30px rgba(255,106,61,.7)`);
+      return { ic, a, b, at: s.cues['r' + i] ?? s.start + .5 + i * .6 };
+    });
+    return (t) => {
+      pop(c, t, s.start, { d: .34, from: .6, y: 40, dy: float(t, 5, 2.6) });
+      R3.forEach((o, i) => {
+        rise(o.ic, t, Math.min(o.at - .15, s.start + .2 + i * .1), .24, 14);
+        rise(o.a, t, Math.min(o.at - .1, s.start + .26 + i * .1), .24, 14);
+        const q = prog(t, o.at - .04, .3);
+        o.b.style.opacity = t < o.at - .04 ? 0 : 1; o.b.style.transform = `scale(${lerp(.3, 1, back(q, 3))}) rotate(${(1 - eo(q)) * -8}deg)`;
+        o.ic.style.borderColor = t >= o.at ? 'var(--accent)' : 'var(--edge)'; o.ic.style.color = t >= o.at ? 'var(--accent)' : '#fff';
+      });
+      c.style.setProperty('--g', .3 + .3 * Math.sin(t * 4));
     };
   };
 })();
