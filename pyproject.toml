@@ -21,7 +21,7 @@ dev = [
     "ruff>=0.4.0",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
-    "types-pyyaml>=6.0.12.20261113",
+    "types-pyyaml>=6.0.12.20261122",
     "types-requests>=2.33.0.20261030",
     # Spins up an ephemeral Postgres for the opt-in postgres-backend tests
     # (skipped when Docker / LIONCLAW_TEST_POSTGRES_URL is unavailable).
@@ -308,7 +308,7 @@ constraint-dependencies = ["mcp>=1.28.1,<2"]
 # resolved them by downgrading litellm instead. litellm, huggingface-hub and
 # virtualenv use only FileLock/SoftFileLock, which 4.x keeps. Delete this
 # override the day litellm declares filelock 4 support.
-override-dependencies = ["openai>=3,<4", "pillow>=13", "filelock>=4.2.1"]
+override-dependencies = ["openai>=3,<4", "pillow>=13", "filelock>=4.3.0"]
 
 [tool.uv.sources]
 torch = [
