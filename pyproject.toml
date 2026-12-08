@@ -118,7 +118,7 @@ dependencies = [
     "textual>=8.2.8",
     # Configuration
     "pydantic>=2.14.4",
-    "pydantic-settings>=2.16.3",
+    "pydantic-settings>=2.16.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
     "json5>=0.17.3",  # agent.json5 parsing (handles // inside string values like URLs)
@@ -136,7 +136,7 @@ dependencies = [
     # Channels
     "python-telegram-bot>=22.8",
     "discord.py>=2.3.0",
-    "slack-sdk>=3.48.0",
+    "slack-sdk>=3.49.0",
     "aiohttp>=3.9.0",
     # QR rendering for the channel-connect handshake page (pure-python, no deps)
     "segno>=1.6.0",
@@ -144,7 +144,7 @@ dependencies = [
     "aiosqlite>=0.20.0",
     # Web tools (Phase 1)
     "tavily-python>=0.8.5",
-    "firecrawl-py>=4.57.0",
+    "firecrawl-py>=4.60.0",
     # Pinned to the 1.56.x line: its bundled Chromium build (1194) matches the
     # browsers pre-baked into the managed/CI image, so the dashboard E2E suite
     # (tests/e2e, `make test-e2e`) runs without a network browser download.
@@ -158,13 +158,13 @@ dependencies = [
     "fastembed>=0.9.1",
     "numpy>=2.4.6",
     # Google services (Phase 5)
-    "google-api-python-client>=2.202.0",
+    "google-api-python-client>=2.203.0",
     "google-auth-oauthlib>=1.5.0",
     "google-auth-httplib2>=0.4.4",
     # Dashboard REST API (Phase 6)
-    "fastapi>=0.165.0",
-    "uvicorn>=0.54.0",
-    "sse-starlette>=3.7.0",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
+    "sse-starlette>=3.7.1",
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
     # deployment-settings Ed25519 verification all import it directly.
@@ -187,7 +187,7 @@ dependencies = [
     "yfinance>=1.8.0",
     "stripe>=17.1.0",
     "tiktoken>=0.14.0",
-    "pygithub>=2.10.0",
+    "pygithub>=2.11.0",
     "notion-client>=3.1.0",
     "simple-salesforce>=1.12.11",
     "hubspot-api-client>=13.0.0",  # HubSpot CRM toolkit (HubSpotAgent)
@@ -200,11 +200,11 @@ dependencies = [
     "requests>=2.34.2",    # used by some optional bundles (CoinGecko, FRED, etc.)
     # Agent interoperability: outbound Agent2Agent client (olano/a2a). Base install only
     # (no grpc extra); the inbound MCP server rides the `mcp` SDK already pulled in above.
-    "a2a-sdk>=1.3.1",
+    "a2a-sdk>=1.4.0",
     # Opt-in turn tracing to an operator's Langfuse project (olano/observability).
     # Base install because a managed box has no shell to add an extra; imported
     # only when a tracing policy is active (tests/test_observability_import_deferral.py).
-    "langfuse>=5.2.0,<6",
+    "langfuse>=5.3.0,<6",
 ]
 
 [project.optional-dependencies]
