@@ -1,6 +1,6 @@
 // Reel `skills`: an agent installs a community Agent Skill from a GitHub repository.
-// NOT YET RELEASED: the feature is on branch claude/funny-planck-qord5b (olano/skills/community.py,
-// tools olano_list_repo_skills + olano_install_skill_from_repo). Publish only after it ships.
+// The feature is on main (olano/skills/community.py, tools olano_list_repo_skills +
+// olano_install_skill_from_repo): available to anyone installing from source.
 // Facts each scene depicts:
 //   mascot    the hook, no claim of its own.
 //   github    mvanhorn/last30days-skill is a real public repository, MIT licensed, Python; it was
