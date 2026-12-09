@@ -65,6 +65,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `customers` | One support agent, many customers kept apart: customer service mode on the Multi-user tab, an allowed action (`my_order`) whose script reads the customer's id from its environment, two customers on Telegram, `forget_me` | Inkwell & Ivy, an online stationery shop | [desktop](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-customers-landscape.mp4), [phone](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-customers-portrait.mp4) |
 | `monetization` | An agent sold by the month: the Stripe key in the agent's vault, the plan on the Monetization tab (Stripe price, Telegram Stars, trial), a learner's trial on Telegram, the paywall and a real test-mode Stripe Checkout session | Puente Spanish, an online Spanish-tutoring service | [desktop](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-monetization-landscape.mp4), [phone](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-monetization-portrait.mp4) |
 | `skills` | A community Agent Skill installed from a public GitHub repository (cathrynlavery/diagram-design, MIT): AgentFather reads the repository and its license, the install waits for approval, the skill shows on the Skills tab, then another agent uses it to draw a diagram rendered with `render_html_image` | Tallowmere Brewing, a small brewery | not uploaded yet |
+| `last30days` | The community `last30days` Agent Skill (mvanhorn/last30days-skill, MIT) used by an agent: a question in plain words, a brief where every point has a date and a link, a note on how thin the evidence is, a second market question, then a weekly brief on the scheduler | Larkspur Roasters, a small coffee roaster | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -172,6 +173,10 @@ files and the chart are.
   and reuses it; delete that file to ask again.
 - `skills` fetches a public GitHub repository during the take (`olano_install_skill_from_repo`, run for real)
   and its diagram loads its typefaces from Google Fonts, so it needs network access.
+- `last30days` installs a public GitHub repository during the take (the product's installer, run for
+  real) and replays two research results saved from real runs of the skill on 2026-12-09
+  (`assets/last30days/`, unedited apart from the save folder), because one run takes about 85 seconds.
+  Those runs read YouTube and the web only; the video says nothing about other sources.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
