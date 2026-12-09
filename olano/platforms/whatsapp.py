@@ -230,6 +230,45 @@ def check_whatsapp_requirements() -> bool:
         return False
 
 
+def bridge_dependencies_outdated(bridge_dir: Path) -> bool:
+    """True when the bridge's ``node_modules`` needs an ``npm install``.
+
+    That is when it is missing, or when a dependency ``package.json`` names is
+    installed at a version other than the one ``package-lock.json`` pins. Only
+    checking for a missing directory meant an install that already existed was
+    never upgraded: a bridge dependency bump (Baileys' security releases among
+    them) reached a fresh container and never a box that had paired before.
+
+    A lock or manifest that cannot be read counts as up to date: with nothing
+    to compare against, keeping the install that exists beats reinstalling on
+    every spawn.
+    """
+    modules = bridge_dir / "node_modules"
+    if not modules.is_dir():
+        return True
+    try:
+        manifest = json.loads((bridge_dir / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((bridge_dir / "package-lock.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    pinned = lock.get("packages") if isinstance(lock, dict) else None
+    deps = manifest.get("dependencies") if isinstance(manifest, dict) else None
+    if not isinstance(pinned, dict) or not isinstance(deps, dict):
+        return False
+    for name in deps:
+        entry = pinned.get(f"node_modules/{name}")
+        wanted = entry.get("version") if isinstance(entry, dict) else None
+        if not wanted:
+            continue
+        try:
+            installed = json.loads((modules / name / "package.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return True
+        if not isinstance(installed, dict) or installed.get("version") != wanted:
+            return True
+    return False
+
+
 class WhatsAppAdapter(BasePlatformAdapter):
     """
     WhatsApp adapter.
@@ -407,7 +446,7 @@ class WhatsAppAdapter(BasePlatformAdapter):
         This is the shared spawn path for callers that need a fresh bridge
         WITHOUT running the full adapter (the channel-connect handshake, the
         dashboard pair endpoint): it does everything ``connect()`` does before
-        the connect wait — installs npm deps on first run, kills an orphan on
+        the connect wait: installs or updates npm deps, kills an orphan on
         the port, and routes output to ``bridge.log`` — so a crash is diagnosable
         instead of "nothing is listening". Raises :class:`ValueError` with a
         user-safe message on any failure (no Node, npm install failed, the
@@ -420,7 +459,7 @@ class WhatsAppAdapter(BasePlatformAdapter):
             raise ValueError(f"WhatsApp bridge script not found at {script}.")
         port, session_path = cls.resolve_runtime_layout(agent_name, extra or {})
         bridge_dir = script.parent
-        if not (bridge_dir / "node_modules").exists():
+        if bridge_dependencies_outdated(bridge_dir):
             try:
                 install = subprocess.run(
                     ["npm", "install", "--silent"],
@@ -1164,9 +1203,13 @@ class WhatsAppAdapter(BasePlatformAdapter):
     #: loud: ``inbound-media`` decrypts the message's own attachments (without
     #: it every voice note arrives as an empty message), ``quoted-media`` the
     #: attachment on a message a reply points at (without it replying to a
-    #: photo arrives as a reply to nothing). Adding a name here means the next
-    #: boot restarts every bridge older than it — which is the point.
-    _REQUIRED_BRIDGE_CAPABILITIES = ("inbound-media", "quoted-media")
+    #: photo arrives as a reply to nothing), ``sender-alt-ids`` reports the
+    #: sender's phone JID beside a privacy ``@lid`` id under Baileys 7 (without
+    #: it an ``allowed_users`` entry written as a phone number stops matching,
+    #: and the process keeps running the Baileys build it loaded before the
+    #: upgrade). Adding a name here means the next boot restarts every bridge
+    #: older than it, which is the point.
+    _REQUIRED_BRIDGE_CAPABILITIES = ("inbound-media", "quoted-media", "sender-alt-ids")
 
     async def _bridge_lacks_inbound_media(self) -> bool:
         """True when the bridge listening on our port is older than this code.
@@ -1238,9 +1281,10 @@ class WhatsAppAdapter(BasePlatformAdapter):
         except Exception as e:
             logger.warning("[%s] Could not acquire session lock (non-fatal): %s", self.name, e)
 
-        # Auto-install npm dependencies if node_modules doesn't exist
+        # Install npm dependencies when node_modules is missing or older than
+        # package-lock.json (see bridge_dependencies_outdated).
         bridge_dir = bridge_path.parent
-        if not (bridge_dir / "node_modules").exists():
+        if await asyncio.to_thread(bridge_dependencies_outdated, bridge_dir):
             print(f"[{self.name}] Installing WhatsApp bridge dependencies...")
             try:
                 install_result = await asyncio.to_thread(
@@ -1295,8 +1339,8 @@ class WhatsAppAdapter(BasePlatformAdapter):
                                 # the fix is deployed — restart instead. The
                                 # session dir is untouched, so no re-pairing.
                                 print(
-                                    f"[{self.name}] Existing bridge predates current media "
-                                    "support — restarting it (pairing is preserved)"
+                                    f"[{self.name}] Existing bridge predates the current "
+                                    "bridge code; restarting it (pairing is preserved)"
                                 )
                             elif bridge_status == "connected":
                                 print(
