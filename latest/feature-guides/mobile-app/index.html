@@ -2756,6 +2756,16 @@ sign-in is kept on the phone for two weeks of inactivity, so you sign in again
 only when it expires or you sign out. A deployment with no accounts yet asks
 you to finish setting it up in its dashboard first. A single-user deployment
 (no accounts at all) opens straight away.</p>
+<p>The first time you use the app with a deployment, <strong>Before you start</strong> comes
+next. It says that what you send an agent (messages, files, photos, voice
+notes) goes to that deployment, that its agents answer with the AI models
+chosen by whoever runs it, which may be third-party AI providers that then
+process what you send, and, for a deployment at an address of its own rather
+than <code>olano.run</code>, that Olano does not run it. <strong>Agree and continue</strong> accepts
+the <a href="https://olano.ai/app-terms">App Terms of Use</a> and that sharing; nothing
+is sent until you do. The app asks once per deployment, and again only when
+the terms change. <strong>Use a different deployment</strong> and <strong>Sign out</strong> leave
+without agreeing.</p>
 <p>The app remembers the last few addresses you opened, so someone with more than
 one deployment switches between them with one tap. <strong>Settings, Switch
 deployment</strong> goes back to that screen.</p>
@@ -2764,8 +2774,9 @@ deployment</strong> goes back to that screen.</p>
 with sample agents, already signed in: no address, email or password to type.
 Each visitor gets a demo account of their own, and no other visitor sees your
 conversations, but the agents themselves are shared with other visitors, so
-type nothing private there. Your demo account and its conversations are
-deleted after a day; after that, <strong>Enter the demo again</strong> on the sign-in
+type nothing private there. The demo has a usage limit per visitor and per
+day; when you reach it the app says so instead of answering. Your demo account
+and its conversations are deleted after a day; after that, <strong>Enter the demo again</strong> on the sign-in
 screen opens a fresh one. <strong>Settings</strong> says when you are in the demo, and
 <strong>Switch deployment</strong> takes you back to connect your own. Olano may remove the
 demo entry at any time; it never changes anything about your own deployment.</p>
@@ -2897,8 +2908,11 @@ transcript.</p>
 <p>To flag a reply that is offensive, harmful or wrong, press and hold it and
 choose <strong>Report</strong>, then a reason. The report is recorded on the deployment as
 negative feedback on that reply, with the reason kept beside it, and counted
-for the administrators in the dashboard's Insights; nothing leaves the
-deployment.</p>
+for the administrators in the dashboard's Insights. A copy also goes to Olano,
+so offensive output can be reviewed even on a deployment Olano does not run:
+the reason, the reply's text, the agent's name, the deployment's address and
+the app's version, and nothing that identifies you. The report counts as sent
+when either copy arrives.</p>
 <p>A conversation keeps going on your deployment if you leave it, lock the phone
 or switch apps: come back and the app picks up where the reply has got to.</p>
 <p><strong>Cortex</strong> is what the agents have been working on by themselves. At the top,
@@ -2956,7 +2970,8 @@ it. See <a href="../cortex-and-pulse/">Cortex and Pulse</a>.</p>
 <p><strong>Settings</strong> shows who you are signed in as and where, the agents'
 <a href="#scheduled-tasks">scheduled tasks</a>, the app's <a href="#appearance">appearance</a>,
 <a href="#hearing-replies">voice</a>, the phone's notifications, <strong>Switch deployment</strong> and
-<strong>Sign out</strong>. What the app does not do (agent configuration, tools, files,
+<strong>Sign out</strong>, and under <strong>About</strong>: <strong>Help and support</strong>, <strong>Terms of Use</strong> and
+<strong>Privacy Notice</strong>, which open the olano.ai pages. What the app does not do (agent configuration, tools, files,
 connections and the rest) stays in the dashboard, in a browser.</p>
 <p>The app grants and removes no permission: a member sees the agents they have
 access to, an administrator sees all of them, exactly as in a browser.</p>
