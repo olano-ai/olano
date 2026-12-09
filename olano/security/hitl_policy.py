@@ -210,6 +210,8 @@ CATEGORY_TOOLS: dict[str, frozenset[str]] = {
             "magic_link_connect_channels",
             "olano_create_skill",
             "olano_install_skill",
+            # Fetches third-party skill code from a public repository.
+            "olano_install_skill_from_repo",
             "olano_write_agent_file",
             "olano_start_agent",
             "olano_stop_agent",

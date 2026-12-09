@@ -66,6 +66,22 @@ carries two labels that tell you what you are looking at before you open it:
   those in the shared skills folder on the box, or ask AgentFather
   (`olano_install_skill` for every agent, `olano_create_skill` for a new one).
 
+**Community skills from GitHub.** Many skills are published as public GitHub
+repositories in the open Agent Skills format. Ask AgentFather to install one by
+naming the repository, for example "install the skill from
+`cathrynlavery/diagram-design` for the Support agent". It lists what the
+repository holds (`olano_list_repo_skills`), tells you each skill's license,
+and installs the ones you pick (`olano_install_skill_from_repo`) for one agent
+or for every agent. Only public github.com repositories are accepted. A skill
+with no license, or one that is not a recognised permissive license (MIT,
+Apache-2.0, BSD, ISC and similar), is refused until you say you have read its
+terms and accept them. An administrator must be in the conversation and
+approve the install, since a skill is third-party instructions and scripts
+that run with the agent's access: read what a skill does before giving it to
+an agent that holds sensitive connections. The installed skill records the
+repository, commit and license it came from, and agents pick it up on their
+next restart.
+
 ## Switching a skill on or off
 
 Every row also carries an **on/off switch**. It decides whether *this* agent
