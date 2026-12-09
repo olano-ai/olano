@@ -668,11 +668,13 @@ def register_pairing_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]
                         )
                         return
                     bridge_dir = script.parent
-                    if not (bridge_dir / "node_modules").exists():
+                    from olano.platforms.whatsapp import bridge_dependencies_outdated
+
+                    if bridge_dependencies_outdated(bridge_dir):
                         yield evt(
                             {
                                 "type": "log",
-                                "line": "Installing bridge npm deps (first run only)…",
+                                "line": "Installing bridge npm deps…",
                             }
                         )
                         try:
