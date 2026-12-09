@@ -1,0 +1,247 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Olano reel</title>
+<!-- The reel's stage, 1080x1920. Nothing here animates by itself: window.seek(t) draws the exact
+     state at time t, so make.mjs can capture any frame in any order. The timeline (words, caption
+     phrases, scenes and their cues) comes from make.mjs through window.init(timeline); the scene
+     graphics are in components.js.
+     Safe zones (Reels/TikTok): nothing important above y=220, below y=1500 or right of x=940.
+     Layout: progress bar y 222, graphics y 235..1255, captions y 1260..1500.
+     Scenes are drawn in "design" pixels (x 152..848, y 242..1058, see components.js) and the stage
+     scales them by K (1.2) around the design centre, so every graphic is K times its design size. -->
+<style>
+@font-face { font-family: 'Poppins'; src: url(/poppins-500.woff2) format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Poppins'; src: url(/poppins-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Poppins'; src: url(/poppins-700.woff2) format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'Poppins'; src: url(/poppins-800.woff2) format('woff2'); font-weight: 800; font-display: block; }
+@font-face { font-family: 'Poppins'; src: url(/poppins-900.woff2) format('woff2'); font-weight: 900; font-display: block; }
+@font-face { font-family: 'Mono'; src: url(/mono.woff2) format('woff2'); font-weight: 100 800; font-display: block; }
+:root { --accent: #ff6a3d; --accent-rgb: 255,106,61; --ink: #ffffff; --dim: #c9c9d3; --mute: #9a9aa6; --bg: #0a0a0d;
+        --card: #1c1c25; --line: rgba(255,255,255,.2); --field: #101016; --edge: #5b5b68; --cx: 500px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+body { font-family: 'Poppins', sans-serif; font-weight: 600; color: var(--ink); -webkit-font-smoothing: antialiased; letter-spacing: -.015em; }
+.abs { position: absolute; }
+.c { position: absolute; transform: translate(-50%, -50%); }
+
+/* background: dark, never empty: a warm wash, a dot grid, three slow accent glows, drifting sparks */
+#bg { position: absolute; inset: 0; overflow: hidden;
+  background: radial-gradient(1500px 1300px at 50% 36%, #24140f 0%, #130d0d 45%, #0a0a0d 80%); }
+#bg .grid { position: absolute; inset: -60px; background-image: radial-gradient(rgba(255,255,255,.1) 1.8px, transparent 1.9px);
+  background-size: 44px 44px; -webkit-mask-image: radial-gradient(1000px 1500px at 50% 45%, #000 35%, transparent 85%); }
+#bg .glow { position: absolute; left: 0; top: 0; width: 1300px; height: 1300px; border-radius: 50%; margin: -650px 0 0 -650px;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb),.34), rgba(var(--accent-rgb),.12) 50%, rgba(var(--accent-rgb),0)); }
+#bg .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 620px;
+  background: linear-gradient(to top, rgba(var(--accent-rgb),.26), rgba(var(--accent-rgb),.08) 55%, transparent); }
+#bg .vig { position: absolute; inset: 0; background: radial-gradient(1300px 1700px at 50% 48%, transparent 60%, rgba(0,0,0,.5)); }
+.spark { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: rgba(var(--accent-rgb),.7); box-shadow: 0 0 14px rgba(var(--accent-rgb),.9); }
+
+#stage { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; display: none; transform-origin: 500px 650px; }
+#flash { position: absolute; inset: 0; background: radial-gradient(900px 900px at 50% 40%, rgba(var(--accent-rgb),.4), transparent 70%); opacity: 0; pointer-events: none; }
+
+/* progress: a thin bar at the top edge of the safe zone */
+#prog { position: absolute; left: 70px; top: 222px; width: 870px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); overflow: hidden; }
+#prog i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--accent); box-shadow: 0 0 12px rgba(var(--accent-rgb),.9); }
+
+/* captions: karaoke. Two to four words at a time, heavy; the spoken word sits on a solid orange
+   highlight with dark text, the phrase's key word is orange, the rest white. No outlines. */
+#caps { position: absolute; left: 70px; width: 870px; top: 1258px; height: 244px; display: flex; align-items: center; justify-content: center; }
+.phrase { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 116px; line-height: 1.07;
+  letter-spacing: -.035em; word-spacing: .14em; display: none; text-wrap: balance; transform-origin: 50% 55%; }
+.phrase .w { display: inline-block; position: relative; white-space: pre; transform-origin: 50% 60%; }
+.phrase .w .bg { position: absolute; left: -.085em; right: -.085em; top: .07em; bottom: .03em; border-radius: .2em; background: var(--accent); opacity: 0;
+  box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+.phrase .w .t { position: relative; color: #fff;
+  text-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 3px rgba(0,0,0,.9), 4px 4px 0 rgba(0,0,0,.35), -4px 4px 0 rgba(0,0,0,.35), 0 10px 34px rgba(0,0,0,.75); }
+.phrase .w.key .t { color: var(--accent); }
+.phrase .w.on { z-index: 2; }
+.phrase .w.on .t { color: #160d09; text-shadow: none; }
+
+/* shared pieces used by components.js */
+.card { position: absolute; background: var(--card); border-radius: 32px; border: 2px solid var(--line); --g: 0;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), calc(.3 + .7 * var(--g))), 0 0 calc(30px + 60px * var(--g)) rgba(var(--accent-rgb), calc(.16 + .4 * var(--g))),
+              0 34px 80px -20px rgba(0,0,0,.85); }
+.tag { position: absolute; padding: 12px 28px 13px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: 38px;
+  letter-spacing: -.02em; white-space: nowrap; box-shadow: 0 0 34px rgba(var(--accent-rgb),.65), 0 12px 30px rgba(0,0,0,.5); }
+.tag.ghost { background: #15151c; color: var(--ink); border: 3px solid var(--accent); }
+.mono { font-family: 'Mono', monospace; letter-spacing: 0; }
+.icon { display: grid; place-items: center; }
+.icon svg { width: 100%; height: 100%; }
+#stage span > svg { width: 100%; height: 100%; display: block; }
+.avatar { position: absolute; border-radius: 50%; background: #15151c; border: 4px solid var(--accent); color: var(--accent);
+  display: grid; place-items: center; box-shadow: 0 0 26px rgba(var(--accent-rgb),.55); }
+.avatar svg { width: 54%; height: 54%; }
+.muted { color: var(--dim); }
+/* the Olano mark: the orange network on a white tile, everywhere */
+.mark .tile { position: absolute; inset: 0; border-radius: 23%; background: linear-gradient(160deg, #ffffff, #f6f2ee);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 0 60px rgba(var(--accent-rgb),.55), 0 26px 60px -12px rgba(0,0,0,.7); overflow: hidden; }
+.mark .tile svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wordmark { font-weight: 500; letter-spacing: -.017em; white-space: nowrap; color: #fff; }
+.wordmark i { color: var(--accent); font-style: normal; }
+
+/* end card */
+#end { position: absolute; inset: 0; display: none; }
+#end .wash { position: absolute; inset: 0; background: radial-gradient(1000px 1000px at 47% 44%, rgba(var(--accent-rgb),.34), rgba(var(--accent-rgb),0) 70%), var(--bg); }
+#end .mark { position: absolute; left: 505px; top: 610px; width: 250px; height: 250px; }
+#end h2 { position: absolute; left: 0; width: 1010px; top: 770px; margin: 0; text-align: center; font-size: 140px; }
+#end p { position: absolute; left: 70px; width: 870px; top: 990px; margin: 0; text-align: center; font-size: 54px; font-weight: 700; line-height: 1.2; color: #fff; letter-spacing: -.025em; }
+#end .urls { position: absolute; left: 0; width: 1010px; top: 1190px; text-align: center; font-size: 48px; font-weight: 700; line-height: 1.55; }
+#end .urls .o { display: inline-block; padding: 6px 40px 8px; border-radius: 999px; background: var(--accent); color: #160d09; font-weight: 800; }
+#end .urls .g { color: var(--dim); font-size: 40px; font-weight: 600; margin-top: 18px; }
+</style></head>
+<body>
+<div id="bg"><div class="grid"></div><div class="glow" id="g1"></div><div class="glow" id="g2"></div><div class="glow" id="g3"></div><div class="floor"></div><div id="sparks"></div><div class="vig"></div></div>
+<div id="stage"></div>
+<div id="flash"></div>
+<div id="prog"><i id="progfill"></i></div>
+<div id="caps"></div>
+<div id="end">
+  <div class="wash"></div>
+  <div class="mark c" id="endlogo"><div class="tile"></div></div>
+  <h2 class="wordmark" id="endname">olano<i>.ai</i></h2>
+  <p id="endline"></p>
+  <div class="urls" id="endurls"><div class="o">olano.ai</div><div class="g">github.com/olano-ai/olano</div></div>
+</div>
+<script>
+// ---- animation helpers (shared with components.js through window.R) ----------------------------
+const R = window.R = {
+  clamp: (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
+  lerp: (a, b, p) => a + (b - a) * p,
+  prog: (t, at, d) => R.clamp((t - at) / d),
+  eo: (x) => 1 - Math.pow(1 - x, 3),
+  eio: (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+  back: (x, s = 1.9) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2)),
+  float: (t, amp = 10, per = 2.8, ph = 0) => amp * Math.sin((t / per + ph) * Math.PI * 2),
+  /** Pop-in with overshoot. Element is centred on its left/top. Returns the progress 0..1. */
+  pop(el, t, at, o = {}) {
+    const d = o.d ?? .32, p = R.prog(t, at, d), s = R.lerp(o.from ?? .2, 1, R.back(p, o.over ?? 2.4));
+    const y = (o.y ?? 30) * (1 - R.eo(p)) + (o.dy ?? 0), x = o.dx ?? 0, r = (o.rot0 ?? 0) * (1 - R.eo(p)) + (o.rot ?? 0);
+    el.style.opacity = t < at ? 0 : R.clamp(p * 4);
+    el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${r}deg) scale(${s * (o.scale ?? 1)})`;
+    return t < at ? 0 : p;
+  },
+  /** Typed text: the first n characters of s at time t. */
+  typed: (s, t, at, cps = 30) => s.slice(0, Math.max(0, Math.floor((t - at) * cps))),
+  el(tag, cls, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; },
+  at(e, x, y, w, h) { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px'; if (h) e.style.height = h + 'px'; return e; },
+  rand(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); },
+};
+window.SCENES = {};
+const K = 1.2, SHIFT_X = 5, SHIFT_Y = 95;      // design centre (500, 650) lands on (505, 745)
+const CAP_SIZE = 116, CAP_W = 870, CAP_H = 250;
+
+let TL = null, scenes = [], phrases = [], sparks = [];
+const $ = (id) => document.getElementById(id);
+
+window.init = async function (tl) {
+  TL = tl;
+  window.LOGO = tl.logo;
+  await new Promise((ok) => { const s = document.createElement('script'); s.src = '/components.js'; s.onload = ok; document.head.appendChild(s); });
+  // background sparks: fixed seeds, drift with t
+  const rnd = R.rand(7);
+  for (let i = 0; i < 34; i++) {
+    const e = R.el('div', 'spark', null, $('sparks'));
+    sparks.push({ e, x: rnd() * 1080, y: rnd() * 1920, v: 16 + rnd() * 40, ph: rnd(), s: .5 + rnd() * 1.1 });
+  }
+  // scenes
+  tl.scenes.forEach((s, k) => {
+    const impl = SCENES[s.scene];
+    if (!impl) throw new Error('unknown scene ' + s.scene);
+    const el = R.el('div', 'scene', null, $('stage'));
+    const beats = Object.values(s.cues).filter((c) => c > 0.3).sort((a, b) => a - b);
+    scenes.push({ ...s, k, el, beats, update: impl(el, s, tl) });
+  });
+  // captions: one element per phrase, one span per word (a phrase marked hidden shows nothing:
+  // the graphic carries those words)
+  await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Poppins`)).concat(document.fonts.load('700 40px Mono')));
+  await document.fonts.ready;
+  tl.phrases.forEach((p, pi) => {
+    if (p.hidden) return;
+    const el = R.el('div', 'phrase', null, $('caps'));
+    const spans = p.words.map((wi, k) => {
+      if (k > 0) el.appendChild(document.createTextNode(' '));
+      const inKey = p.key && wi >= p.key[0] && wi <= p.key[1];
+      const text = tl.words[wi].word.replace(/[.,:;]+$/, '');         // captions carry no end punctuation
+      const w = R.el('span', 'w' + (inKey ? ' key' : ''), '<span class="bg"></span><span class="t"></span>', el);
+      w.lastChild.textContent = text;
+      const next = p.words[k + 1];
+      return { e: w, bg: w.firstChild, key: inKey, a: tl.words[wi].start - .04, b: next != null ? tl.words[next].start - .04 : Math.min(p.end, tl.words[wi].end + .3) };
+    });
+    // fit: at most two lines, no word wider than the band
+    el.style.display = 'block';
+    let size = CAP_SIZE;
+    while (size > 60 && (el.offsetHeight > size * 1.07 * 2 + 6 || spans.some((s) => s.e.offsetWidth > CAP_W - 30))) { size -= 4; el.style.fontSize = size + 'px'; }
+    el.style.display = 'none';
+    phrases.push({ ...p, first: pi === 0, el, spans });
+  });
+  // end card
+  $('endlogo').firstChild.innerHTML = tl.logo;
+  $('endline').textContent = tl.end.line;
+  await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+  seek(0);
+};
+
+window.seek = function (t) {
+  // background
+  $('g1').style.transform = `translate(${260 + R.float(t, 200, 9)}px, ${520 + R.float(t, 150, 11, .3)}px)`;
+  $('g2').style.transform = `translate(${860 + R.float(t, 190, 12, .6)}px, ${1180 + R.float(t, 170, 10, .1)}px)`;
+  $('g3').style.transform = `translate(${420 + R.float(t, 260, 14, .4)}px, ${1760 + R.float(t, 90, 8, .7)}px) scale(.9)`;
+  for (const s of sparks) {
+    const y = ((s.y - t * s.v) % 1920 + 1920) % 1920;
+    s.e.style.transform = `translate(${s.x + R.float(t, 22, 5, s.ph)}px, ${y}px) scale(${s.s})`;
+    s.e.style.opacity = .3 + .45 * (0.5 + 0.5 * Math.sin((t / 2.2 + s.ph) * 6.28));
+  }
+  $('progfill').style.width = R.clamp(t / TL.duration) * 100 + '%';
+  // scenes: whip in on each cut, a punch-in, a slow push and drift while it plays, a small punch on every beat
+  let flash = 0;
+  for (const s of scenes) {
+    const on = t >= s.start && t < s.end;
+    s.el.style.display = on ? 'block' : 'none';
+    if (!on) continue;
+    const lt = t - s.start, first = s.k === 0, dir = s.k % 2 ? 1 : -1;
+    const pin = first ? 1 : R.prog(lt, 0, .22), pout = R.prog(t, s.end - .1, .1);
+    let z = R.lerp(1.16, 1, R.back(pin, 1.6)) * (1 + .03 * R.clamp(lt / Math.max(1, s.end - s.start)));
+    for (const b of s.beats) { const q = (t - b) / .3; if (q >= 0 && q < 1) z *= 1 + .03 * Math.pow(1 - q, 2); }
+    const whip = dir * (1 - R.eo(pin)) * 560 - dir * pout * pout * 420;
+    const dx = SHIFT_X + whip + R.float(t, 7, 6.5, s.k * .37), dy = SHIFT_Y + R.float(t, 6, 5.2, s.k * .21 + .3);
+    s.el.style.transform = `translate(${dx}px, ${dy}px) scale(${K * z})`;
+    const blur = Math.max((1 - pin) * 14, pout * 10);
+    s.el.style.filter = blur > .3 ? `blur(${blur}px)` : '';
+    s.el.style.opacity = first ? 1 : .35 + .65 * R.clamp(lt / .1);     // no dip to black on a cut
+    if (!first) flash = Math.max(flash, 1 - R.prog(lt, 0, .2));
+    s.update(t);
+  }
+  $('flash').style.opacity = flash * .55;
+  // captions
+  for (const p of phrases) {
+    const on = t >= p.start && t < p.end;
+    p.el.style.display = on ? 'block' : 'none';
+    if (!on) continue;
+    const q = p.first ? 1 : R.prog(t, p.start, .13);
+    p.el.style.opacity = (p.first ? 1 : R.clamp(q * 3)) * (1 - R.prog(t, p.end - .05, .05));
+    p.el.style.transform = `translateY(${(1 - R.eo(q)) * 26}px) scale(${R.lerp(.84, 1, R.back(q, 2.6))})`;
+    for (const w of p.spans) {
+      const act = t >= w.a && t < w.b, k = R.prog(t, w.a, .16);
+      w.e.classList.toggle('on', act);
+      w.bg.style.opacity = act ? 1 : 0;
+      const wig = act && w.key ? Math.sin((t - w.a) * 42) * 3.2 * (1 - R.prog(t, w.a, .32)) : 0;       // emphasis shake on the key word
+      w.e.style.transform = act ? `scale(${1 + .06 * R.back(k, 3)}) rotate(${wig - 1.2}deg)` : '';
+    }
+  }
+  // end card
+  const e = $('end'), ep = t - TL.end.start;
+  e.style.display = ep >= 0 ? 'block' : 'none';
+  if (ep >= 0) {
+    e.style.opacity = R.clamp(ep / .12);
+    R.pop($('endlogo'), ep, .02, { d: .4, from: .3, y: 0 });
+    $('endlogo').style.transform += ` translateY(${R.float(ep, 6, 2.6)}px)`;
+    for (const [id, at] of [['endname', .16], ['endline', .3], ['endurls', .46]]) {
+      const q = R.prog(ep, at, .3), el = $(id);
+      el.style.opacity = R.clamp(q * 2.5);
+      el.style.transform = `translateY(${(1 - R.eo(q)) * 50}px) scale(${R.lerp(.9, 1, R.back(q, 2))})`;
+    }
+    $('flash').style.opacity = (1 - R.prog(ep, 0, .25)) * .7;
+  }
+};
+</script>
+</body></html>
