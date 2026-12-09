@@ -425,9 +425,9 @@
     c.style.cssText += ';padding:40px;display:flex;flex-direction:column;gap:26px';
     const [owner, name] = (s.props.repo ?? 'olano-ai/olano').split('/');
     el('div', '', `<span style="display:inline-flex;width:54px;height:54px;color:var(--dim);flex:none">${ICONS.book}</span><span><span style="color:var(--dim);font-weight:600">${owner} /</span> ${name}</span>`, c)
-      .style.cssText = 'font-size:48px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:16px;white-space:nowrap';
+      .style.cssText = `font-size:${Math.min(48, Math.floor(48 * 19 / (owner.length + name.length + 3)))}px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:16px;white-space:nowrap`;
     el('div', '', s.props.about ?? '', c).style.cssText = 'font-size:38px;line-height:1.25;color:#fff;font-weight:600';
-    el('div', '', `<span><span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#fff;margin-right:12px;vertical-align:-2px"></span>Python</span>
+    el('div', '', `<span><span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#fff;margin-right:12px;vertical-align:-2px"></span>${s.props.lang ?? 'Python'}</span>
       <span><span style="display:inline-flex;width:36px;height:36px;vertical-align:-8px;margin-right:10px">${ICONS.scale}</span>MIT License</span>`, c)
       .style.cssText = 'display:flex;gap:40px;font-size:32px;color:var(--dim);font-weight:600';
     const btns = el('div', '', '', c); btns.style.cssText = 'display:flex;gap:18px;margin-top:6px';
@@ -1467,6 +1467,61 @@
         o.ic.style.borderColor = t >= o.at ? 'var(--accent)' : 'var(--edge)'; o.ic.style.color = t >= o.at ? 'var(--accent)' : '#fff';
       });
       c.style.setProperty('--g', .3 + .3 * Math.sin(t * 4));
+    };
+  };
+
+  // ---- A diagram drawing itself: a file card whose boxes pop in one by one, each joined to the
+  // one before by a line that draws itself, then a stamp naming the file type. Props: `file` (the
+  // title bar), `nodes` [{ label, icon }] (three or four; the first sits on top, the second in the
+  // middle, the rest along the bottom), `stamp`. Cues: n0..n3 (each box), `stamp`.
+  SCENES.diagram = (root, s) => {
+    const P = s.props, X = CX, Y = 660, W = BOX.w, H = 700, nodes = (P.nodes ?? []).slice(0, 4);
+    const c = card(root, X, Y, W, H);
+    txt(c, `${icn('file', 36, 'var(--accent)')}<span style="margin-left:12px">${P.file ?? 'diagram.png'}</span>`,
+      'left:36px;top:26px;font-family:Mono;letter-spacing:0;font-size:30px;font-weight:600;color:var(--dim);display:flex;align-items:center');
+    txt(c, '', 'left:0;right:0;top:86px;height:2px;background:var(--line)');
+    const bottom = nodes.length - 2, NW = 250, NH = 120;
+    const pos = nodes.map((_, i) => i === 0 ? [W / 2, 190] : i === 1 ? [W / 2, 380]
+      : [bottom === 1 ? W / 2 : W / 2 + (i === 2 ? -170 : 170), 580]);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:visible`;
+    c.appendChild(svg);
+    const lines = pos.map((p, i) => {
+      if (!i) return null;
+      const from = i === 1 ? pos[0] : pos[1], l = document.createElementNS(NS, 'line');
+      const len = Math.hypot(p[0] - from[0], p[1] - from[1]);
+      l.setAttribute('x1', from[0]); l.setAttribute('y1', from[1]); l.setAttribute('x2', p[0]); l.setAttribute('y2', p[1]);
+      l.setAttribute('stroke', '#ff6a3d'); l.setAttribute('stroke-width', 6); l.setAttribute('stroke-linecap', 'round');
+      l.setAttribute('stroke-dasharray', len); l.setAttribute('stroke-dashoffset', len);
+      svg.appendChild(l); l._len = len; return l;
+    });
+    const boxes = nodes.map((n, i) => {
+      const b = txt(c, `${icn(n.icon ?? 'cube', 44, i === 1 ? '#fff' : 'var(--accent)')}<span>${n.label}</span>`,
+        `left:${pos[i][0] - NW / 2}px;top:${pos[i][1] - NH / 2}px;width:${NW}px;height:${NH}px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:14px;`
+        + `font-size:36px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;`
+        + (i === 1 ? 'background:var(--accent);color:#fff;box-shadow:0 0 30px rgba(255,106,61,.6)' : 'background:var(--field);border:4px solid var(--edge);color:#fff'));
+      return b;
+    });
+    const stamp = el('div', 'c', P.stamp ?? 'PNG', root); at(stamp, X + 210, Y - H / 2 + 20);
+    stamp.style.cssText += ';padding:6px 34px 10px;background:#fff;color:var(--accent);font-size:64px;font-weight:900;letter-spacing:-.02em;border-radius:22px;'
+      + 'box-shadow:0 0 50px rgba(255,106,61,.8),0 14px 30px rgba(0,0,0,.6);z-index:3';
+    const span = Math.max(1.2, s.end - s.start - 1.2);
+    const tN = nodes.map((_, i) => s.cues['n' + i] ?? s.start + .35 + i * span / nodes.length);
+    const tS = s.cues.stamp ?? tN[tN.length - 1] + .7;
+    return (t) => {
+      pop(c, t, s.start, { d: .34, from: .65, y: 30, dy: float(t, 5, 2.6) });
+      boxes.forEach((b, i) => {
+        const p = prog(t, tN[i], .3);
+        b.style.opacity = clamp((t - tN[i]) / .12);
+        b.style.transform = `scale(${lerp(.5, 1, back(p, 2.4))})`;
+        if (lines[i]) lines[i].setAttribute('stroke-dashoffset', lines[i]._len * (1 - eo(prog(t, tN[i] - .32, .3))));
+      });
+      const q = prog(t, tS, .28);
+      stamp.style.opacity = t < tS ? 0 : 1;
+      stamp.style.transform = `translate(-50%,-50%) rotate(${lerp(-24, 8, eo(q))}deg) scale(${lerp(2, 1, eo(q))})`;
+      c.style.setProperty('--g', t > tS ? 1 - .6 * prog(t, tS + .2, .8) : .25);
     };
   };
 })();
