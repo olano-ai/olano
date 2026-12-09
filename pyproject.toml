@@ -21,8 +21,8 @@ dev = [
     "ruff>=0.4.0",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
-    "types-pyyaml>=6.0.12.20261113",
-    "types-requests>=2.33.0.20260712",
+    "types-pyyaml>=6.0.12.20261122",
+    "types-requests>=2.33.0.20261030",
     # Spins up an ephemeral Postgres for the opt-in postgres-backend tests
     # (skipped when Docker / LIONCLAW_TEST_POSTGRES_URL is unavailable).
     "testcontainers[postgres]>=4.15.0",
@@ -39,7 +39,7 @@ docs = [
 
 [project]
 name = "olano"
-version = "1.1.0"
+version = "1.1.1"
 description = "Multi-agent AI runtime powered by deepagents — skills, channels, scheduling, self-learning"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -66,9 +66,9 @@ dependencies = [
     # Raise these together with the deepagents pin, never separately.
     "deepagents==0.7.23",
     "langchain>=1.5.2",
-    "langchain-core>=1.6.7",
+    "langchain-core>=1.9.1",
     "langchain-community>=0.4.2",
-    "langgraph>=1.2.24",
+    "langgraph>=1.2.25",
     "langgraph-checkpoint>=4.3.2",
     # LLM providers — all included by default.
     # Every provider in olano/models/PROVIDERS ships in the BASE install so the
@@ -78,9 +78,9 @@ dependencies = [
     # [project.optional-dependencies] would therefore be missing on every cloud
     # deployment — so it lives here, not there. The per-provider extras below are
     # kept only as back-compat aliases.
-    "langchain-openai>=1.8.5",
-    "langchain-anthropic>=1.7.12",
-    "langchain-ollama>=1.1.0",
+    "langchain-openai>=1.8.7",
+    "langchain-anthropic>=1.9.0",
+    "langchain-ollama>=1.2.0",
     "langchain-google-genai>=4.4.0",
     "langchain-google-vertexai>=3.3.0",
     "langchain-groq>=1.2.1",
@@ -88,11 +88,11 @@ dependencies = [
     "langchain-deepseek>=1.2.1",
     "langchain-xai>=1.4.1",
     "langchain-cohere>=0.6.0",
-    "langchain-fireworks>=1.7.3",
+    "langchain-fireworks>=1.8.0",
     "langchain-together>=0.2.0",
     "langchain-aws>=1.10.0",
     "langchain-nvidia-ai-endpoints>=1.5.0",
-    "langchain-perplexity>=1.4.2",
+    "langchain-perplexity>=1.5.0",
     # Moved out of optional-dependencies so cloud (DO) deploys get them too —
     # openrouter + litellm are in the PROVIDERS catalog and were previously
     # unreachable on any base-deps install (ImportError at model build).
@@ -100,7 +100,7 @@ dependencies = [
     "langchain-litellm>=0.11.0",
     # Hugging Face serverless / TGI endpoints (torch-free without the [full] extra;
     # only needs huggingface-hub + tokenizers). init_chat_model routes "huggingface:".
-    "langchain-huggingface>=1.2.2",
+    "langchain-huggingface>=1.3.0",
     # Qwen (Alibaba DashScope) — ChatQwQ (reasoning) + ChatQwen (Qwen3 series);
     # Moonshot AI — ChatMoonshot (Kimi K2). Neither is in init_chat_model's provider
     # registry, so build_model() has explicit branches for them.
@@ -118,7 +118,7 @@ dependencies = [
     "textual>=8.2.8",
     # Configuration
     "pydantic>=2.14.4",
-    "pydantic-settings>=2.16.3",
+    "pydantic-settings>=2.16.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
     "json5>=0.17.3",  # agent.json5 parsing (handles // inside string values like URLs)
@@ -126,17 +126,17 @@ dependencies = [
     "apscheduler>=3.11.3",
     # Memory / RAG
     "chromadb>=1.5.9",
-    "langchain-chroma>=0.1.0",
+    "langchain-chroma>=1.2.0",
     # Security floor: 6.15.0 is the fixed release for CVE-2026-71852 and
     # CVE-2026-71870, which the CI dependency-audit gate flags on 6.14.2.
-    "pypdf>=6.16.1",
+    "pypdf>=7.2.0",
     "python-docx>=1.1.0",
     "python-pptx>=1.0.0",
     "openpyxl>=3.1.0",
     # Channels
     "python-telegram-bot>=22.8",
     "discord.py>=2.3.0",
-    "slack-sdk>=3.48.0",
+    "slack-sdk>=3.49.0",
     "aiohttp>=3.9.0",
     # QR rendering for the channel-connect handshake page (pure-python, no deps)
     "segno>=1.6.0",
@@ -144,7 +144,7 @@ dependencies = [
     "aiosqlite>=0.20.0",
     # Web tools (Phase 1)
     "tavily-python>=0.8.5",
-    "firecrawl-py>=4.57.0",
+    "firecrawl-py>=4.60.0",
     # Pinned to the 1.56.x line: its bundled Chromium build (1194) matches the
     # browsers pre-baked into the managed/CI image, so the dashboard E2E suite
     # (tests/e2e, `make test-e2e`) runs without a network browser download.
@@ -158,13 +158,13 @@ dependencies = [
     "fastembed>=0.9.1",
     "numpy>=2.4.6",
     # Google services (Phase 5)
-    "google-api-python-client>=2.202.0",
+    "google-api-python-client>=2.203.0",
     "google-auth-oauthlib>=1.5.0",
     "google-auth-httplib2>=0.4.4",
     # Dashboard REST API (Phase 6)
-    "fastapi>=0.165.0",
-    "uvicorn>=0.54.0",
-    "sse-starlette>=3.7.0",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
+    "sse-starlette>=3.7.1",
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
     # deployment-settings Ed25519 verification all import it directly.
@@ -187,7 +187,7 @@ dependencies = [
     "yfinance>=1.8.0",
     "stripe>=17.1.0",
     "tiktoken>=0.14.0",
-    "pygithub>=2.10.0",
+    "pygithub>=2.11.0",
     "notion-client>=3.1.0",
     "simple-salesforce>=1.12.11",
     "hubspot-api-client>=13.0.0",  # HubSpot CRM toolkit (HubSpotAgent)
@@ -200,11 +200,11 @@ dependencies = [
     "requests>=2.34.2",    # used by some optional bundles (CoinGecko, FRED, etc.)
     # Agent interoperability: outbound Agent2Agent client (olano/a2a). Base install only
     # (no grpc extra); the inbound MCP server rides the `mcp` SDK already pulled in above.
-    "a2a-sdk>=1.3.1",
+    "a2a-sdk>=1.4.0",
     # Opt-in turn tracing to an operator's Langfuse project (olano/observability).
     # Base install because a managed box has no shell to add an extra; imported
     # only when a tracing policy is active (tests/test_observability_import_deferral.py).
-    "langfuse>=5.2.0,<6",
+    "langfuse>=5.3.0,<6",
 ]
 
 [project.optional-dependencies]
@@ -218,13 +218,13 @@ deepseek = ["langchain-deepseek>=1.2.1"]
 xai = ["langchain-xai>=1.4.1"]
 openrouter = ["langchain-openrouter>=0.3.0"]
 cohere = ["langchain-cohere>=0.6.0"]
-fireworks = ["langchain-fireworks>=1.7.3"]
+fireworks = ["langchain-fireworks>=1.8.0"]
 together = ["langchain-together>=0.2.0"]
 aws = ["langchain-aws>=1.10.0"]
 nvidia = ["langchain-nvidia-ai-endpoints>=1.5.0"]
-perplexity = ["langchain-perplexity>=1.4.2"]
+perplexity = ["langchain-perplexity>=1.5.0"]
 litellm = ["langchain-litellm>=0.11.0"]
-huggingface = ["langchain-huggingface>=1.2.2"]
+huggingface = ["langchain-huggingface>=1.3.0"]
 qwq = ["langchain-qwq>=0.4.0"]
 moonshot = ["langchain-moonshot>=0.1.0"]
 # Postgres is now the DEFAULT persistence backend and its packages are bundled in
@@ -255,13 +255,13 @@ all-providers = [
     "langchain-deepseek>=1.2.1",
     "langchain-xai>=1.4.1",
     "langchain-cohere>=0.6.0",
-    "langchain-fireworks>=1.7.3",
+    "langchain-fireworks>=1.8.0",
     "langchain-together>=0.2.0",
     "langchain-nvidia-ai-endpoints>=1.5.0",
-    "langchain-perplexity>=1.4.2",
+    "langchain-perplexity>=1.5.0",
     "langchain-openrouter>=0.3.0",
     "langchain-litellm>=0.11.0",
-    "langchain-huggingface>=1.2.2",
+    "langchain-huggingface>=1.3.0",
     "langchain-qwq>=0.4.0",
     "langchain-moonshot>=0.1.0",
 ]
@@ -308,7 +308,7 @@ constraint-dependencies = ["mcp>=1.28.1,<2"]
 # resolved them by downgrading litellm instead. litellm, huggingface-hub and
 # virtualenv use only FileLock/SoftFileLock, which 4.x keeps. Delete this
 # override the day litellm declares filelock 4 support.
-override-dependencies = ["openai>=3,<4", "pillow>=13", "filelock>=4.2.1"]
+override-dependencies = ["openai>=3,<4", "pillow>=13", "filelock>=4.3.0"]
 
 [tool.uv.sources]
 torch = [

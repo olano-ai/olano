@@ -277,10 +277,28 @@ def _patch_root_probe(monkeypatch, resp: Any) -> None:
         (
             _Payload(
                 200,
-                {"capabilities": ["send", "voice-notes", "inbound-media", "quoted-media"]},
+                {
+                    "capabilities": [
+                        "send",
+                        "voice-notes",
+                        "inbound-media",
+                        "quoted-media",
+                        "sender-alt-ids",
+                    ]
+                },
             ),
             False,
             "current bridge is reused",
+        ),
+        (
+            # The Baileys 7 upgrade: a bridge still running the old code has
+            # the old library loaded and reads none of the new sender fields.
+            _Payload(
+                200,
+                {"capabilities": ["send", "voice-notes", "inbound-media", "quoted-media"]},
+            ),
+            True,
+            "bridge without sender-alt-ids is restarted",
         ),
         (
             _Payload(200, {"capabilities": ["send", "edit", "send-media", "voice-notes"]}),

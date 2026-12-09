@@ -73,6 +73,8 @@ try {
   process.exit(2);
 }
 
+const { normalizeJid, resolveSenderIdentity, senderIdentity } = require('./sender');
+
 const {
   default: makeWASocket,
   useMultiFileAuthState,
@@ -181,12 +183,6 @@ function botIds() {
 const silentLogger = { level: 'silent', child: () => silentLogger };
 for (const m of ['fatal', 'error', 'warn', 'info', 'debug', 'trace']) {
   silentLogger[m] = () => {};
-}
-
-function normalizeJid(jid) {
-  if (!jid) return '';
-  // Baileys jids look like "12345:7@s.whatsapp.net".  Strip the device suffix.
-  return String(jid).replace(/:\d+@/, '@');
 }
 
 function pushInbound(event) {
@@ -302,12 +298,27 @@ async function connect() {
         // download decision, not a branch of the first.
         const quotedMedia = getQuotedMedia(msg.message);
         const quotedMediaUrls = await downloadQuotedMedia(msg, quotedMedia);
-        pushInbound(toMessageEvent(msg, mediaUrls, quotedMedia, quotedMediaUrls));
+        const identity = await resolveSenderIdentity(
+          msg.key,
+          (msg.key?.remoteJid || '').endsWith('@g.us'),
+          lookupPnForLid,
+        );
+        pushInbound(toMessageEvent(msg, mediaUrls, quotedMedia, quotedMediaUrls, identity));
       } catch (e) {
         log('upsert decode failed:', e.message);
       }
     }
   });
+}
+
+// A LID-addressed message does not always carry the sender's phone number, but
+// this account may already have learned the mapping (Baileys 7 stores every
+// LID/phone pair it sees). Reading it lets an `allowed_users` entry written as
+// a phone number still match. Local only, so it cannot hold a message up.
+async function lookupPnForLid(lid) {
+  const store = sock?.signalRepository?.lidMapping;
+  if (!store || typeof store.getPNForLID !== 'function') return null;
+  return store.getPNForLID(lid);
 }
 
 // ── Message decoding ─────────────────────────────────────────────────────────
@@ -609,7 +620,7 @@ async function downloadQuotedMedia(msg, quotedMedia) {
   return downloadInboundMedia(quotedMessageStub(msg, ctx), quotedMedia, 'quoted');
 }
 
-function toMessageEvent(msg, mediaUrls = [], quotedMedia = null, quotedMediaUrls = []) {
+function toMessageEvent(msg, mediaUrls = [], quotedMedia = null, quotedMediaUrls = [], identity = null) {
   const chatId = msg.key.remoteJid || '';
   const isGroup = chatId.endsWith('@g.us');
   const m = msg.message || {};
@@ -617,17 +628,11 @@ function toMessageEvent(msg, mediaUrls = [], quotedMedia = null, quotedMediaUrls
   const { hasMedia, mediaType, node } = classifyMedia(m);
 
   // WhatsApp's LID privacy system (Linked IDentifier) anonymises the sender
-  // when phone-number privacy is on or for community-style chats: msg.key
-  // .participant is then "<random>@lid" and the real phone JID is exposed
-  // separately as msg.key.senderPn.  We forward BOTH so the Python allowlist
-  // can match either form.
-  const senderId = normalizeJid(
-    msg.key.senderPn || msg.key.participant || chatId,
-  );
-  const senderLid = normalizeJid(
-    msg.key.senderLid || (msg.key.participant && msg.key.participant.endsWith('@lid') ? msg.key.participant : '')
-  );
-  const senderPn = normalizeJid(msg.key.senderPn || '');
+  // when phone-number privacy is on or for community-style chats: the sender
+  // is then "<random>@lid" and the phone JID, when WhatsApp shares it, comes
+  // separately. We forward BOTH so the Python allowlist can match either form.
+  // How Baileys spells the two fields is in sender.js.
+  const { senderId, senderPn, senderLid } = identity || senderIdentity(msg.key, isGroup);
 
   return {
     messageId: msg.key.id,
@@ -906,6 +911,9 @@ const server = http.createServer(async (req, res) => {
         // `quoted-media` = it also decrypts the attachment on the message a
         // reply points at (`quotedMediaUrls`). Same staleness rule: without
         // it, replying to a photo reaches the agent with no photo.
+        // `sender-alt-ids` = it reads the sender's phone JID from Baileys 7's
+        // `remoteJidAlt` / `participantAlt` (sender.js). A bridge without it
+        // runs the Baileys 6 code it loaded before the upgrade.
         capabilities: [
           'send',
           'edit',
@@ -913,6 +921,7 @@ const server = http.createServer(async (req, res) => {
           'voice-notes',
           'inbound-media',
           'quoted-media',
+          'sender-alt-ids',
           'typing',
           'groups',
         ],
