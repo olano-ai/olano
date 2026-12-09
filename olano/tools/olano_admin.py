@@ -1205,6 +1205,91 @@ def olano_install_skill(
         return _err(exc)
 
 
+@tool_metadata(capability="read_only", risk="low", requires_hitl=False, owner_only=True)
+@tool
+def olano_list_repo_skills(
+    source: Annotated[
+        str,
+        "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
+        "or 'https://github.com/owner/repo'",
+    ],
+    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+) -> str:
+    """List the Agent Skills a public GitHub repository holds. Installs nothing.
+
+    Use it before ``olano_install_skill_from_repo``: it fetches the repository,
+    finds every folder with a SKILL.md and returns each skill's name,
+    description, file count and license (with whether that license installs
+    without a waiver), plus the commit it read.
+    """
+    try:
+        from olano.skills.community import list_repo_skills
+
+        return _ok(list_repo_skills(source, ref=ref or None))
+    except Exception as exc:
+        return _err(exc)
+
+
+@tool_metadata(capability="mutating", risk="high", requires_hitl=True, owner_only=True)
+@tool
+def olano_install_skill_from_repo(
+    source: Annotated[
+        str,
+        "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
+        "or 'https://github.com/owner/repo'",
+    ],
+    skills: Annotated[
+        str,
+        "Comma-separated skill names to install (as olano_list_repo_skills reports "
+        "them); may be empty only when the repository holds exactly one skill",
+    ] = "",
+    agent: Annotated[str, "Target agent name; empty installs for ALL agents (managed)"] = "",
+    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+    overwrite: Annotated[bool, "Replace an existing skill of the same name"] = False,
+    accept_license: Annotated[
+        bool,
+        "Install even when the license is missing or not a recognised permissive one. "
+        "Only after the administrator has read the terms and said yes.",
+    ] = False,
+) -> str:
+    """Install community Agent Skills from a public GitHub repository.
+
+    Fetches the repository (GitHub over HTTPS only, nothing kept but the chosen
+    skill folders), checks each skill's license, and installs it for one agent
+    or, with ``agent`` empty, for every agent. A skill whose license is missing
+    or not permissive is refused unless ``accept_license`` is true. The source
+    repository, commit and license are recorded inside the installed skill.
+
+    A skill is third-party instructions plus scripts that run in an agent's
+    sandbox with that agent's credentials, so this needs an administrator in
+    the conversation and an approval. Tell them which repository and which
+    skills before you call it; agents pick the skill up on their next restart.
+    """
+    from olano.tools._human_gate import admin_human_denial
+
+    denial = admin_human_denial()
+    if denial is not None:
+        return _err(
+            "Installing a skill from the internet needs an administrator in this "
+            "conversation; a scheduled, background or agent-to-agent turn cannot do it."
+        )
+    try:
+        from olano.skills.community import install_repo_skills
+
+        return _ok(
+            install_repo_skills(
+                source,
+                names=[n.strip() for n in skills.split(",") if n.strip()] or None,
+                ref=ref or None,
+                agent=agent or None,
+                overwrite=overwrite,
+                accept_license=accept_license,
+            )
+        )
+    except Exception as exc:
+        return _err(exc)
+
+
 @tool_metadata(capability="mutating", risk="medium", requires_hitl=True)
 @tool
 def olano_repair_skill_names(

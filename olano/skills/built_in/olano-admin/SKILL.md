@@ -69,7 +69,7 @@ everything after that.
 | Connect another agent | `olano_search_mcp_directory`, `olano_get_mcp_directory_entry`, `olano_test_mcp_server`, `olano_add_mcp_server`, `olano_remove_mcp_server`, `olano_mcp_oauth_status`; `olano_list_platforms`; the `magic_link_*` tools with `agent=` |
 | Publish an agent for outside callers (inbound MCP / A2A) | `olano_set_agent_external_access(agent, mcp, a2a, description)` — administrators only; the description is required and is not the system prompt. Tokens: the agent's External access tab, or `magic_link_mint_access_token(label, agent=…)`. Not the same as `olano_add_mcp_server`, which gives the agent tools. |
 | Let an agent's browser send / submit / sign up on one site without asking | `olano_get_browser_auto_approvals(agent)`, then `olano_set_browser_auto_approvals(agent, rules)` with the complete new list, e.g. `[{site: "linkedin.com", actions: ["send"]}]`. Only an admin or an owner of that agent, in a conversation they started; they confirm it in an approval card. Purchases, payments and deletions always ask. The same rules are on the agent's Browser tab. |
-| Skills | `olano_list_skills`, `olano_list_builtin_skills`, `olano_create_skill`, `olano_install_skill` (one agent, or empty for all), `olano_repair_skill_names` |
+| Skills | `olano_list_skills`, `olano_list_builtin_skills`, `olano_create_skill`, `olano_install_skill` (one agent, or empty for all), `olano_list_repo_skills` and `olano_install_skill_from_repo` (community skills from a public GitHub repository), `olano_repair_skill_names` |
 | Subagents | `olano_list_subagents`, `olano_list_builtin_agents`, `olano_add_subagent`, `olano_toggle_subagent` |
 | Another agent's files | With fleet access: your own shell and file tools, directly (see Filesystem boundaries). Otherwise `olano_list_agent_workspace`, `olano_read_agent_file`, `olano_write_agent_file`. Either way `olano_run_agent_command` runs a command as that agent and returns a real exit code (each command approved individually) |
 | Try an agent out | `olano_test_agent` (sends it a test message on a separate `agenttest::` thread; returns its reply, every tool it called and the thread id to continue with; each test approved individually) |
@@ -187,6 +187,16 @@ skill whose folder disagrees with its `SKILL.md` name: the folder moves to a
 valid name, and a name that is not valid (a title) is set to the folder's. Run
 it dry first and show the plan. A skill you write yourself takes
 `name: <folder>` exactly.
+
+To add a community skill published as a GitHub repository, first
+`olano_list_repo_skills("owner/repo")` and tell the administrator what it
+found (name, what it does, license), then
+`olano_install_skill_from_repo("owner/repo", skills="name", agent="...")`.
+It needs an administrator in the conversation and an approval, because a
+skill is third-party instructions and scripts that run with the agent's
+access. A missing or non-permissive license is refused; pass
+`accept_license=true` only after the administrator has read the terms and
+agreed. Prefer installing for the one agent that needs it over all agents.
 
 ### Scheduled jobs across the fleet
 

@@ -60,6 +60,8 @@
     "olano_list_builtin_skills",
     "olano_create_skill",
     "olano_install_skill",
+    "olano_list_repo_skills",
+    "olano_install_skill_from_repo",
     "olano_repair_skill_names",
     "olano_list_agent_workspace",
     "olano_read_agent_file",

@@ -1245,6 +1245,22 @@ carries two labels that tell you what you are looking at before you open it:
   those in the shared skills folder on the box, or ask AgentFather
   (`olano_install_skill` for every agent, `olano_create_skill` for a new one).
 
+**Community skills from GitHub.** Many skills are published as public GitHub
+repositories in the open Agent Skills format. Ask AgentFather to install one by
+naming the repository, for example "install the skill from
+`cathrynlavery/diagram-design` for the Support agent". It lists what the
+repository holds (`olano_list_repo_skills`), tells you each skill's license,
+and installs the ones you pick (`olano_install_skill_from_repo`) for one agent
+or for every agent. Only public github.com repositories are accepted. A skill
+with no license, or one that is not a recognised permissive license (MIT,
+Apache-2.0, BSD, ISC and similar), is refused until you say you have read its
+terms and accept them. An administrator must be in the conversation and
+approve the install, since a skill is third-party instructions and scripts
+that run with the agent's access: read what a skill does before giving it to
+an agent that holds sensitive connections. The installed skill records the
+repository, commit and license it came from, and agents pick it up on their
+next restart.
+
 #### Switching a skill on or off
 
 Every row also carries an **on/off switch**. It decides whether *this* agent
@@ -7906,7 +7922,7 @@ card, and it narrates what you are approving. Ask it to:
 | Build from the catalog | `olano_list_builtin_agents`, `olano_list_archetypes`, `olano_read_archetype`, `olano_scaffold_archetype`; `olano_list_models` |
 | Tools and connections for any agent | `olano_find_integration` (every supported way to reach a service for an agent), `olano_add_toolkit`, `olano_remove_toolkit`, `olano_inspect_external`; `olano_list_tools`, `olano_list_bundles`, `olano_list_integrations`, `olano_find_tools`, `olano_set_tool_enabled`; `olano_search_mcp_directory`, `olano_get_mcp_directory_entry`, `olano_test_mcp_server`, `olano_add_mcp_server`, `olano_remove_mcp_server`, `olano_authorize_mcp_server`, `olano_mcp_oauth_status`; `olano_list_platforms`; the `magic_link_*` tools aimed at another agent |
 | External access for any agent | `olano_set_agent_external_access` (publish or unpublish an agent over MCP / A2A and set its public description — administrators only); tokens are minted on the dashboard or with `magic_link_mint_access_token` |
-| Skills and subagents | `olano_list_skills`, `olano_list_builtin_skills`, `olano_create_skill`, `olano_install_skill`, `olano_repair_skill_names`; `olano_list_subagents`, `olano_add_subagent`, `olano_toggle_subagent` |
+| Skills and subagents | `olano_list_skills`, `olano_list_builtin_skills`, `olano_create_skill`, `olano_install_skill`, `olano_list_repo_skills`, `olano_install_skill_from_repo`, `olano_repair_skill_names`; `olano_list_subagents`, `olano_add_subagent`, `olano_toggle_subagent` |
 | Teammates and access | `olano_list_users`, `olano_get_user`, `olano_create_user` (an invite link, never a password), `olano_reset_user_password`, `olano_set_user_role`, `olano_update_user`, `olano_delete_user`, `olano_grant_agent_access`, `olano_revoke_agent_access`, `olano_access_overview` |
 | Diagnose | `olano_diagnose_agent`, `olano_runtime_status`, `olano_agent_status`, `olano_agent_activity`, `olano_agent_errors`, `olano_recent_errors`, `olano_tail_log`, `olano_list_sessions`, `olano_read_session`, `olano_mcp_status`, `olano_doctor` |
 | Deployment settings, disk, memory, updates | `olano_get_home_config`, `olano_update_home_config` (every `config.yaml` block); `olano_disk_report`, `olano_disk_monitor`, `olano_memory_report`, `olano_memory_monitor`; `olano_update` |
