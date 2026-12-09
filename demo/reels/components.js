@@ -80,7 +80,11 @@
 
   // ---- the Olano mark: the orange network on a white tile ----------------------------------------
   function mark(parent, size) {
-    const e = el('div', 'c mark', `<div class="tile">${window.LOGO.replace(/<!--[\s\S]*?-->/, '')}</div>`, parent);
+    const e = el('div', 'c mark', '<div class="tile"></div>', parent);
+    // Parse the logo as SVG (no string surgery): the parser drops comments, and only the <svg>
+    // element itself is inserted.
+    const logo = new DOMParser().parseFromString(window.LOGO, 'image/svg+xml').documentElement;
+    e.querySelector('.tile').appendChild(document.importNode(logo, true));
     e.style.width = e.style.height = size + 'px';
     const svg = e.querySelector('svg'), g = svg.querySelector('g');
     if (size < 240) g.setAttribute('stroke-width', size < 150 ? 13 : 10);      // optical size: the thin lines must survive at a small tile
