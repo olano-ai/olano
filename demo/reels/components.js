@@ -66,6 +66,8 @@
     chevron: I('<path d="M6 9.5l6 6 6-6"/>', 'stroke-width="3"'),
     disk: I('<path d="M4.5 13L7 5h10l2.5 8"/><rect x="3" y="13" width="18" height="6.5" rx="2"/><path d="M7 16.25h.01M11 16.25h6"/>'),
     org: I('<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>'),
+    film: I('<rect x="3" y="3.5" width="18" height="17" rx="2.5"/><path d="M7.5 3.5v17M16.5 3.5v17M3 8h4.5M3 12h4.5M3 16h4.5M16.5 8H21M16.5 12H21M16.5 16H21"/>'),
+    play: I('<path d="M8 5.5v13l10.5-6.5z"/>'),
   };
   const icon = (name, size, parent, cls = '') => { const e = el('div', 'icon ' + cls, ICONS[name], parent); e.style.width = e.style.height = size + 'px'; return e; };
 
@@ -427,8 +429,9 @@
     el('div', '', `<span style="display:inline-flex;width:54px;height:54px;color:var(--dim);flex:none">${ICONS.book}</span><span><span style="color:var(--dim);font-weight:600">${owner} /</span> ${name}</span>`, c)
       .style.cssText = `font-size:${Math.min(48, Math.floor(48 * 19 / (owner.length + name.length + 3)))}px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:16px;white-space:nowrap`;
     el('div', '', s.props.about ?? '', c).style.cssText = 'font-size:38px;line-height:1.25;color:#fff;font-weight:600';
-    el('div', '', `<span><span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#fff;margin-right:12px;vertical-align:-2px"></span>${s.props.lang ?? 'Python'}</span>
-      <span><span style="display:inline-flex;width:36px;height:36px;vertical-align:-8px;margin-right:10px">${ICONS.scale}</span>MIT License</span>`, c)
+    const lang = 'lang' in s.props ? s.props.lang : 'Python';           // `lang: null` leaves the language out
+    el('div', '', `${lang ? `<span><span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:#fff;margin-right:12px;vertical-align:-2px"></span>${lang}</span>` : ''}
+      <span><span style="display:inline-flex;width:36px;height:36px;vertical-align:-8px;margin-right:10px">${ICONS.scale}</span>${s.props.license ?? 'MIT License'}</span>`, c)
       .style.cssText = 'display:flex;gap:40px;font-size:32px;color:var(--dim);font-weight:600';
     const btns = el('div', '', '', c); btns.style.cssText = 'display:flex;gap:18px;margin-top:6px';
     [['star', 'Star'], ['fork', 'Fork'], ['code', 'Code']].forEach(([ic, l], i) => {
@@ -1522,6 +1525,86 @@
       stamp.style.opacity = t < tS ? 0 : 1;
       stamp.style.transform = `translate(-50%,-50%) rotate(${lerp(-24, 8, eo(q))}deg) scale(${lerp(2, 1, eo(q))})`;
       c.style.setProperty('--g', t > tS ? 1 - .6 * prog(t, tS + .2, .8) : .25);
+    };
+  };
+
+  // ---- An agent at work in chat: the brief (the script hides its caption), then its tool calls, one
+  // row each with the tool's name and its main argument, as the chat lists them; a row ticks off when
+  // the next one starts. Props: `agent`, `avatar` (an icon), `q`, `rows` [{ tool, arg }] (three or
+  // four), `label`. Cues: `q` (the brief starts), r0..r3 (each row).
+  SCENES.toolrun = (root, s) => {
+    const P = s.props, X = CX, Y = P.y ?? 640, rows = (P.rows ?? []).slice(0, 4);
+    const c = stack(root, X, Y, BOX.w, 20, '30px 34px 34px');
+    row(c, `${badgeIcon(P.avatar ?? 'user', 64, 12)}<span style="margin-left:18px">${P.agent}</span>`, 'font-size:38px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center');
+    const qb = words(c, P.q, 'align-self:flex-end;max-width:560px;padding:18px 28px;border-radius:30px 30px 8px 30px;background:var(--accent);color:#fff;font-size:36px;font-weight:700;line-height:1.2;letter-spacing:-.025em');
+    const rs = rows.map((r) => {
+      const e = row(c, `<span class="st" style="display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;flex:none;padding:11px"></span>`
+        + `<span style="color:#fff;font-weight:800;flex:none">${r.tool}</span><span style="color:var(--dim);overflow:hidden;text-overflow:ellipsis">${r.arg ?? ''}</span>`,
+      'display:flex;align-items:center;gap:16px;padding:12px 20px 12px 14px;border-radius:22px;background:var(--field);border:3px solid var(--edge);font-family:Mono;letter-spacing:0;font-size:29px;font-weight:600;white-space:nowrap');
+      e.st = e.querySelector('.st');
+      return e;
+    });
+    const lab = P.label ? note(root, P.label, X, 0) : null;
+    const tQ = s.cues.q ?? s.start + .15;
+    const tR = rows.map((_, i) => s.cues['r' + i] ?? s.start + .9 + i * .6);
+    return (t) => {
+      pop(c, t, s.start, { d: .34, from: .65, y: 30, dy: float(t, 5, 2.6) });
+      rise(qb, t, s.start + .08, .26, 24);
+      qb.reveal(t, tQ, Math.max(tQ + .5, (tR[0] ?? tQ + 1.2) - .25));
+      rs.forEach((e, i) => {
+        rise(e, t, tR[i] - .05, .24, 18);
+        const done = t >= (i + 1 < tR.length ? tR[i + 1] : s.end - .5) - .1;
+        const fresh = 1 - prog(t, (i + 1 < tR.length ? tR[i + 1] : s.end - .5) - .1, .3);
+        e.st.innerHTML = done ? ICONS.check : ICONS.tool;
+        e.st.style.background = done ? 'var(--accent)' : '#15151c';
+        e.st.style.border = done ? '0' : '4px solid var(--accent)';
+        e.st.style.color = done ? '#fff' : 'var(--accent)';
+        e.st.style.transform = done ? `scale(${1 + .25 * fresh * Math.sin(fresh * Math.PI)})` : `rotate(${Math.sin(t * 9) * 14}deg)`;
+        e.style.borderColor = !done && t >= tR[i] ? 'var(--accent)' : 'var(--edge)';
+      });
+      c.style.setProperty('--g', .2 + .15 * Math.sin((t - s.start) * 5));
+      if (lab) { lab.style.left = X + 'px'; lab.style.top = Y + c.offsetHeight / 2 + 44 + 'px'; showNote(lab, t, tR[0] ?? s.start + .6); }
+    };
+  };
+
+  // ---- A video, as frames of the real file on a phone: the frames take turns (a slow push-in on
+  // each) while a progress bar runs under them. Props: `frames` (image URLs under /assets, 9:16),
+  // `label` (a pill under the phone that says where the frames come from). Cues: f1..f5 (each frame
+  // after the first; by default they are spread over the scene).
+  SCENES.film = (root, s) => {
+    const P = s.props, X = CX, Y = P.y ?? 615, frames = P.frames ?? [];
+    const PW = 330, PH = 600;
+    const glow = el('div', 'c', null, root); at(glow, X, Y, 760, 760);
+    glow.style.background = 'radial-gradient(closest-side, rgba(255,106,61,.4), transparent)'; glow.style.borderRadius = '50%';
+    const phone = el('div', 'c', '<div class="scr" style="position:absolute;inset:12px;border-radius:40px;overflow:hidden;background:#000"></div>', root);
+    at(phone, X, Y, PW, PH);
+    phone.style.cssText += ';border-radius:52px;background:linear-gradient(145deg,#6a6a70,#2a2a2e 45%,#4a4a50);box-shadow:0 0 0 4px var(--accent),0 0 60px rgba(255,106,61,.45),0 40px 80px -20px rgba(0,0,0,.9);z-index:2';
+    const scr = phone.querySelector('.scr');
+    const imgs = frames.map((src) => {
+      const im = el('img', '', null, scr); im.src = src;
+      im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform-origin:50% 35%';
+      return im;
+    });
+    const bar = el('div', '', null, scr); bar.style.cssText = 'position:absolute;left:20px;right:20px;bottom:22px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden';
+    const fill = el('div', '', null, bar); fill.style.cssText = 'height:100%;width:0;background:#fff';
+    const play = el('div', 'c', ICONS.play, root); at(play, X, Y, 150, 150);
+    play.style.cssText += ';border-radius:50%;padding:38px 32px 38px 44px;background:var(--accent);color:#fff;border:7px solid #fff;box-shadow:0 0 50px rgba(255,106,61,.8);z-index:3';
+    const lab = P.label ? note(root, P.label, X, Y + PH / 2 + 52) : null;
+    const span = Math.max(1.2, s.end - s.start - .3);
+    const tF = frames.map((_, i) => (i === 0 ? s.start + .2 : s.cues['f' + i] ?? s.start + .2 + span * i / frames.length));
+    return (t) => {
+      pop(phone, t, s.start, { d: .4, from: .45, y: 80, rot: 0, rot0: 12, dy: float(t, 6, 2.6) });
+      glow.style.opacity = .7 + .3 * Math.sin(t * 3);
+      imgs.forEach((im, i) => {
+        im.style.opacity = clamp((t - tF[i]) / .16);
+        im.style.transform = `scale(${1.02 + .06 * prog(t, tF[i], 2.4)})`;
+      });
+      fill.style.width = 100 * clamp((t - tF[0]) / Math.max(.5, s.end - .2 - tF[0])) + '%';
+      const pq = prog(t, s.start + .05, .3), out = prog(t, tF[0] + .15, .25);
+      play.style.opacity = t < s.start + .05 ? 0 : 1 - out;
+      play.style.transform = `translate(-50%,-50%) scale(${lerp(.3, 1, back(pq, 3)) * (1 + .5 * out)})`;
+      phone.style.setProperty('--g', .3);
+      if (lab) showNote(lab, t, s.start + .5);
     };
   };
 })();
