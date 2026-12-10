@@ -4440,6 +4440,13 @@ Approval is decided in three layers, each overriding the one before:
 **2. Toggles** add categories on top: `security.hitl_write_tools: true` adds
 external writes; `security.hitl_shell: true` adds shell commands.
 
+*Shell commands* means everything that runs code: the shell and `execute`
+tools, Node scripts (`node_run`), page deploys (`pages_deploy`, whose build
+and start commands run later in the sandbox), coding agent runs
+(`coding_agent_run`, see [Coding agents](#coding-agents)) and self-update.
+A command's card shows its exact text; a coding agent run's card shows the
+task and the folder, because the coding agent chooses its own commands.
+
 **3. Per-tool overrides** win over everything:
 `security.tools.<tool_name>.approval` set to `"always"` or `"never"`.
 
@@ -4454,7 +4461,8 @@ remembered "always allow", a scheduled run or a background run approves one on
 a person's behalf.
 
 `security.hitl_auto_approve_low_risk` (default `true`) lets clearly-safe actions
-through without asking, so the queue stays meaningful.
+(such as a read-only shell command) through without asking, so the queue stays
+meaningful. It never approves a coding agent run.
 
 Cortex has its own approval setting. `cognition.auto_approve` decides whether
 background work skips the queue, but `cognition.approval_required` — default
@@ -4942,10 +4950,14 @@ You ask, for example: *"Have OpenCode fix the member discount bug in
 projects/shop, then run the tests."*
 
 1. The agent calls `coding_agent_run` with the task and the folder. A run is
-   a high-risk action, so it waits for approval like any other: an approval
-   card names the folder and the task, and nothing starts until a person
-   approves it. The usual approval settings apply (an agent with approvals
-   switched off, or a chat in *Auto* mode, does not ask); see
+   approved like a shell command. Under the *Supervised* and *Locked-down*
+   modes (the `safe` and `production` profiles), or with *Ask before shell
+   commands* switched on, an approval card names the folder and the task, and
+   nothing starts until a person approves it. Under the default *Trusted* mode
+   it starts at once; set `security.tools.coding_agent_run.approval` to
+   `"always"` to have it ask there too. The setting that approves low-risk
+   commands on its own never starts a run, but an agent with approvals
+   switched off, or a chat in *Auto* mode, does not ask; see
    [Human in the loop](#human-in-the-loop-hitl-and-approvals).
 2. OpenCode starts in the agent's sandbox, in that folder. The first run
    installs the OpenCode release Olano pins, which takes a little longer. The

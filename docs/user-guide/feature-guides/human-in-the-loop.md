@@ -37,6 +37,13 @@ Approval is decided in three layers, each overriding the one before:
 **2. Toggles** add categories on top: `security.hitl_write_tools: true` adds
 external writes; `security.hitl_shell: true` adds shell commands.
 
+*Shell commands* means everything that runs code: the shell and `execute`
+tools, Node scripts (`node_run`), page deploys (`pages_deploy`, whose build
+and start commands run later in the sandbox), coding agent runs
+(`coding_agent_run`, see [Coding agents](coding-agents.md)) and self-update.
+A command's card shows its exact text; a coding agent run's card shows the
+task and the folder, because the coding agent chooses its own commands.
+
 **3. Per-tool overrides** win over everything:
 `security.tools.<tool_name>.approval` set to `"always"` or `"never"`.
 
@@ -51,7 +58,8 @@ remembered "always allow", a scheduled run or a background run approves one on
 a person's behalf.
 
 `security.hitl_auto_approve_low_risk` (default `true`) lets clearly-safe actions
-through without asking, so the queue stays meaningful.
+(such as a read-only shell command) through without asking, so the queue stays
+meaningful. It never approves a coding agent run.
 
 Cortex has its own approval setting. `cognition.auto_approve` decides whether
 background work skips the queue, but `cognition.approval_required` — default
