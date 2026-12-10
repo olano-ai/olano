@@ -73,6 +73,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `scrapling` | Reading competitors' pages: Scrapling, an open-source scraper, is added in the agent's MCP tab from a JSON entry that runs it with uvx, only two of its seventeen tools are switched on, and the agent compares four shops' yarn prices, reading a script-built page again in a real browser and leaving out a line one page hides for AI assistants | Ravelstone Yarns, a small online yarn shop | not uploaded yet |
 | `hindsight` | Memory in a server you run: Hindsight, an open-source memory server, runs in Docker on the same machine and is added in the agent's MCP tab as one memory bank with three of its thirty-six tools switched on; the agent's own memory writers are off, its MEMORY.md stays empty, and a new chat with no history still knows what a member said in an earlier one | Larkspur Bouldering, a climbing gym front desk | not uploaded yet |
 | `kokoro` | A voice made on your machine: Kokoro-FastAPI runs in Docker on the same machine, Config, Speech sets text-to-speech to Custom (self-hosted) with its local URL and no API key, the play button reads a real sample through it, and the agent turns tomorrow's trip notes into a spoken briefing saved as an Ogg voice note in its workspace, shown in the chat with a player | Wrackline Sea Kayaks, a sea kayak trip desk | not uploaded yet |
+| `hyperframes` | HyperFrames (HeyGen's open source HTML-to-video tool) as two skills: AgentFather lists Olano's skills catalog at a pinned commit, the chat is set to Manual so the install waits for Accept, the installer scans every file of both skills before copying them and reports the verdicts, then Rory writes a 12-second vertical promo as a web page, checks it and renders it with the HyperFrames CLI, and the MP4 it rendered plays in the chat | Starling Roller Rink, a roller rink | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -233,6 +234,17 @@ files and the chart are.
   `text_to_speech` call is the real tool with a workspace-relative output path; the reply is
   written only after the tool reports the saved file, and the take stops if the tool is not
   bound for the agent.
+- `hyperframes` installs `hyperframes` and `hyperframes-cli` from `olano-ai/skills` at commit
+  `db24699` with the product's own installer, which clones the public repository and runs the
+  security scan in the sandboxed lane (`HYPERFRAMES_SCAN_IMAGE` and `HYPERFRAMES_SCAN_NETWORK`
+  name a sandbox image and network that can reach PyPI); the scanner is installed once before
+  recording, on a one-line throwaway skill, and accepted risk is never used. The reply reads each
+  skill's recorded verdict and the take stops without one. Rory's commands are real: the
+  HyperFrames CLI from the installed skill writes, checks and renders the page through the
+  product's shell, every command prefixed with `HYPERFRAMES_NO_TELEMETRY=1` (a rule in Rory's
+  `AGENTS.md`), and the skill's usage-note question goes unanswered, so nothing is sent to HeyGen.
+  The scan and the render run at their own speed, recorded at `SLOW=8`. Needs Docker, GitHub, PyPI
+  once, the npm registry and `cdn.jsdelivr.net` (GSAP in the page).
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.

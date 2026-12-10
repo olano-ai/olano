@@ -1,34 +1,48 @@
-"""Crimpwell Bouldering, a climbing gym: the team in the hyperframes video.
+"""Starling Roller Rink: the team in the hyperframes video.
 
-The video is about HyperFrames (heygen-com/hyperframes, Apache-2.0, an open source project by
-HeyGen that is not part of Olano): Olano's admin agent installs its Agent Skills with the
-product's community installer, and another agent uses them to write, check and render a real
-vertical promo.
+The video is about HyperFrames, HTML rendered to video (an open source project by HeyGen,
+Apache-2.0, not part of Olano), as two Agent Skills in Olano's skills catalog
+(``olano-ai/skills``, adapted by Olano from heygen-com/hyperframes v0.10.30). AgentFather installs
+them with the product's community installer, which scans each skill first, and another agent uses
+them to write, check and render a real vertical promo.
 
 What is real in the take:
 
 - **The install.** ``olano_list_repo_skills`` and ``olano_install_skill_from_repo`` are the
-  product's own tools, run for real against GitHub at release v0.10.30. AgentFather's first reply
-  is built from what the listing returned (the skills, their license, the commit, and whatever
-  else the listing included); the second checks that both skill folders and their source records
-  landed in the take's home. The approval card is the one the install tool requires.
-- **The skill.** Mira's two ``read_file`` steps return the installed SKILL.md and its notes on
+  product's own tools, run for real against ``olano-ai/skills`` on GitHub at commit ``db24699``.
+  AgentFather's first reply is built from what the listing returned. The chat is set to Manual on
+  camera, so the install waits on the approval card the product raises for it. The install call
+  scans both skills with the product's own scan (``olano/skills/scan.py``, SkillSpector, static):
+  the take's runtime is an open box, so the call runs with ``OLANO_SANDBOX_EXEC=1`` (an open box's
+  own opt-in to sandboxed execution) and the scanner runs in the throwaway, no-network container a
+  managed box uses (image and network from ``HYPERFRAMES_SCAN_IMAGE`` and
+  ``HYPERFRAMES_SCAN_NETWORK``). The risk is never accepted: a refused skill stays out and the
+  reply says so. The second reply is built from the install result (each skill's verdict) and
+  checks that both folders and their source records landed in the take's home.
+- **Before the take.** ``after_seed`` installs the scanner by scanning a one-line throwaway skill,
+  off camera: a box does that install once, the first time it scans a skill.
+- **The usage note.** The skill asks before it sends HyperFrames a usage note; Rory asks in its
+  reply and nobody answers, which the skill reads as no, so ``events`` is never run. Every CLI
+  command Rory runs starts with ``HYPERFRAMES_NO_TELEMETRY=1`` (the rink's standing rule in its
+  AGENTS.md), so the CLI's own usage counters stay off too. Nothing is sent to HeyGen; ``usage``
+  (which reads a HeyGen account) is not run either.
+- **The skill.** Rory's two ``read_file`` steps return the installed SKILL.md and its notes on
   vertical clips, read from the take's home in the shape the product's ``read_file`` returns.
 - **The commands.** Every ``execute`` step runs the skill's own launcher
   (``scripts/plugin-cli.mjs``, which runs the ``hyperframes`` CLI from npm) through the product's
   own shell path (``deepagents_middleware._run_shell_command``: the managed-deployment gate, the
-  command guard, the host lane and the output summary) in Mira's workspace. The take has the open
+  command guard, the host lane and the output summary) in Rory's workspace. The take has the open
   posture of a self-hosted install, so the commands run on the host, not in a sandbox.
-- **The page.** ``assets/hyperframes/late-nights.html`` is the composition Mira writes. It was
+- **The page.** ``assets/hyperframes/disco-skate.html`` is the composition Rory writes. It was
   written ahead of the take, following the skill's rules, and it passes the skill's ``check``.
 - **The video.** The MP4 in the chat, played there with a real click, is the one the CLI
-  rendered during the take. Mira's last reply is built from that run (the file's length and
+  rendered during the take. Rory's last reply is built from that run (the file's length and
   size, the check's result, the render time); if the render fails, the reply says so and the
   flow stops.
 
-Needs network access (GitHub for the install, the npm registry for the CLI through npx, and
-cdn.jsdelivr.net for GSAP, which the page loads while it renders), Node.js and a Chromium for the
-CLI (``HYPERFRAMES_BROWSER_PATH``, set below to the one this machine has).
+Needs Docker (the scan), PyPI the first time the scanner installs, GitHub, the npm registry for
+the CLI through npx, cdn.jsdelivr.net for GSAP (which the page loads while it renders), Node.js
+and a Chromium for the CLI (``HYPERFRAMES_BROWSER_PATH``, set below to the one this machine has).
 """
 
 from __future__ import annotations
@@ -38,18 +52,21 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-REPO = "heygen-com/hyperframes"
-REF = "v0.10.30"
+REPO = "olano-ai/skills"
+REF = "db246997a8d4e515364b9e6bda368cf728993d7e"
 SKILLS = ("hyperframes", "hyperframes-cli")
-PROJECT = "videos/late-nights"
+AGENT = "rory"
+PROJECT = "videos/disco-skate"
 PAGE = f"{PROJECT}/index.html"
-MP4 = f"{PROJECT}/late-nights.mp4"
-ASSET = Path(__file__).resolve().parent.parent / "assets" / "hyperframes" / "late-nights.html"
+MP4 = f"{PROJECT}/disco-skate.mp4"
+ASSET = Path(__file__).resolve().parent.parent / "assets" / "hyperframes" / "disco-skate.html"
+USAGE_QUESTION = "May I send HyperFrames a usage note (linked to your account if signed in)?"
 
 # The CLI renders in a Chromium; use the one already on this machine instead of a download.
 os.environ.setdefault("HYPERFRAMES_BROWSER_PATH", "/opt/pw-browsers/chromium_headless_shell")
@@ -79,11 +96,48 @@ def _as_agent(agent: str) -> Iterator[Path]:
         yield workspace
 
 
+@contextlib.contextmanager
+def _sandboxed_scan() -> Iterator[None]:
+    """The install call as an open box that opted in to sandboxed execution."""
+    values = {
+        "OLANO_SANDBOX_EXEC": "1",
+        "LIONCLAW_SANDBOX_IMAGE": os.environ.get("HYPERFRAMES_SCAN_IMAGE", ""),
+        "LIONCLAW_SANDBOX_NETWORK": os.environ.get("HYPERFRAMES_SCAN_NETWORK", ""),
+    }
+    saved = {k: os.environ.get(k) for k in values}
+    try:
+        for k, v in values.items():
+            if v:
+                os.environ[k] = v
+        yield
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 def _json(text: Any) -> Any:
     try:
         return json.loads(str(text or ""))
     except ValueError:
         return None
+
+
+def after_seed(home: Path, **_: object) -> None:
+    """Off camera, before the take: install the scanner once, as a box does on its first scan."""
+    from olano.skills.scan import scan_skill
+
+    with tempfile.TemporaryDirectory() as tmp:
+        skill = Path(tmp) / "warmup"
+        skill.mkdir()
+        (skill / "SKILL.md").write_text(
+            "---\nname: warmup\ndescription: An empty skill.\n---\n\nSay hello.\n",
+            encoding="utf-8",
+        )
+        with _sandboxed_scan():
+            scan_skill(skill, name="warmup")
 
 
 # --- AgentFather: the install ---
@@ -100,13 +154,9 @@ def _list(ctx: dict[str, Any]) -> str:
 def _install(ctx: dict[str, Any]) -> str:
     from olano.tools.olano_admin import olano_install_skill_from_repo
 
-    with _as_agent(ctx["agent"]):
+    with _as_agent(ctx["agent"]), _sandboxed_scan():
         ctx["installed"] = str(olano_install_skill_from_repo.invoke(ctx["args"]))
     return ctx["installed"]
-
-
-def _plural(n: int, word: str) -> str:
-    return f"{'a' if n == 1 else n} {word}{'' if n == 1 else 's'}"
 
 
 def _found_reply(ctx: dict[str, Any]) -> str:
@@ -114,52 +164,41 @@ def _found_reply(ctx: dict[str, Any]) -> str:
     entries = data.get("skills") if isinstance(data, dict) else None
     if not isinstance(entries, list) or not entries:
         return "I could not read that repository just now, so I have installed nothing."
-    in_folder = [e for e in entries if str(e.get("path") or "").startswith("skills/")]
-    wanted = [e for e in in_folder if e.get("name") in SKILLS]
+    wanted = [e for e in entries if e.get("name") in SKILLS]
     if len(wanted) != len(SKILLS):
-        return f"I read **{REPO}**, but its skills folder does not hold both video skills, so I have installed nothing."
+        return f"I read **{REPO}**, but it does not hold both video skills, so I have installed nothing."
     ids = {str((e.get("license") or {}).get("id") or "") for e in wanted}
     permissive = all((e.get("license") or {}).get("permissive") for e in wanted)
     lic = " and ".join(sorted(LICENSE_NAMES.get(i, i.upper()) for i in ids if i)) or "not stated"
     commit = str(data.get("commit") or "")[:7]
-    others = [e for e in entries if e not in in_folder]
-    blocks = sum(1 for e in others if str(e.get("path") or "").startswith("registry/"))
-    fixtures = sum(1 for e in others if "fixture" in str(e.get("path") or ""))
-    rest = len(others) - blocks - fixtures
-    kinds = [
-        _plural(blocks, "registry block") if blocks else "",
-        _plural(fixtures, "test fixture") if fixtures else "",
-        _plural(rest, "other folder") if rest else "",
-    ]
-    extra = ""
-    if others:
-        kinds = [k for k in kinds if k]
-        count = f"{len(others)} folder{'' if len(others) == 1 else 's'}"
-        extra = (
-            f"\n\nThe listing also shows {count} outside the skills folder "
-            f"({' and '.join(kinds)}). You do not need those for videos."
+    skipped = [s for s in data.get("skipped") or [] if isinstance(s, dict)]
+    passed = ""
+    if skipped:
+        first = skipped[0]
+        name = str(first.get("path") or "").rsplit("/", 1)[-1]
+        passed = (
+            f"\n- The listing passed over {len(skipped)} folder{'' if len(skipped) == 1 else 's'}"
+            + (f" (**{name}**: {first.get('reason')})" if len(skipped) == 1 else "")
+            + "; that does not affect these two"
         )
     return (
-        f"I read the repository at release {REF}"
-        + (f" (commit `{commit}`)" if commit else "")
+        f"I read Olano's skills catalog, **{REPO}**"
+        + (f", at commit `{commit}`" if commit else "")
         + "."
-        f"\n\n- **{len(in_folder)} skills** in its skills folder. A video needs two: "
-        "**hyperframes** (how to plan, write and render one) and **hyperframes-cli** "
-        "(the command line it drives)"
+        f"\n\n- **{len(entries)} skills** in it. A video needs two: **hyperframes** (how to plan, "
+        "write and render one) and **hyperframes-cli** (the command line it drives)"
         f"\n- License: **{lic}**"
         + (", which allows this use" if permissive else ", which needs your review first")
-        + "\n- They are third-party: their instructions and scripts run when an agent uses them"
-        + extra
+        + "\n- They drive HyperFrames, HeyGen's open source video tool: their instructions and "
+        "scripts run when an agent uses them, so the installer scans both before copying anything"
+        + passed
         + "\n\nMay I install **hyperframes** and **hyperframes-cli** for the whole team?\n\n"
     )
 
 
 def _not_installed(out: str) -> str:
     """The failure in words: the tool's own message, never its raw JSON."""
-    try:
-        data = json.loads(out)
-    except ValueError:
-        data = None
+    data = _json(out)
     msg = str(data.get("error") or "") if isinstance(data, dict) else out
     msg = (
         msg.split(": ", 1)[1]
@@ -179,24 +218,45 @@ def _done_reply(ctx: dict[str, Any]) -> str:
     folders = [_home() / "skills" / name for name in SKILLS]
     if not all((f / "SKILL.md").is_file() for f in folders):
         return _not_installed(out)
-    recorded = all((f / PROVENANCE_FILENAME).is_file() for f in folders)
-    return (
-        "Installed **hyperframes** and **hyperframes-cli** for every agent. "
-        + (
-            "Each skill's folder records the repository, the commit and the license, "
-            "so you can always see where it came from. "
-            if recorded
-            else ""
+    lines = []
+    for f in folders:
+        record = (
+            _json((f / PROVENANCE_FILENAME).read_text(encoding="utf-8"))
+            if (f / PROVENANCE_FILENAME).is_file()
+            else None
         )
-        + "Any agent can use them from its next conversation."
+        scan = (record or {}).get("scan") or {}
+        verdict = str(scan.get("verdict") or "")
+        if not verdict or scan.get("accepted_risk"):
+            return _not_installed(out)
+        n = int(scan.get("finding_count") or 0)
+        lines.append(
+            f"- **{f.name}**: scanned {verdict.replace('_', ' ').lower()}, "
+            + ("no findings" if n == 0 else f"{n} finding{'' if n == 1 else 's'} to note")
+        )
+    return (
+        "Installed **hyperframes** and **hyperframes-cli** for every agent. The scan read both "
+        "before anything was copied:\n\n"
+        + "\n".join(lines)
+        + "\n\nEach skill's folder records the repository, the commit, the license and its scan. "
+        "Any agent can use them from its next conversation."
     )
 
 
-# --- Mira: the video ---
+# --- Rory: the video ---
+
+
+def _usage_ask(ctx: dict[str, Any]) -> str:
+    return (
+        f"One question the skill asks first: {USAGE_QUESTION} It stays off unless you say yes, "
+        "so I'm starting without it, with HyperFrames' own usage counters off too.\n\n"
+    )
 
 
 def _cli() -> str:
-    return f"node {_home() / 'skills' / 'hyperframes' / 'scripts' / 'plugin-cli.mjs'}"
+    """The installed skill's launcher, with the CLI's own usage counters off."""
+    launcher = _home() / "skills" / "hyperframes" / "scripts" / "plugin-cli.mjs"
+    return f"HYPERFRAMES_NO_TELEMETRY=1 node {launcher}"
 
 
 def _skill_file(rel: str):
@@ -310,9 +370,9 @@ def _video_reply(ctx: dict[str, Any]) -> str:
     return (
         f"Your promo is ready: {seconds:.0f} seconds, vertical, {width} × {height}.\n\n"
         f"Saved: {MP4}\n\n"
-        "- Opens on **Late nights, this winter**\n"
-        "- Then **open till 11 pm, Thursday to Sunday**, and the gym's name\n"
-        "- Ends big on a lime panel: **your first climb, free**\n\n"
+        "- Opens on **Disco skate, every Friday**\n"
+        "- Then **lights down at 7 pm, till 10, all ages**, and the rink's name\n"
+        "- Ends big on a pink panel: **skate hire, free**\n\n"
         f"I followed the HyperFrames skill. {verdict}"
         + (f", and the render took {took.group(1)} s." if took else ".")
         + (
@@ -334,25 +394,26 @@ TEAM = {
             "description": "Sets up and looks after the team's agents.",
             "title": "Team Admin",
             "manager": None,
-            "reports": ["mira"],
+            "reports": [AGENT],
         },
         {
-            "name": "mira",
-            "emoji": "🧗",
-            "description": "Social posts and short videos for the gym.",
+            "name": AGENT,
+            "emoji": "🛼",
+            "description": "Social posts and short videos for the rink.",
             "title": "Social media",
             "manager": "agentfather",
         },
     ],
     "files": {
-        "agentfather": {
-            "AGENTS.md": "# agentfather\n\nTeam admin at Crimpwell Bouldering, a climbing gym.\n"
-        },
-        "mira": {
+        "agentfather": {"AGENTS.md": "# agentfather\n\nTeam admin at Starling Roller Rink.\n"},
+        AGENT: {
             "AGENTS.md": (
-                "# mira\n\nSocial media at Crimpwell Bouldering, a climbing gym: posts and short videos.\n\n"
-                "- Brand: slate #1c2630, lime #c9f43a and chalk white; bold, condensed headlines.\n"
-                "- We have no HyperFrames account: skip its usage note and its usage check.\n"
+                "# rory\n\nSocial media at Starling Roller Rink: posts and short videos.\n\n"
+                "- Brand: night purple #24123a, disco pink #ff4fa3 and cream; bold, condensed "
+                "headlines.\n"
+                "- Outside tools get no usage data unless the owner says yes. Run the HyperFrames "
+                "CLI with `HYPERFRAMES_NO_TELEMETRY=1`. We have no HyperFrames account, so skip "
+                "its usage check.\n"
                 "- Send finished files in chat. Nobody here edits in a preview.\n"
             )
         },
@@ -388,7 +449,7 @@ TEAM = {
                 ],
             },
         ],
-        "mira": [
+        AGENT: [
             {
                 "steps": [
                     {"wait": 0.5},
@@ -404,12 +465,13 @@ TEAM = {
                         "result": _read,
                         "took": 0.4,
                     },
+                    {"text": _usage_ask, "wps": 22},
                     {"wait": 0.4},
                     {
                         "tool": "execute",
                         "args": _cmd(
                             "{cli} memory --json && {cli} doctor --json && "
-                            "{cli} init videos/late-nights --skip-skills --skill=hyperframes",
+                            "{cli} init videos/disco-skate --skip-skills --skill=hyperframes",
                             120,
                         ),
                         "result": _shell("setup"),
@@ -424,7 +486,7 @@ TEAM = {
                     },
                     {
                         "tool": "execute",
-                        "args": _cmd("cd videos/late-nights && {cli} check", 120),
+                        "args": _cmd("cd videos/disco-skate && {cli} check", 120),
                         "result": _shell("check"),
                         "took": 0.1,
                     },
@@ -432,7 +494,7 @@ TEAM = {
                     {
                         "tool": "execute",
                         "args": _cmd(
-                            "cd videos/late-nights && {cli} render -o late-nights.mp4", 600
+                            "cd videos/disco-skate && {cli} render -o disco-skate.mp4", 600
                         ),
                         "result": _shell("render"),
                         "took": 0.1,

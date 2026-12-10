@@ -6,10 +6,10 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       :root {
-        --slate: #1c2630;
-        --slate-2: #2b3a48;
-        --lime: #c9f43a;
-        --chalk: #f1f4ee;
+        --night: #24123a;
+        --night-2: #3a1f5c;
+        --pink: #ff4fa3;
+        --cream: #fff4e6;
       }
       * {
         margin: 0;
@@ -21,41 +21,40 @@
         width: 1080px;
         height: 1920px;
         overflow: hidden;
-        background: var(--slate);
+        background: var(--night);
       }
       #root {
         position: relative;
         width: 1080px;
         height: 1920px;
         overflow: hidden;
-        color: var(--chalk);
+        color: var(--cream);
         font-family: Inter, sans-serif;
       }
       #wall {
         position: absolute;
         inset: 0;
-        background-color: var(--slate);
-        background-image: radial-gradient(circle, rgba(241, 244, 238, 0.09) 4px, transparent 5px);
+        background-color: var(--night);
+        background-image: radial-gradient(circle, rgba(255, 244, 230, 0.10) 4px, transparent 5px);
         background-size: 120px 120px;
       }
       .hold {
         position: absolute;
-        border-radius: 46% 54% 40% 60% / 55% 42% 58% 45%;
-        background: var(--slate-2);
+        border-radius: 50%;
+        background: var(--night-2);
       }
-      .hold.lime {
-        background: var(--lime);
+      .hold.pink {
+        background: var(--pink);
       }
       .hold::after {
         content: "";
         position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 18px;
-        height: 18px;
-        margin: -9px 0 0 -9px;
+        left: 22%;
+        top: 18%;
+        width: 26%;
+        height: 26%;
         border-radius: 50%;
-        background: rgba(0, 0, 0, 0.35);
+        background: rgba(255, 255, 255, 0.35);
       }
       #wipe {
         position: absolute;
@@ -63,7 +62,7 @@
         top: -200px;
         width: 520px;
         height: 2400px;
-        background: var(--lime);
+        background: var(--pink);
       }
       .card {
         position: absolute;
@@ -75,7 +74,7 @@
         font-weight: 700;
         letter-spacing: 0.16em;
         text-transform: uppercase;
-        color: var(--lime);
+        color: var(--pink);
       }
       .big {
         font-family: "Archivo Black", sans-serif;
@@ -99,17 +98,17 @@
       #free .panel {
         position: absolute;
         inset: 0;
-        background: var(--lime);
+        background: var(--pink);
       }
       #free .copy {
         position: absolute;
         left: 120px;
         top: 430px;
         width: 660px;
-        color: var(--slate);
+        color: var(--night);
       }
       #free .eyebrow {
-        color: var(--slate);
+        color: var(--night);
       }
       #free .huge {
         width: 760px;
@@ -122,7 +121,7 @@
         width: 150px;
         height: 14px;
         border-radius: 7px;
-        background: var(--lime);
+        background: var(--pink);
       }
     </style>
   </head>
@@ -130,44 +129,44 @@
     <div id="root" data-composition-id="main" data-start="0" data-duration="12" data-width="1080" data-height="1920">
       <div id="wall" data-layout-ignore>
         <div id="h1" class="hold" style="left: 820px; top: 210px; width: 170px; height: 130px"></div>
-        <div id="h2" class="hold lime" style="left: 900px; top: 640px; width: 120px; height: 96px"></div>
+        <div id="h2" class="hold pink" style="left: 900px; top: 640px; width: 120px; height: 96px"></div>
         <div id="h3" class="hold" style="left: 760px; top: 1080px; width: 210px; height: 150px"></div>
-        <div id="h4" class="hold lime" style="left: 140px; top: 1390px; width: 140px; height: 110px"></div>
+        <div id="h4" class="hold pink" style="left: 140px; top: 1390px; width: 140px; height: 110px"></div>
         <div id="h5" class="hold" style="left: 520px; top: 1560px; width: 190px; height: 140px"></div>
         <div id="h6" class="hold" style="left: 60px; top: 120px; width: 110px; height: 90px"></div>
-        <div id="h7" class="hold lime" style="left: 860px; top: 1700px; width: 100px; height: 80px"></div>
+        <div id="h7" class="hold pink" style="left: 860px; top: 1700px; width: 100px; height: 80px"></div>
         <div id="h8" class="hold" style="left: 330px; top: 1260px; width: 90px; height: 74px"></div>
-        <div id="h9" class="hold lime" style="left: 420px; top: 170px; width: 84px; height: 66px"></div>
+        <div id="h9" class="hold pink" style="left: 420px; top: 170px; width: 84px; height: 66px"></div>
       </div>
       <div id="wipe-host" data-layout-ignore style="position: absolute; inset: 0; z-index: 5; pointer-events: none">
         <div id="wipe"></div>
       </div>
 
       <div id="hook" class="clip card" data-start="0" data-duration="2.8" data-track-index="1" style="top: 420px">
-        <div class="eyebrow in">Crimpwell Bouldering</div>
-        <div class="big in" style="margin-top: 40px">Late<br />nights</div>
+        <div class="eyebrow in">Starling Roller Rink</div>
+        <div class="big in" style="margin-top: 40px">Disco<br />skate</div>
         <div class="bar in" style="margin-top: 52px"></div>
-        <div class="mid in" style="margin-top: 44px">This winter</div>
+        <div class="mid in" style="margin-top: 44px">Every Friday</div>
       </div>
 
       <div id="hours" class="clip card" data-start="2.8" data-duration="3" data-track-index="1" style="top: 470px">
-        <div class="eyebrow in">Open till</div>
-        <div class="big in" style="margin-top: 36px">11 pm</div>
-        <div class="mid in" style="margin-top: 48px">Thursday<br />to Sunday</div>
+        <div class="eyebrow in">Lights down at</div>
+        <div class="big in" style="margin-top: 36px">7 pm</div>
+        <div class="mid in" style="margin-top: 48px">Till 10,<br />all ages</div>
       </div>
 
       <div id="end" class="clip card" data-start="5.8" data-duration="2.6" data-track-index="1" style="top: 520px">
-        <div class="big in" style="font-size: 132px">Crimp<br />well</div>
-        <div class="mid in" style="margin-top: 30px">Bouldering</div>
-        <div class="eyebrow in" style="margin-top: 56px">Late nights, Thu to Sun</div>
+        <div class="big in" style="font-size: 104px">Starling</div>
+        <div class="mid in" style="margin-top: 30px">Roller Rink</div>
+        <div class="eyebrow in" style="margin-top: 56px">Disco skate, Fridays</div>
       </div>
 
       <div id="free" class="clip" data-start="8.4" data-duration="3.6" data-track-index="1">
         <div class="panel"></div>
         <div class="copy">
-          <div class="eyebrow in">Your first climb</div>
+          <div class="eyebrow in">Skate hire</div>
           <div class="huge in" style="margin-top: 40px">Free</div>
-          <div class="mid in" style="margin-top: 60px">Crimpwell Bouldering</div>
+          <div class="mid in" style="margin-top: 60px">Starling Roller Rink</div>
         </div>
       </div>
     </div>
