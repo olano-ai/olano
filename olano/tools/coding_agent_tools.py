@@ -179,10 +179,18 @@ OPENCODE = CodingAgentSpec(
         "groq": "groq",
         "deepseek": "deepseek",
     },
-    # Measured on a real sandbox with half a core: OpenCode holds about 500 MB
-    # resident once it is up. At 512 MB (the smallest automatic limit) a fix
-    # and its follow-up both stalled until their time limit; at 768 MB and at
-    # 1 GB both finished in under a minute.
+    # The floor, from real sandboxes with half a core: a fix and its follow-up
+    # both stalled until their time limit at 512 MB (the smallest automatic
+    # limit) and both finished at 768 MB and at 1 GB. Above it OpenCode has no
+    # fixed size: it is a Bun program, and Bun sizes its heap to the limit it
+    # sees. With a session open and nothing to do it held about 310 to 335 MB;
+    # on the same fix and follow-up it reached about 700 MB resident in a
+    # 768 MB sandbox and 1.3 to 1.6 GB in a 2 GB one; in both the sandbox hit
+    # its limit and the kernel reclaimed memory rather than killing it. It was
+    # on the CPU nearly throughout in both sizes, and the fix took about twice
+    # as long in 768 MB (223 to 230 s, against 107 to 111 s in 2 GB).
+    # The project's own builds and tests run in the same sandbox and share
+    # that limit; nothing here measured how much they need on top.
     min_sandbox_memory_mib=768,
 )
 
@@ -282,8 +290,9 @@ def memory_shortfall(spec: CodingAgentSpec, have: int | None) -> str:
         "until the time limit, so the run was not started. Ask the owner to raise the "
         "sandbox memory: Config → Sandbox resources sets it for every agent, or "
         'sandbox: { memory: "2g" } in this agent\'s agent.json5 sets it for this agent '
-        "only. 2 GB leaves room for the project's own builds and tests. The sandbox is "
-        "rebuilt on the agent's next start; its workspace is kept."
+        "only. The project's own builds and tests run in the same sandbox and share "
+        "that memory. The sandbox is rebuilt on the agent's next start; its workspace "
+        "is kept."
     )
 
 
