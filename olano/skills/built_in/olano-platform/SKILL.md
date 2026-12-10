@@ -196,6 +196,18 @@ opinion; the deployment default applies when it doesn't.*
   unauthenticated: Olano never signs them in, and a sign-in a person does in
   the Terminal is their own and lasts until the sandbox is rebuilt. Private
   git goes through the `git` toolkit instead.
+- **Coding agents** — the `coding_agents` toolkit hands a programming job to
+  OpenCode, working on one project folder of the agent's workspace inside the
+  agent's sandbox. `coding_agent_list` says which model a run would use and
+  whether its key is set; `coding_agent_run` (task, folder, mode `build` or
+  read-only `plan`) waits for approval, then returns OpenCode's reply, its
+  steps, the files it changed and a session id that continues the same
+  session (`resume_session_id`). It runs on the owner's own provider key from
+  the vault (`OPENAI_API_KEY` for `openai/...`, and so on), never on Olano
+  credits; with no key, send `magic_link_request_secret` for it. Any
+  permission OpenCode asks for is refused and listed: tell the owner, never
+  decide for them. Name the task's check ("then run the tests"), and report
+  the changed files in the final message.
 
 ## Cloud or self-hosted
 

@@ -339,6 +339,7 @@ _TOOLKIT_LABELS: dict[str, str] = {
     "sql": "SQL databases",
     "alpha_vantage": "Alpha Vantage",
     "e2b": "E2B sandboxes",
+    "coding_agents": "Coding agents (OpenCode)",
     "ddg": "DuckDuckGo",
     "wolfram": "Wolfram|Alpha",
     "pubmed": "PubMed",

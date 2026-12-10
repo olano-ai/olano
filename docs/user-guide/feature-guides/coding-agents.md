@@ -1,0 +1,100 @@
+# Coding agents
+
+An agent can hand a programming job to **OpenCode**, an open-source coding
+agent, and get back a plain account of what it did: its answer, every step it
+took, the files it changed and what the run cost. OpenCode works on one
+project folder in the agent's workspace, inside the agent's own sandbox, so it
+reaches the same files and the same tools the agent has and nothing else.
+
+Your agent stays in charge of the conversation. It decides when a job is worth
+handing over, writes the task, reads the result and tells you what happened,
+in chat or on any channel the agent answers on.
+
+## Turning it on
+
+1. Give the agent the **Coding agents (OpenCode)** toolkit on its **Tools**
+   tab, or ask the agent to add it to itself (*"add the coding agents
+   toolkit"*). It brings two tools: `coding_agent_list`, which says what is
+   available, which model a run would use and whether its key is set, and
+   `coding_agent_run`, which runs a job.
+2. Store the API key of the model provider OpenCode should use in the
+   [vault](../dashboard/vault.md), for example `OPENAI_API_KEY`. The agent can
+   also send you a link to enter it. Olano credits do not pay for OpenCode:
+   it calls the provider with your key, and Olano's own service key is never
+   handed to it.
+
+| Model provider in OpenCode | Key it reads |
+|---|---|
+| `openai/...` | `OPENAI_API_KEY` |
+| `anthropic/...` | `ANTHROPIC_API_KEY` |
+| `google/...` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) |
+| `openrouter/...` | `OPENROUTER_API_KEY` |
+| `xai/...`, `mistral/...`, `groq/...`, `deepseek/...` | that provider's usual `..._API_KEY` |
+
+Only the one key the chosen model needs is passed to OpenCode, and only for
+the length of the run.
+
+## What a run looks like
+
+You ask, for example: *"Have OpenCode fix the member discount bug in
+projects/shop, then run the tests."*
+
+1. The agent calls `coding_agent_run` with the task and the folder. A run is
+   a high-risk action, so it waits for approval like any other: an approval
+   card names the folder and the task, and nothing starts until a person
+   approves it. The usual approval settings apply (an agent with approvals
+   switched off, or a chat in *Auto* mode, does not ask); see
+   [Human in the loop](human-in-the-loop.md).
+2. OpenCode starts in the agent's sandbox, in that folder. The first run
+   fetches the OpenCode release Olano pins, which takes a little longer; later
+   runs reuse it.
+3. It reads the code, edits files and runs commands, much as a developer
+   would. If it asks permission for something beyond that, Olano refuses on
+   your behalf and lists the request in the result; the agent tells you, and
+   you decide.
+4. The agent gets back:
+
+| Part of the result | What it holds |
+|---|---|
+| Header | How the run ended, how long it took, the model, the mode, and where it ran |
+| Session | An id the agent passes back to continue the same OpenCode session |
+| Its reply | OpenCode's own closing answer |
+| What it did | One line per step: `read: pricing.py`, `edit: pricing.py`, `execute: python3 -m pytest -q` |
+| Changes in the folder | The project's changed files and line counts, when the folder is a git repository |
+| Refused requests | Anything it asked permission for, which Olano refused |
+| Usage | Tokens and, when the provider reports it, the cost |
+| Full transcript | A file under `.olano/coding-agents/` in the workspace with every event of the run |
+
+To follow up (*"now add a test so it can't come back"*), the agent continues
+the same session, so OpenCode still has the earlier work in front of it.
+
+## Choosing the folder, model and mode
+
+- **Folder.** A folder inside the agent's workspace, such as `projects/shop`.
+  Not the workspace itself, and not its `.olano` folder. A git repository is
+  best: the result then shows exactly what changed, and you can review or undo
+  it like any other change.
+- **Model.** As OpenCode names it, `provider/model`, for example
+  `openai/gpt-6-luna`. Left out, a run uses the agent's own model when that
+  model's provider is one of the above. An agent on an Olano model tier has
+  no direct equivalent, so it must name one; nothing is sent to a provider you
+  did not choose.
+- **Mode.** `build` (the default) lets OpenCode edit files and run commands in
+  the folder. `plan` is read-only: use it for questions, reviews and plans.
+- **Time limit.** 20 minutes unless the agent asks for another (1 to 60). A
+  run that reaches it is stopped, and whatever it had done so far is reported.
+
+## Where it runs
+
+On a deployment where agents have a sandbox (every managed deployment, and any
+install with the sandbox turned on), OpenCode runs **inside the agent's
+sandbox**, with the sandbox's network rules and limits. When the run ends,
+Olano stops every process it started there, including any it left behind.
+
+On an install without a sandbox, it runs on the machine itself only where
+agents are already allowed to run commands there; otherwise the toolkit says
+it has nowhere to run instead of falling back to the machine.
+
+The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
+and the model provider. A sandbox whose network rules block either gets a
+clear error naming what failed.

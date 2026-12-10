@@ -1,0 +1,413 @@
+"""Coding agents over ACP (`olano/tools/coding_agent_tools.py`).
+
+The run tests speak real ACP over stdio to `tests/fixtures/fake_acp_agent.py`,
+a wire-level fake that needs no network and no model: the same JSON-RPC lines
+OpenCode sends, so the client is exercised end to end.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from olano.tools import coding_agent_tools as cat
+
+FAKE_AGENT = Path(__file__).parent / "fixtures" / "fake_acp_agent.py"
+
+
+def _git_repo(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "shop.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "init"],
+        cwd=path,
+        check=True,
+    )
+    return path
+
+
+def _answers(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+async def _run(tmp_path: Path, monkeypatch, task: str, **kwargs) -> tuple[cat.RunOutcome, Path]:
+    workdir = _git_repo(tmp_path / "ws" / "projects" / "shop")
+    answers = tmp_path / "answers.jsonl"
+    monkeypatch.setenv("FAKE_ACP_ANSWERS", str(answers))
+    outcome = await cat.run_coding_agent(
+        cat.OPENCODE,
+        lane=cat.Lane("host"),
+        workdir=workdir,
+        task=task,
+        model=kwargs.pop("model", "openai/gpt-test"),
+        mode=kwargs.pop("mode", "build"),
+        keys={"OPENAI_API_KEY": "sk-test-key"},
+        timeout_s=kwargs.pop("timeout_s", 30),
+        argv=[sys.executable, str(FAKE_AGENT)],
+        **kwargs,
+    )
+    return outcome, answers
+
+
+async def test_run_records_reply_steps_and_refuses_every_permission(tmp_path, monkeypatch):
+    outcome, answers = await _run(tmp_path, monkeypatch, "edit the discount")
+
+    assert outcome.error == ""
+    assert outcome.stop_reason == "end_turn"
+    assert outcome.session_id == "fake-session-1"
+    # The reply is what it said after its last step, not its opening remark.
+    assert outcome.recorder.reply == "I fixed the threshold check and left the other command alone."
+    assert outcome.recorder.step_lines() == [
+        "read: shop.py",
+        "edit: fixed.txt",
+        "execute: rm -rf /tmp/elsewhere (failed)",
+    ]
+    # Olano picked the reject option: it never approves on the person's behalf.
+    assert outcome.recorder.refused == ["rm -rf /tmp/elsewhere"]
+    recorded = _answers(answers)
+    permission = next(a["permission_answer"] for a in recorded if "permission_answer" in a)
+    assert permission == {"outcome": {"outcome": "selected", "optionId": "reject"}}
+    # Model and mode were set through the session config options.
+    configs = [a["config"] for a in recorded if "config" in a]
+    assert {"configId": "model", "value": "openai/gpt-test"} in [
+        {"configId": c["configId"], "value": c["value"]} for c in configs
+    ]
+    assert {"configId": "mode", "value": "build"} in [
+        {"configId": c["configId"], "value": c["value"]} for c in configs
+    ]
+    prompt = next(a for a in recorded if "prompt" in a)
+    assert prompt["env_key"] == "sk-test-key"
+    assert prompt["cwd"] == str(tmp_path / "ws" / "projects" / "shop")
+    # git status of the folder after the run.
+    assert "?? fixed.txt" in outcome.changes
+    assert outcome.recorder.usage.get("used") == 1234
+
+
+async def test_plan_mode_maps_to_the_agents_plan_mode(tmp_path, monkeypatch):
+    _outcome, answers = await _run(tmp_path, monkeypatch, "explain", mode="plan")
+    configs = {
+        a["config"]["configId"]: a["config"]["value"] for a in _answers(answers) if "config" in a
+    }
+    assert configs["mode"] == "plan"
+
+
+async def test_time_limit_cancels_the_turn(tmp_path, monkeypatch):
+    outcome, answers = await _run(tmp_path, monkeypatch, "sleep forever", timeout_s=1.5)
+    assert outcome.stop_reason == "timeout"
+    assert "stopped at the time limit" in cat.format_outcome(cat.OPENCODE, outcome)
+
+
+async def test_resume_drops_the_replayed_history(tmp_path, monkeypatch):
+    outcome, _answers_path = await _run(
+        tmp_path, monkeypatch, "anything else", resume_session_id="fake-session-1"
+    )
+    assert outcome.session_id == "fake-session-1"
+    assert outcome.recorder.reply == "Nothing to change."
+    assert "old message" not in json.dumps(outcome.recorder.events)
+
+
+async def test_a_process_that_cannot_start_is_an_error_not_a_hang(tmp_path, monkeypatch):
+    workdir = _git_repo(tmp_path / "ws" / "projects" / "shop")
+    outcome = await cat.run_coding_agent(
+        cat.OPENCODE,
+        lane=cat.Lane("host"),
+        workdir=workdir,
+        task="edit",
+        model="openai/gpt-test",
+        mode="build",
+        keys={},
+        timeout_s=10,
+        argv=[sys.executable, "-c", "import sys; sys.stderr.write('no key configured\\n')"],
+    )
+    assert outcome.error
+    text = cat.format_outcome(cat.OPENCODE, outcome)
+    assert text.startswith("[tool-error] OpenCode did not finish")
+    assert "no key configured" in text
+
+
+# ── policy ───────────────────────────────────────────────────────────────────
+
+
+def test_workdir_must_be_a_project_folder_inside_the_workspace(tmp_path):
+    root = tmp_path / "ws"
+    (root / "projects" / "shop").mkdir(parents=True)
+    (root / ".olano" / "artifacts").mkdir(parents=True)
+
+    ok, reason = cat.resolve_workdir(root, "projects/shop")
+    assert ok == (root / "projects" / "shop").resolve() and reason == ""
+    ok, _ = cat.resolve_workdir(root, str(root / "projects" / "shop"))
+    assert ok is not None
+
+    for raw, needle in [
+        ("", "Give a folder"),
+        (".", "workspace root"),
+        (str(root), "workspace root"),
+        ("../elsewhere", "outside"),
+        ("/etc", "outside"),
+        (".olano/artifacts", "internal state"),
+        ("projects/missing", "not a folder"),
+    ]:
+        path, reason = cat.resolve_workdir(root, raw)
+        assert path is None, raw
+        assert needle in reason, (raw, reason)
+
+
+def test_managed_box_without_a_sandbox_has_no_lane(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: None)
+    monkeypatch.setattr(_sandbox_exec, "_host_execution_forbidden", lambda: True)
+    lane, reason = cat.resolve_lane("a")
+    assert lane is None
+    assert reason.startswith("[refused] ") and _sandbox_exec.HOST_EXECUTION_REFUSED in reason
+
+    monkeypatch.setattr(_sandbox_exec, "_host_execution_forbidden", lambda: False)
+    lane, _ = cat.resolve_lane("a")
+    assert lane is not None and lane.kind == "host"
+
+
+class _FakeBackend:
+    def __init__(self, installed: bool) -> None:
+        self.installed = installed
+        self.commands: list[str] = []
+
+    def run(self, command: str, *, timeout: int | None = None):
+        self.commands.append(command)
+        return SimpleNamespace(stdout="", stderr="", returncode=0 if self.installed else 1)
+
+    def exec_argv(self, command: str, *, interactive: bool = False, container=None):
+        return ["docker", "exec", *(["-i"] if interactive else []), "ctr", "sh", "-c", command]
+
+
+def test_sandbox_launch_passes_keys_by_name_and_pins_the_release(tmp_path, monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    backend = _FakeBackend(installed=True)
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: backend)
+    lane, _ = cat.resolve_lane("a")
+    assert lane is not None and lane.kind == "sandbox"
+
+    workdir = tmp_path / "projects" / "shop"
+    argv = cat._launch_argv(cat.OPENCODE, lane, workdir, ["OPENAI_API_KEY"])
+    assert argv[:4] == ["docker", "exec", "-e", "OPENAI_API_KEY"]
+    assert argv[-1] == f"cd {workdir} && exec opencode acp"
+    assert not any("sk-" in part for part in argv)
+
+    missing = _FakeBackend(installed=False)
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: missing)
+    lane, _ = cat.resolve_lane("a")
+    argv = cat._launch_argv(cat.OPENCODE, lane, workdir, [])
+    assert argv[-1].endswith("exec npx -y opencode-ai@1.19.6 acp")
+
+    # The docker CLI gets only its own variables plus the one key.
+    monkeypatch.setenv("DOCKER_HOST", "unix:///var/run/docker.sock")
+    monkeypatch.setenv("SOME_OTHER_SECRET_TOKEN", "x")
+    env = cat._child_env(lane, {"OPENAI_API_KEY": "sk-1"})
+    assert env == {"DOCKER_HOST": "unix:///var/run/docker.sock", "OPENAI_API_KEY": "sk-1"}
+
+
+def test_only_the_models_provider_key_is_passed(monkeypatch):
+    from olano.tools import _credentials
+
+    values = {"OPENAI_API_KEY": "sk-o", "ANTHROPIC_API_KEY": "sk-a", "GEMINI_API_KEY": "g-1"}
+    monkeypatch.setattr(_credentials, "get_credential", lambda name, default=None: values.get(name))
+
+    assert cat.provider_env(cat.OPENCODE, "openai/gpt-6-luna") == ({"OPENAI_API_KEY": "sk-o"}, "")
+    # Olano's GEMINI_API_KEY reaches OpenCode under the name it reads.
+    assert cat.provider_env(cat.OPENCODE, "google/gemini-x") == (
+        {"GOOGLE_GENERATIVE_AI_API_KEY": "g-1"},
+        "",
+    )
+    keys, reason = cat.provider_env(cat.OPENCODE, "groq/llama")
+    assert keys == {} and reason.startswith("[missing-credentials] groq/llama needs GROQ_API_KEY")
+    keys, reason = cat.provider_env(cat.OPENCODE, "olano/pro")
+    assert keys == {} and "is not one of them" in reason
+
+
+def test_the_managed_gateway_key_is_never_a_source():
+    for spec in cat.CODING_AGENTS.values():
+        for key in spec.providers.values():
+            for name in (key.target, *key.sources):
+                assert "GATEWAY" not in name
+
+
+def test_default_model_is_the_agents_own_when_the_provider_maps(monkeypatch):
+    import olano.config.loader as loader
+
+    monkeypatch.setattr(
+        loader, "load_agent_config", lambda name: SimpleNamespace(model="openai:gpt-6-luna")
+    )
+    assert cat.default_model(cat.OPENCODE, "a") == "openai/gpt-6-luna"
+    monkeypatch.setattr(
+        loader, "load_agent_config", lambda name: SimpleNamespace(model="olano:pro")
+    )
+    assert cat.default_model(cat.OPENCODE, "a") == ""
+
+
+# ── the tool itself ──────────────────────────────────────────────────────────
+
+
+async def test_tool_runs_saves_a_transcript_and_reports(tmp_path, monkeypatch):
+    from olano.tools import _credentials, _sandbox_exec
+
+    root = tmp_path / "ws"
+    _git_repo(root / "projects" / "shop")
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "_workspace_root", lambda agent: root)
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: None)
+    monkeypatch.setattr(_sandbox_exec, "_host_execution_forbidden", lambda: False)
+    monkeypatch.setattr(cat, "default_model", lambda spec, agent: "openai/gpt-test")
+    monkeypatch.setattr(
+        _credentials,
+        "get_credential",
+        lambda name, default=None: "sk-t" if name == "OPENAI_API_KEY" else None,
+    )
+    monkeypatch.setattr(cat, "_launch_argv", lambda *a, **k: [sys.executable, str(FAKE_AGENT)])
+    monkeypatch.setenv("FAKE_ACP_ANSWERS", str(tmp_path / "answers.jsonl"))
+
+    text = await cat.coding_agent_run.ainvoke(
+        {"task": "edit the discount", "workdir": "projects/shop"}
+    )
+
+    assert text.startswith("OpenCode finished (end_turn)")
+    assert "model openai/gpt-test · mode build · ran in the host shell" in text
+    assert "Session: fake-session-1" in text
+    assert "I fixed the threshold check" in text
+    assert "- edit: fixed.txt" in text
+    assert "Olano refused" in text and "- rm -rf /tmp/elsewhere" in text
+    transcript = Path(text.split("Full transcript: ", 1)[1].strip())
+    assert transcript.is_relative_to(root / ".olano" / "coding-agents")
+    saved = json.loads(transcript.read_text(encoding="utf-8"))
+    assert saved["refused_permission_requests"] == ["rm -rf /tmp/elsewhere"]
+    assert saved["task"] == "edit the discount"
+    assert "sk-t" not in transcript.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("args", "needle"),
+    [
+        ({"task": "x", "workdir": "projects/shop", "agent": "nope"}, "Unknown coding agent"),
+        ({"task": "x", "workdir": "projects/shop", "mode": "yolo"}, "mode must be"),
+        ({"task": "  ", "workdir": "projects/shop"}, "Give the coding agent a task"),
+        ({"task": "x" * (cat.MAX_TASK_CHARS + 1), "workdir": "projects/shop"}, "longer than"),
+    ],
+)
+async def test_tool_refuses_bad_arguments(args, needle):
+    assert needle in await cat.coding_agent_run.ainvoke(args)
+
+
+def test_the_run_tool_asks_a_human_and_the_list_tool_does_not():
+    run_meta = cat.coding_agent_run.metadata["lionclaw_tool_metadata"]
+    assert run_meta["requires_hitl"] is True and run_meta["risk"] == "high"
+    list_meta = cat.coding_agent_list.metadata["lionclaw_tool_metadata"]
+    assert list_meta["requires_hitl"] is False and list_meta["capability"] == "read_only"
+
+
+class _Update:
+    def __init__(self, data: dict) -> None:
+        self.data = data
+
+    def model_dump(self, **kwargs) -> dict:
+        return dict(self.data)
+
+
+async def test_steps_read_like_what_opencode_did(tmp_path):
+    """Event shapes recorded from OpenCode 1.19.6 fixing a one-line bug."""
+    rec = cat.RunRecorder(tmp_path)
+    base = str(tmp_path)
+    events = [
+        {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "g",
+            "title": "glob",
+            "kind": "search",
+            "status": "pending",
+            "rawInput": {},
+        },
+        {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "g",
+            "rawInput": {"pattern": "**/pricing.py"},
+        },
+        {"sessionUpdate": "tool_call_update", "toolCallId": "g", "status": "completed"},
+        {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "e",
+            "title": "apply_patch",
+            "kind": "edit",
+            "status": "pending",
+            "rawInput": {},
+        },
+        {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "e",
+            "rawInput": {
+                "patchText": "*** Begin Patch\n*** Update File: pricing.py\n@@\n-a\n+b\n*** End Patch"
+            },
+        },
+        {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "e",
+            "status": "completed",
+            "title": "Success. Updated the following files:\nM pricing.py",
+        },
+        {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "b",
+            "title": "bash",
+            "kind": "execute",
+            "status": "pending",
+            "locations": [{"path": base}],
+            "rawInput": {"cwd": base},
+        },
+        {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "b",
+            "title": "python3 -m pytest -q",
+            "rawInput": {"command": "python3 -m pytest -q", "workdir": base},
+        },
+        {"sessionUpdate": "tool_call_update", "toolCallId": "b", "status": "completed"},
+    ]
+    for event in events:
+        await rec.session_update("s", _Update(event))
+    assert rec.step_lines() == [
+        "search: **/pricing.py",
+        "edit: pricing.py",
+        "execute: python3 -m pytest -q",
+    ]
+
+
+async def test_planning_steps_are_dropped_and_folder_listings_read_plainly(tmp_path):
+    """Shapes from a real OpenCode run in the sandbox: its to-do list tool is
+    bookkeeping, and a listing of the project folder arrives as ``path: "."``."""
+    rec = cat.RunRecorder(tmp_path)
+    calls = [
+        ("a", "todowrite", "other", {"todos": [{"content": "Fix it"}]}),
+        ("b", "list", "search", {"path": "."}),
+        ("c", "glob", "search", {"path": str(tmp_path), "pattern": "**/*.py"}),
+        ("d", "list", "search", {"path": "src"}),
+    ]
+    for call_id, title, kind, raw in calls:
+        event = {
+            "sessionUpdate": "tool_call",
+            "toolCallId": call_id,
+            "title": title,
+            "kind": kind,
+            "status": "completed",
+            "rawInput": raw,
+        }
+        await rec.session_update("s", _Update(event))
+    assert rec.step_lines() == [
+        "search: the project folder",
+        "search: **/*.py",
+        "search: src",
+    ]
