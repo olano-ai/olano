@@ -121,6 +121,10 @@ class CodingAgentSpec:
     providers: dict[str, ProviderKey] = field(default_factory=dict)
     #: Olano provider id (``provider:model``) → this agent's provider prefix.
     olano_providers: dict[str, str] = field(default_factory=dict)
+    #: Least sandbox memory, in MiB, the agent can work in (0 = no floor).
+    #: Below it a run is refused up front rather than left to stall until its
+    #: time limit (see ``memory_shortfall``).
+    min_sandbox_memory_mib: int = 0
 
     @property
     def npx_args(self) -> tuple[str, ...]:
@@ -162,6 +166,11 @@ OPENCODE = CodingAgentSpec(
         "groq": "groq",
         "deepseek": "deepseek",
     },
+    # Measured on a real sandbox with half a core: OpenCode holds about 500 MB
+    # resident once it is up. At 512 MB (the smallest automatic limit) a fix
+    # and its follow-up both stalled until their time limit; at 768 MB and at
+    # 1 GB both finished in under a minute.
+    min_sandbox_memory_mib=768,
 )
 
 CODING_AGENTS: dict[str, CodingAgentSpec] = {OPENCODE.id: OPENCODE}
@@ -205,6 +214,64 @@ def resolve_lane(agent: str) -> tuple[Lane | None, str]:
     if _sandbox_exec._host_execution_forbidden():
         return None, "[refused] " + _sandbox_exec.HOST_EXECUTION_REFUSED
     return Lane("host"), ""
+
+
+#: Prints the memory ceiling the kernel enforces on the sandbox: cgroup v2's
+#: file first, then v1's. Read from inside, so it is the limit the container
+#: actually got, whatever configuration produced it.
+_MEMORY_LIMIT_SCRIPT = (
+    "cat /sys/fs/cgroup/memory.max 2>/dev/null"
+    " || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null"
+)
+#: cgroup v1 reports "no limit" as a number near 2**63; v2 says ``max``.
+_UNLIMITED_BYTES = 1 << 60
+
+
+def sandbox_memory_bytes(lane: Lane) -> int | None:
+    """The memory ceiling of ``lane``'s sandbox in bytes.
+
+    ``None`` when there is none or it cannot be read: the host lane, a
+    container without a limit, an unreadable cgroup. A check built on this
+    lets the run go ahead in those cases rather than refuse on a guess.
+    """
+    if lane.kind != "sandbox":
+        return None
+    try:
+        res = lane.backend.run(_MEMORY_LIMIT_SCRIPT, timeout=20)
+        first = (str(getattr(res, "stdout", "") or "").strip().splitlines() or [""])[0]
+    except Exception:
+        return None
+    if not first.strip().isdigit():
+        return None
+    limit = int(first.strip())
+    return limit if 0 < limit < _UNLIMITED_BYTES else None
+
+
+def _size(num_bytes: int) -> str:
+    from olano.core.host_resources import describe_bytes
+
+    return describe_bytes(num_bytes)
+
+
+def memory_shortfall(spec: CodingAgentSpec, have: int | None) -> str:
+    """Why ``spec`` cannot run in a sandbox of ``have`` bytes, or ``""``.
+
+    Too little memory does not fail fast: the agent starts, the kernel
+    reclaims under it, and the run sits there until its time limit. Saying so
+    before starting saves the wait and names the fix.
+    """
+    need = spec.min_sandbox_memory_mib * 1024**2
+    if not need or have is None or have >= need:
+        return ""
+    return (
+        f"[refused] {spec.name} needs at least {_size(need)} of sandbox memory, and this "
+        f"agent's sandbox has {_size(have)}. With less it runs out of memory and stalls "
+        "until the time limit, so the run was not started. Ask the owner to raise the "
+        "sandbox memory: Config → Sandbox resources sets it for every agent, or "
+        'sandbox: { memory: "2g" } in this agent\'s agent.json5 sets it for this agent '
+        "only. 2 GB leaves room for the project's own builds and tests. The sandbox is "
+        "rebuilt on the agent's next start; its workspace is kept."
+    )
 
 
 def _host_env() -> dict[str, str]:
@@ -817,6 +884,7 @@ def coding_agent_list() -> str:
     agent = _agent_name()
     lane, reason = resolve_lane(agent)
     lines = []
+    memory: int | None = None
     if lane is None:
         lines.append(reason)
     else:
@@ -824,9 +892,15 @@ def coding_agent_list() -> str:
             "this agent's sandbox" if lane.kind == "sandbox" else "the host shell (open posture)"
         )
         lines.append(f"Coding agents run in {where}.")
+        memory = sandbox_memory_bytes(lane)
+        if memory is not None:
+            lines.append(f"Sandbox memory: {_size(memory)}.")
     for spec in CODING_AGENTS.values():
         lines.append("")
         lines.append(f"{spec.id}: {spec.name} {spec.version} ({spec.homepage})")
+        short = memory_shortfall(spec, memory)
+        if short:
+            lines.append("  cannot run here: " + short.removeprefix("[refused] "))
         if lane is not None:
             installed = False
             try:
@@ -903,6 +977,9 @@ async def coding_agent_run(
     name = _agent_name()
     lane, reason = resolve_lane(name)
     if lane is None:
+        return reason
+    reason = memory_shortfall(spec, await asyncio.to_thread(sandbox_memory_bytes, lane))
+    if reason:
         return reason
     root = _workspace_root(name)
     folder, reason = resolve_workdir(root, workdir)
