@@ -176,7 +176,8 @@ def make_openclaw(root: Path) -> Path:
     write(ws / ".openclaw" / "workspace-state.json", "{}")
     write(
         ws / "skills" / "repair-quotes" / "SKILL.md",
-        "---\nname: repair-quotes\ndescription: Price a binding repair\n---\n\nUse the table.\n",
+        "---\nname: repair-quotes\ndescription: Price a binding repair: cloth, leather or a new"
+        " spine\n---\n\nUse the table.\n",
     )
     write(ws / "skills" / "repair-quotes" / "scripts" / "estimate.py", "print('estimate')\n")
     write(ws / "skills" / "sizes" / "SKILL.md", "# Paper sizes\n\nA4, A5, octavo, quarto.\n")
@@ -408,6 +409,14 @@ def test_openclaw_steps_are_ordered_and_use_the_staged_folder(openclaw_home, tmp
             assert skill_md.is_file()
             assert oi.frontmatter(skill_md.read_text())["name"] == skill_md.parent.name
             assert step["args"]["overwrite"] is False
+            # Strict YAML, the way the agent's skill loader reads it: a skill it
+            # cannot parse is skipped without a word.
+            meta = yaml.safe_load(skill_md.read_text().split("---\n")[1])
+            assert meta["name"] == skill_md.parent.name
+            if meta["name"] == "repair-quotes":
+                assert meta["description"] == (
+                    "Price a binding repair: cloth, leather or a new spine"
+                )
     skills = {s["name"] for a in plan["agents"] for s in a["skills"]}
     assert skills == {"repair-quotes", "sizes", "invoice-drafts"}
     assert "weather" in "\n".join(plan["not_imported"])  # an OpenClaw built-in
@@ -865,6 +874,53 @@ def test_hermes_default_profile_without_a_named_persona_stays_hermes(tmp_path):
 )
 def test_soul_persona_name(text, expected):
     assert oi.soul_persona_name(text) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Write a care card after a job: how to store and hone",
+        "Use when: (1) the user asks, (2) a job is booked",
+        "Ends with a colon:",
+        "@mention the owner first",
+        "`code` first",
+        "- looks like a list item",
+        'Say "hello": then stop',
+    ],
+)
+def test_yaml_safe_frontmatter_quotes_values_strict_yaml_misreads(value):
+    text = f"---\nname: card\ndescription: {value}\nversion: 2\n---\n\n# Body: kept as is\n"
+    with pytest.raises(yaml.YAMLError):
+        yaml.safe_load(text.split("---\n")[1])
+
+    fixed = oi.yaml_safe_frontmatter(text)
+    meta = yaml.safe_load(fixed.split("---\n")[1])
+
+    assert meta == {"name": "card", "description": value, "version": 2}
+    assert fixed.endswith("---\n\n# Body: kept as is\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "---\nname: card\ndescription: A plain one-line description\n---\nBody\n",
+        '---\nname: card\ndescription: "Quoted: already fine"\n---\nBody\n',
+        "---\nname: card\ndescription: >\n  Folded: text\n---\nBody\n",
+        "---\nname: card\nmetadata: {a: 1}\ntags: [x, y]\n---\nBody\n",
+        "---\nname: card\ndescription: time 10:30 and a:b stay plain\n---\nBody\n",
+        "# No frontmatter: nothing to do\n",
+    ],
+)
+def test_yaml_safe_frontmatter_leaves_valid_frontmatter_alone(text):
+    assert oi.yaml_safe_frontmatter(text) == text
+
+
+def test_yaml_safe_frontmatter_keeps_crlf_and_a_value_over_two_lines():
+    text = "---\r\nname: card\r\ndescription: Step one: two\r\n---\r\nBody\r\n"
+    fixed = oi.yaml_safe_frontmatter(text)
+    assert fixed == '---\r\nname: card\r\ndescription: "Step one: two"\r\n---\r\nBody\r\n'
+    multi = "---\nname: card\ndescription: Step one: two\n  and three\n---\n"
+    assert oi.yaml_safe_frontmatter(multi) == multi
 
 
 def test_redact_catches_an_inline_credential_assignment():

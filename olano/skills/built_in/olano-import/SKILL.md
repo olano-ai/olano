@@ -100,7 +100,8 @@ old OpenClaw or Hermes gateway: one bot token or WhatsApp number cannot serve
 two assistants at once, and the old one would keep answering.
 
 **6. Check and tidy up.** Try each new agent with `olano_test_agent`, asking
-something only its imported persona and memory can answer, and tell the
+about something written only in its imported memory (a client, a price or a
+date from the staged `MEMORY.md` or daily notes; read one first), and tell the
 person what it said. Then offer to delete the staging folder and the uploaded
 export, which may hold personal notes:
 

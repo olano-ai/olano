@@ -1292,6 +1292,45 @@ def frontmatter(text: str) -> dict[str, str]:
     return out
 
 
+_FM_LINE_RE = re.compile(r"^(?P<key>[A-Za-z0-9_-]+):[ \t]+(?P<value>\S.*?)[ \t]*$")
+_PLAIN_BAD_START = re.compile(r"^(?:[%@`,\]}]|[-?:](?:[ \t]|$))")
+
+
+def yaml_safe_frontmatter(text: str) -> str:
+    """``text`` with each one-line frontmatter value strict YAML would misread quoted.
+
+    OpenClaw and Hermes Agent both read ``description: Use it when: ...``
+    (OpenClaw recovers the field, Hermes falls back to splitting lines), but the
+    skill loader here parses strict YAML and skips the whole skill on that line.
+    Only plain top-level values are touched: one holding ": ", ending in ":" or
+    starting with a character a plain YAML value cannot start with. Everything
+    else, and every file that needs nothing, is returned unchanged.
+    """
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].lstrip("\ufeff").rstrip("\r\n").rstrip() != "---":
+        return text
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if end is None:
+        return text
+    changed = False
+    for i in range(1, end):
+        body = lines[i].rstrip("\r\n")
+        m = _FM_LINE_RE.match(body)
+        if not m:
+            continue
+        value = m.group("value")
+        if value[0] in "\"'|>[{&*!#":
+            continue  # quoted, a block or flow value, an anchor, alias, tag or comment
+        following = lines[i + 1] if i + 1 < end else ""
+        if following[:1] in (" ", "\t") and following.strip():
+            continue  # a value that goes on over the next lines: leave it whole
+        if ": " in value or value.endswith(":") or _PLAIN_BAD_START.match(value):
+            eol = lines[i][len(body) :]
+            lines[i] = f"{m.group('key')}: {json.dumps(value, ensure_ascii=False)}{eol}"
+            changed = True
+    return "".join(lines) if changed else text
+
+
 def identity_from_markdown(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for key in ("Name", "Creature", "Vibe", "Emoji", "Avatar", "Theme"):
@@ -1531,6 +1570,9 @@ class Planner:
             if sub == "SKILL.md" and not frontmatter(skill_md).get("name"):
                 desc = f"Moved from {origin}."
                 data = f"---\nname: {folder}\ndescription: {desc}\n---\n\n".encode() + data
+            elif sub == "SKILL.md":
+                with contextlib.suppress(UnicodeDecodeError):
+                    data = yaml_safe_frontmatter(data.decode("utf-8")).encode("utf-8")
             if looks_text(sub, data):
                 text, found = redact(data.decode("utf-8", errors="replace"))
                 if found:
