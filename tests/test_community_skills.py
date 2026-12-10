@@ -944,3 +944,22 @@ def test_the_tool_hands_back_the_findings_with_a_refusal(home, fake_repo, monkey
 
     out = json.loads(olano_install_skill_from_repo.invoke({"source": "o/r", "accept_risk": True}))
     assert out["installed"][0]["source"]["scan"]["accepted_risk"] is True
+
+
+def test_a_refusal_message_names_the_rule_that_decided_it():
+    from olano.skills.community import _scan_refusal_message
+
+    outcome = skill_scan.ScanOutcome(
+        "route-sync",
+        skill_scan.DO_NOT_INSTALL,
+        "sandboxed",
+        score=44,
+        finding_count=4,
+        findings=[
+            {"severity": "HIGH", "category": "Privilege Escalation", "file": "SKILL.md", "line": 9}
+        ],
+        reason=skill_scan.CREDENTIAL_EXFIL_REASON,
+    )
+    message = _scan_refusal_message([outcome], [outcome])
+    assert "risk score 44/100" in message
+    assert skill_scan.CREDENTIAL_EXFIL_REASON in message
