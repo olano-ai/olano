@@ -67,6 +67,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `skills` | A community Agent Skill installed from a public GitHub repository (cathrynlavery/diagram-design, MIT): AgentFather reads the repository and its license, the install waits for approval, the skill shows on the Skills tab, then another agent uses it to draw a diagram rendered with `render_html_image` | Tallowmere Brewing, a small brewery | not uploaded yet |
 | `last30days` | The community `last30days` Agent Skill (mvanhorn/last30days-skill, MIT) used by an agent: a question in plain words, a brief where every point has a date and a link, a note on how thin the evidence is, a second market question, then a weekly brief on the scheduler | Larkspur Roasters, a small coffee roaster | not uploaded yet |
 | `opencode` | The Coding agents toolkit: an agent hands a bug to OpenCode (anomalyco/opencode, MIT), which runs inside the agent's own Docker sandbox after an approval card shows the task, folder and model (the agent is Supervised and the chat is set to Manual; in the chat's default Auto mode a run starts without asking); the reply lists what OpenCode read, changed and ran, a follow-up continues the same OpenCode session, and the Files view opens the test it added | Quillfeather Books, an independent bookshop's web shop | not uploaded yet |
+| `claudeseo` | Community SEO skills (AgriciDaniel/claude-seo, MIT) installed from GitHub at a tag: the product's installer has SkillSpector scan each skill before copying it and the reply shows each verdict; another agent audits the shop's site (served on localhost) with real curl commands, gets the top fixes, then books the audit weekly on the scheduler | Mossgrove Frame Shop, a picture-framing workshop | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -182,6 +183,11 @@ files and the chart are.
   `coding_agent_run` calls approved in the chat, OpenCode fetched with npx inside the container and
   working with a real model. It needs Docker, the npm registry, the model provider and `OPENAI_API_KEY`;
   `teams/opencode.py` says which image, network and tool layer it uses and why.
+- `claudeseo` installs three skills from GitHub during the take with the product's installer, which
+  scans each one with SkillSpector in the sandboxed lane (the install call runs with
+  `OLANO_SANDBOX_EXEC=1`). Set `CLAUDESEO_SCAN_IMAGE` (a sandbox image) and, where PyPI is only
+  reachable through a proxy, `CLAUDESEO_SCAN_NETWORK=host`; it needs Docker, GitHub and PyPI. The
+  shop's site is served on `localhost:8473` and the audit fetches it for real with curl.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
