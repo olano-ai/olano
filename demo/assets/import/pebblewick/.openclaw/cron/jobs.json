@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "id": "k1",
+      "agentId": "main",
+      "name": "Kiln shelf reminder",
+      "enabled": true,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 17 * * 3",
+        "tz": "Europe/Dublin"
+      },
+      "payload": {
+        "kind": "agentTurn",
+        "message": "Remind the Wednesday class that pots for the glaze kiln must be on the shelf by 6 pm."
+      }
+    },
+    {
+      "id": "k2",
+      "agentId": "main",
+      "name": "Clay order",
+      "enabled": true,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 9 * * 1",
+        "tz": "Europe/Dublin"
+      },
+      "payload": {
+        "kind": "agentTurn",
+        "message": "Check the clay stock and draft an order for Larchmont Clay Supply if it is low."
+      }
+    },
+    {
+      "id": "k3",
+      "agentId": "main",
+      "name": "Nightly backup",
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 3 * * *"
+      },
+      "payload": {
+        "kind": "command",
+        "argv": [
+          "tar",
+          "czf",
+          "backup.tgz",
+          "."
+        ]
+      }
+    }
+  ]
+}
