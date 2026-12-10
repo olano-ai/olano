@@ -2279,10 +2279,14 @@ the length of the run.</p>
 projects/shop, then run the tests."</em></p>
 <ol>
 <li>The agent calls <code>coding_agent_run</code> with the task and the folder. A run is
-   a high-risk action, so it waits for approval like any other: an approval
-   card names the folder and the task, and nothing starts until a person
-   approves it. The usual approval settings apply (an agent with approvals
-   switched off, or a chat in <em>Auto</em> mode, does not ask); see
+   approved like a shell command. Under the <em>Supervised</em> and <em>Locked-down</em>
+   modes (the <code>safe</code> and <code>production</code> profiles), or with <em>Ask before shell
+   commands</em> switched on, an approval card names the folder and the task, and
+   nothing starts until a person approves it. Under the default <em>Trusted</em> mode
+   it starts at once; set <code>security.tools.coding_agent_run.approval</code> to
+   <code>"always"</code> to have it ask there too. The setting that approves low-risk
+   commands on its own never starts a run, but an agent with approvals
+   switched off, or a chat in <em>Auto</em> mode, does not ask; see
    <a href="../human-in-the-loop/">Human in the loop</a>.</li>
 <li>OpenCode starts in the agent's sandbox, in that folder. The first run
    fetches the OpenCode release Olano pins, which takes a little longer; later
