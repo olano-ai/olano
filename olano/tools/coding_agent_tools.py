@@ -816,8 +816,12 @@ def _git_changes(lane: Lane, workdir: Path) -> str:
         return ""
     if rc != 0:
         return ""
-    status, _, stat = out.partition("---")
-    status, stat = status.strip(), stat.strip()
+    # Split on the separator line and strip only line breaks: the first column
+    # of `git status --short` carries meaning (" M" is a change not yet staged,
+    # "M " a staged one) and every `git diff --stat` line is indented, so a
+    # plain strip() turned the first file's unstaged change into a staged one.
+    status, _, stat = ("\n" + out).partition("\n---\n")
+    status, stat = status.strip("\r\n"), stat.strip("\r\n")
     if not status:
         return "No uncommitted changes in the folder."
     return (status + ("\n" + stat if stat else ""))[:3000]
