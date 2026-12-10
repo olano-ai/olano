@@ -3862,12 +3862,14 @@ ignored.
 
 ```yaml
 skill_scan:
-  enabled: false
+  enabled: true
+  timeout_seconds: 900
 ```
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Scan every community skill before it installs. `false` installs them unscanned, and each one records that it was not scanned. `skill_scan: false` on its own also turns the scan off. A value that cannot be read as true or false keeps it on. |
+| `timeout_seconds` | number of seconds | empty (sized from the skill) | How long one skill's scan may run before the install is refused as "could not be scanned". Left empty, the limit is 3 minutes for a skill of up to 1 MB, plus 2 minutes for every further megabyte (a skill that ships data tables takes longer to read), never more than 30 minutes. A number replaces that, from `30` to `3600`; a smaller or larger one is moved to the nearest bound, and a value that is not a number is ignored. A scan that runs out of time finds nothing either way, so raise this when a large skill is refused for time rather than turning the scan off. |
 
 ### `context_window:` — compaction and oversized tool results
 

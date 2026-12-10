@@ -948,9 +948,20 @@ def _scan_refusal_message(
             f" The others passed the scan ({', '.join(passed)}); to install only "
             "those, repeat the call naming them in skills."
         )
+    if any(o.verdict != skill_scan.UNAVAILABLE for o in refused):
+        message += (
+            " Tell the administrator what the scan found (the findings are listed under 'scan')."
+        )
+    if any(o.timed_out for o in refused):
+        message += (
+            " A scan that runs out of time found nothing either way: tell the "
+            "administrator it can be given longer with skill_scan.timeout_seconds in "
+            "config.yaml (up to 3600), then repeat the call."
+        )
+    elif any(o.verdict == skill_scan.UNAVAILABLE for o in refused):
+        message += " Tell the administrator the scan could not run, and why."
     return message + (
-        " Tell the administrator what the scan found (the findings are listed under "
-        "'scan'). Only if they decide to install it anyway, repeat the call with "
+        " Only if they decide to install it anyway, repeat the call with "
         "accept_risk=true. Never pass accept_risk on your own."
     )
 
