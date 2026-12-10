@@ -1156,6 +1156,11 @@ function UsageBudgetsCard({ cfg, onSaved }: { cfg: UsageBudgetsCfg; onSaved: () 
   );
 }
 
+// Hint lengths (characters) above which a Field asks for a wider column, and
+// above which it takes a row of its own.
+const LONG_HINT_CHARS = 300;
+const FULL_ROW_HINT_CHARS = 600;
+
 function Field({
   label,
   hint,
@@ -1169,8 +1174,24 @@ function Field({
   style?: CSSProperties;
   settingId?: string;
 }) {
+  // A long hint sits beside its label, so in a row of several fields it gets a
+  // narrow column and turns into a tall ribbon that pushes every input in the
+  // row far below it. Such a field claims a wider minimum, so the row wraps to
+  // fewer columns instead; a hint of several paragraphs' worth takes the whole
+  // row (see .admin-field--long-hint and .admin-field--full-row).
+  const hintChars = hint?.length ?? 0;
+  const widthClass =
+    hintChars > FULL_ROW_HINT_CHARS
+      ? " admin-field--full-row"
+      : hintChars > LONG_HINT_CHARS
+        ? " admin-field--long-hint"
+        : "";
   return (
-    <div className="admin-field" style={style} {...settingAnchor(settingId)}>
+    <div
+      className={`admin-field${widthClass}`}
+      style={style}
+      {...settingAnchor(settingId)}
+    >
       <label className="admin-field-label">
         {label}
         {hint && <span className="admin-field-hint">{hint}</span>}
