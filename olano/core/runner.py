@@ -3910,7 +3910,17 @@ class AgentRunner:
                 for tid, tc_data in list(pending.items()):
                     if tc_data.get("suppressed") or tid in suppressed_tool_ids:
                         continue
-                    if tc_data.get("name") and not tc_data.get("announced"):
+                    if not tc_data.get("name"):
+                        # A nameless entry is a streaming artifact, not a call:
+                        # a continuation chunk (no id, no name) parsed on its own
+                        # lands under a `None` or index key, and some providers
+                        # end every turn with an empty `{}` chunk. Nothing was
+                        # announced for it, so persisting it only left a
+                        # `tool: {}` row at the end of every transcript. A real
+                        # call always carries its name, either from the stream
+                        # or from its ToolMessage, which pops it above.
+                        continue
+                    if not tc_data.get("announced"):
                         tool_iterations += 1
                         for notice in self._maybe_budget_notice(
                             tool_iterations,

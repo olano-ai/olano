@@ -650,6 +650,12 @@ explicit `disabled` always wins. `tts` never turns itself on: voice replies
 stay off on every install until you pick a provider here or in Config →
 Speech (on a managed deployment, picking `olano` runs them on credits).
 
+When an agent makes a voice clip itself (the `text_to_speech` tool), the file
+is saved in that agent's workspace: a new file in `audio/` each time, or the
+path the agent names, which is read from the workspace when it is relative.
+The clip then plays in the chat and stays in Files. A path outside the
+workspace and the agent's read-write shared folders is refused.
+
 To hear a voice before you keep it, press the play button beside **Voice** in
 Config → Speech. It reads two short sample sentences with the provider, model
 and voice currently picked in the form, even if you have not saved them yet,

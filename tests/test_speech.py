@@ -571,6 +571,52 @@ def test_qwen_never_gets_a_response_format(speech_home, monkeypatch, tmp_path) -
     assert out.endswith(".wav")
 
 
+def test_tool_saves_relative_paths_in_the_workspace(speech_home, monkeypatch, tmp_path) -> None:
+    """A relative ``output_path`` is the agent's workspace, never the runtime's
+    working directory (the tool used to write it wherever the process ran)."""
+    from olano.security.request_context import push_request_context
+    from olano.tools.media_tools import text_to_speech
+
+    set_speech_settings(tts={"provider": "openai"})
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    _capture_post(monkeypatch, _MP3)
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    elsewhere = tmp_path / "runtime-cwd"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+
+    with push_request_context(metadata={"workspace_root": str(workspace)}):
+        out = text_to_speech.func(text="Hello", output_path="reports/reply.mp3")
+
+    assert out.startswith(f"Speech saved to {workspace / 'reports' / 'reply.mp3'} "), out
+    assert (workspace / "reports" / "reply.mp3").read_bytes() == _MP3
+    assert not (elsewhere / "reports").exists()
+
+
+def test_tool_default_is_a_new_workspace_file_named_for_the_container(
+    speech_home, monkeypatch, tmp_path
+) -> None:
+    """No shared /tmp file: each call gets its own clip under workspace/audio/,
+    named after the container the provider was asked for."""
+    from olano.security.request_context import push_request_context
+    from olano.tools.media_tools import text_to_speech
+
+    set_speech_settings(tts={"provider": "openai", "audio_format": "opus"})
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    calls = _capture_post(monkeypatch, _OGG_OPUS)
+
+    with push_request_context(metadata={"workspace_root": str(tmp_path)}):
+        first = text_to_speech.func(text="One")
+        second = text_to_speech.func(text="Two")
+
+    assert calls["json"]["response_format"] == "opus"
+    clips = sorted((tmp_path / "audio").glob("speech-*.ogg"))
+    assert len(clips) == 2
+    assert first != second
+    assert str(clips[0]) in first + second
+
+
 def test_tts_audio_format_is_empty_when_disabled(speech_home) -> None:
     from olano.speech import audio_extension_for_format, tts_audio_format
 

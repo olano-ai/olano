@@ -22,7 +22,7 @@ from olano.config.workspace import get_workspace
 from olano.security.request_context import get_request_context
 from olano.security.ssrf import SSRFBlockedError, assert_safe_outbound_url
 from olano.security.tool_metadata import tool_metadata
-from olano.tools._sandbox_exec import handoff_to_sandbox
+from olano.tools._sandbox_exec import handoff_to_sandbox, missing_parents
 
 logger = logging.getLogger(__name__)
 
@@ -253,27 +253,45 @@ def audio_to_text(
         return f"[tool-error] audio_to_text: {exc}"
 
 
-def _handoff_workspace_audio(out: Path) -> None:
-    """Hand a voice clip to the sandboxed agent — only when it landed in the workspace.
+def _speech_workspace_root() -> Path:
+    """The running agent's workspace root (from the request context)."""
+    workspace_root = get_request_context().metadata.get("workspace_root")
+    return get_workspace(str(workspace_root) if workspace_root else None).root
 
-    `handoff_to_sandbox` is deliberately not for ``/tmp`` or for files outside a
-    workspace, and both are exactly what this tool's callers mostly produce: its
-    default ``output_path`` is ``/tmp/lionclaw_speech.mp3`` (the container never
-    sees it), and the messenger voice-reply path (``platforms/base.py``) writes
-    into the runtime's own audio cache. A clip the agent aimed at ``reports/``
-    is the other case — that file is the agent's, and without the hand-off it
-    could read it and not move or delete it. So the gate is the path, not the
-    caller, and the sniff-and-rename in `speech._write_audio` has already
-    happened by the time this sees it.
+
+def _speech_target(output_path: str, extension: str) -> tuple[Path, list[Path]]:
+    """``(where the clip goes, directories this call had to create)``.
+
+    Empty means ``<workspace>/audio/speech-<stamp>-<id><ext>``, a new file per
+    call. The default used to be one shared ``/tmp/lionclaw_speech.mp3``: every
+    agent overwrote the same file, a sandboxed agent could not see it, and the
+    dashboard (which shows only workspace files) never played it. A relative
+    path resolves against the workspace, not the runtime's working directory.
+    An explicit path must be somewhere the agent may write (the workspace or a
+    read-write shared folder), the same boundary as ``write_file`` and the
+    render tools; anything else raises ``ValueError`` before anything is
+    written. The created list is collected before the mkdir, for the hand-off.
     """
-    ws_meta = get_request_context().metadata.get("workspace_root")
-    if not ws_meta:
-        return
-    try:
-        out.resolve().relative_to(Path(ws_meta).resolve())
-    except ValueError:
-        return
-    handoff_to_sandbox(out)
+    import time
+    import uuid
+
+    from olano.browser.files import save_check
+    from olano.tools.talk_to import current_agent
+
+    root = _speech_workspace_root()
+    if output_path.strip():
+        target = Path(output_path.strip()).expanduser()
+        if not target.is_absolute():
+            target = root / target
+        reason = save_check(target, root, current_agent.get() or "")
+        if reason:
+            raise ValueError(reason)
+    else:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        target = root / "audio" / f"speech-{stamp}-{uuid.uuid4().hex[:6]}{extension}"
+    created = missing_parents(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target, created
 
 
 @tool
@@ -282,30 +300,44 @@ def text_to_speech(
     voice: Annotated[str, "Voice name (provider-specific; empty = configured default)"] = "",
     output_path: Annotated[
         str,
-        "Local path to save the audio file. The extension is corrected to match "
-        "the audio the provider actually returns, so use the path in the result.",
-    ] = "/tmp/lionclaw_speech.mp3",
+        "Where to save the audio, inside the workspace (relative paths resolve "
+        "against it). Default: a new file in workspace/audio/. The extension is "
+        "corrected to match the audio the provider returns, so use the path in "
+        "the result.",
+    ] = "",
 ) -> str:
     """Generate speech audio from text via the configured speech provider.
 
     The provider (OpenAI / Groq / Qwen-TTS / a custom self-hosted endpoint) is
     selected in the dashboard Config → Speech section (config.yaml
-    ``speech.tts``) and is disabled by default. The container comes from
-    ``speech.tts.audio_format`` (blank = per-provider auto), not from
-    ``output_path`` — the saved file is renamed to match what came back, so
-    always quote the path from the result rather than the one you passed in.
-    Pair the result with ``[[audio_as_voice]]`` to have a chat platform deliver
-    it as a voice note rather than an audio file.
+    ``speech.tts``) and is disabled by default. The file is saved in the
+    workspace (``audio/`` unless ``output_path`` names another place there).
+    The container comes from ``speech.tts.audio_format`` (blank = per-provider
+    auto), not from ``output_path``: the saved file is renamed to match what
+    came back, so always quote the path from the result rather than the one
+    you passed in. Pair the result with ``[[audio_as_voice]]`` to have a chat
+    platform deliver it as a voice note rather than an audio file.
     """
     from olano.speech import (
         SpeechDisabledError,
         SpeechNotConfiguredError,
+        audio_extension_for_format,
         synthesize_speech,
+        tts_audio_format,
     )
 
     try:
-        out = synthesize_speech(text, output_path, voice=voice)
-        _handoff_workspace_audio(Path(out))
+        try:
+            target, created = _speech_target(
+                output_path, audio_extension_for_format(tts_audio_format())
+            )
+        except ValueError as exc:
+            return f"[blocked] text_to_speech: {exc}"
+        out = synthesize_speech(text, str(target), voice=voice)
+        # Re-own the clip (renamed or not) and every directory this call made,
+        # so a sandboxed agent can move or delete what it asked for (a no-op
+        # without a live sandbox).
+        handoff_to_sandbox(Path(out), created=created)
         return f"Speech saved to {out} ({Path(out).stat().st_size:,} bytes)"
     except SpeechDisabledError as exc:
         return f"[disabled] {exc}"
