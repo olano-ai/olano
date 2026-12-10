@@ -215,6 +215,93 @@ def test_sandbox_launch_passes_keys_by_name_and_pins_the_release(tmp_path, monke
     assert env == {"DOCKER_HOST": "unix:///var/run/docker.sock", "OPENAI_API_KEY": "sk-1"}
 
 
+class _MemoryBackend(_FakeBackend):
+    """A sandbox whose cgroup reports ``limit`` as its memory ceiling."""
+
+    def __init__(self, limit: str) -> None:
+        super().__init__(installed=True)
+        self.limit = limit
+
+    def run(self, command: str, *, timeout: int | None = None):
+        if "memory" in command:
+            self.commands.append(command)
+            return SimpleNamespace(stdout=self.limit, stderr="", returncode=0)
+        return super().run(command, timeout=timeout)
+
+
+MIB = 1024**2
+
+
+@pytest.mark.parametrize(
+    ("stdout", "expected"),
+    [
+        ("536870912\n", 512 * MIB),
+        ("2147483648", 2048 * MIB),
+        ("max\n", None),  # cgroup v2 with no limit
+        ("9223372036854771712\n", None),  # cgroup v1 with no limit
+        ("", None),  # neither file readable
+        ("cat: memory.max: No such file", None),
+    ],
+)
+def test_sandbox_memory_is_the_limit_the_kernel_enforces(stdout, expected):
+    backend = _MemoryBackend(stdout)
+    assert cat.sandbox_memory_bytes(cat.Lane("sandbox", backend)) == expected
+    # Read inside the container, v2's file first, so it is the limit it got.
+    assert backend.commands and "/sys/fs/cgroup/memory.max" in backend.commands[0]
+
+
+def test_the_host_lane_has_no_sandbox_memory():
+    assert cat.sandbox_memory_bytes(cat.Lane("host")) is None
+
+
+def test_opencode_is_refused_only_below_its_measured_floor():
+    # 512 MB stalled in a real sandbox; 768 MB finished.
+    short = cat.memory_shortfall(cat.OPENCODE, 512 * MIB)
+    assert short.startswith("[refused] OpenCode needs at least 768 MB of sandbox memory")
+    assert "has 512 MB" in short and "Config → Sandbox resources" in short
+    assert 'sandbox: { memory: "2g" }' in short
+    assert cat.memory_shortfall(cat.OPENCODE, 768 * MIB) == ""
+    assert cat.memory_shortfall(cat.OPENCODE, 4096 * MIB) == ""
+    # Unknown is never a reason to refuse.
+    assert cat.memory_shortfall(cat.OPENCODE, None) == ""
+
+
+async def test_a_sandbox_too_small_is_refused_before_anything_starts(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(
+        _sandbox_exec, "_live_sandbox_for", lambda agent: _MemoryBackend("536870912")
+    )
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+
+    async def _must_not_start(*args, **kwargs):
+        raise AssertionError("the run must not start")
+
+    monkeypatch.setattr(cat, "run_coding_agent", _must_not_start)
+    text = await cat.coding_agent_run.ainvoke({"task": "fix it", "workdir": "projects/shop"})
+    assert text.startswith("[refused] OpenCode needs at least 768 MB of sandbox memory")
+
+
+def test_the_list_says_how_much_memory_the_sandbox_has(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "default_model", lambda spec, agent: "")
+    monkeypatch.setattr(
+        _sandbox_exec, "_live_sandbox_for", lambda agent: _MemoryBackend("536870912")
+    )
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox memory: 512 MB." in text
+    assert "cannot run here: OpenCode needs at least 768 MB" in text
+
+    monkeypatch.setattr(
+        _sandbox_exec, "_live_sandbox_for", lambda agent: _MemoryBackend("2147483648")
+    )
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox memory: 2.0 GB." in text
+    assert "cannot run here" not in text
+
+
 def test_only_the_models_provider_key_is_passed(monkeypatch):
     from olano.tools import _credentials
 

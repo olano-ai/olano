@@ -98,3 +98,15 @@ it has nowhere to run instead of falling back to the machine.
 The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
 and the model provider. A sandbox whose network rules block either gets a
 clear error naming what failed.
+
+OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
+500 MB once it is running, and with less it does not fail, it stalls until the
+time limit. So a run in a smaller sandbox is refused before it starts, with
+the reason, and `coding_agent_list` shows the sandbox's memory up front. The
+automatic limit is a quarter of the machine's memory, never below 512 MB, so
+this mostly concerns machines with less than about 3 GB. Raise it for every
+agent in **Config → Sandbox resources**, or for one agent with
+`sandbox: { memory: "2g" }` in its `agent.json5` (see
+[the `sandbox` block](../agent-json5.md)); 2 GB leaves room for the project's
+own builds and tests, which run in the same sandbox. The sandbox is rebuilt
+on the agent's next start, and its workspace is kept.
