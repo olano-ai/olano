@@ -104,6 +104,7 @@ class ScriptedRunner:
         message: Any,
         thread_id: str | None = None,
         approval_handler: Any = None,
+        session_mode: str | None = None,
         **_: Any,
     ):
         text = _message_text(message)
@@ -115,7 +116,14 @@ class ScriptedRunner:
         said: list[str] = []
         # What a callable step is given; one dict for the whole turn, so a later step can read
         # what an earlier one left (the decisions of an approval, under "decisions").
-        ctx: dict[str, Any] = {"agent": self.config.name, "message": text, "thread_id": tid}
+        ctx: dict[str, Any] = {
+            "agent": self.config.name,
+            "message": text,
+            "thread_id": tid,
+            # The chat's approval mode (Auto, Plan, Manual, Act), so an ``ask`` step can show a
+            # card only where the real runner would.
+            "session_mode": session_mode,
+        }
         for step in turn["steps"]:
             if "wait" in step:
                 await asyncio.sleep(step["wait"] * SLOW)
