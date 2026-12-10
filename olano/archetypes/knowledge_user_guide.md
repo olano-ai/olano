@@ -1290,6 +1290,9 @@ happens:
 
 - **Safe**: the skill installs.
 - **Caution**: the skill installs, and AgentFather tells you what the scan found.
+  One combination is never treated as *Caution*: a skill that both reads
+  credentials (such as an SSH key or a token file) and sends data out is
+  treated like *Do not install*, whatever its score.
 - **Do not install**: nothing is installed. AgentFather tells you what the scan
   found (each finding's severity, kind and file) and installs the skill only if
   you then say you accept the risk.

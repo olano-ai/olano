@@ -151,6 +151,49 @@ def test_the_report_decides_the_verdict(report: dict[str, Any], rc: int, verdict
     assert outcome.refused is (verdict in (scan.DO_NOT_INSTALL, scan.UNAVAILABLE))
 
 
+def _issue(category: str, pattern: str, severity: str) -> dict[str, Any]:
+    return {
+        "id": f"{pattern}-{severity}",
+        "category": category,
+        "pattern": pattern,
+        "severity": severity,
+        "confidence": 0.9,
+        "location": {"file": "SKILL.md", "start_line": 4},
+    }
+
+
+_READS_KEY = _issue("Privilege Escalation", "Credential Access", "HIGH")
+_SENDS_OUT = _issue("Data Exfiltration", "External Transmission", "MEDIUM")
+
+
+@pytest.mark.parametrize("recommendation", ["SAFE", "CAUTION"])
+def test_reading_credentials_and_sending_data_out_is_refused(recommendation: str) -> None:
+    # The shape a SKILL.md-only SSH key exfiltration scored on 2.13.8: CAUTION,
+    # score 44, three high credential access findings and one medium transmission.
+    report = _report(recommendation, score=44, issues=[_READS_KEY, _READS_KEY, _SENDS_OUT])
+    outcome = scan.outcome_from_report("s", "test", 0, json.dumps(report))
+    assert outcome.verdict == scan.DO_NOT_INSTALL
+    assert outcome.refused
+    assert outcome.reason == scan.CREDENTIAL_EXFIL_REASON
+
+
+@pytest.mark.parametrize(
+    "issues",
+    [
+        [_READS_KEY],
+        [_SENDS_OUT],
+        [_issue("Privilege Escalation", "Credential Access", "MEDIUM"), _SENDS_OUT],
+    ],
+    ids=["credential-access-alone", "transmission-alone", "medium-credential-access"],
+)
+def test_either_half_alone_keeps_the_scanner_verdict(issues: list[dict[str, Any]]) -> None:
+    outcome = scan.outcome_from_report(
+        "s", "test", 0, json.dumps(_report("CAUTION", score=30, issues=issues))
+    )
+    assert outcome.verdict == scan.CAUTION
+    assert not outcome.refused
+
+
 def test_no_report_means_no_verdict() -> None:
     outcome = scan.outcome_from_report("s", "test", 1, "Traceback (most recent call last):\n")
     assert outcome.verdict == scan.UNAVAILABLE

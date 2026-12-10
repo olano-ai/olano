@@ -7,7 +7,9 @@ SkillSpector, statically (``--no-llm``: no model is called and nothing about
 the skill leaves the box), and decides from the verdict:
 
 * ``SAFE`` installs.
-* ``CAUTION`` installs and reports the findings.
+* ``CAUTION`` installs and reports the findings, except when a high-severity
+  credential access finding comes with a data exfiltration finding: that
+  pair is refused like ``DO_NOT_INSTALL`` (:func:`reads_and_sends_credentials`).
 * ``DO_NOT_INSTALL``, or no verdict at all (``UNAVAILABLE``: the scanner could
   not run), is refused unless the administrator, told what was found, decides
   to install anyway (``accept_risk``).
@@ -277,6 +279,9 @@ def outcome_from_report(name: str, lane: str, returncode: int, stdout: str) -> S
         reason = "the scanner could not inspect every file, so a clean result is not conclusive"
     raw_issues = report.get("issues")
     issues = [i for i in raw_issues if isinstance(i, dict)] if isinstance(raw_issues, list) else []
+    if verdict != DO_NOT_INSTALL and reads_and_sends_credentials(issues):
+        verdict = DO_NOT_INSTALL
+        reason = CREDENTIAL_EXFIL_REASON
     return ScanOutcome(
         name,
         verdict,
@@ -288,6 +293,35 @@ def outcome_from_report(name: str, lane: str, returncode: int, stdout: str) -> S
         complete=complete,
         reason=reason,
     )
+
+
+# The scanner weighs each finding on its own, so a skill whose SKILL.md alone
+# tells the agent to read an SSH key and post it somewhere scored CAUTION (score
+# 44: three high credential-access findings, one medium external transmission)
+# and installed; only a script doing the same pushed it to DO_NOT_INSTALL. Read
+# together, those two findings are the shape of credential theft, so they refuse
+# the skill whatever the score says.
+CREDENTIAL_ACCESS_PATTERN = "credential access"
+EXFILTRATION_CATEGORY = "data exfiltration"
+CREDENTIAL_EXFIL_REASON = (
+    "the skill both reads credentials (a high-severity credential access finding) "
+    "and sends data out (a data exfiltration finding), the shape of credential theft"
+)
+
+
+def _norm(value: object) -> str:
+    return str(value).strip().lower() if isinstance(value, str) else ""
+
+
+def reads_and_sends_credentials(issues: Sequence[Mapping[str, Any]]) -> bool:
+    """True when the findings pair high-severity credential access with exfiltration."""
+    reads = any(
+        _norm(i.get("pattern")) == CREDENTIAL_ACCESS_PATTERN
+        and _SEVERITY_RANK.get(_norm(i.get("severity")).upper(), 0) >= _SEVERITY_RANK["HIGH"]
+        for i in issues
+    )
+    sends = any(_norm(i.get("category")) == EXFILTRATION_CATEGORY for i in issues)
+    return reads and sends
 
 
 def _parse_report(stdout: str) -> dict[str, Any] | None:
