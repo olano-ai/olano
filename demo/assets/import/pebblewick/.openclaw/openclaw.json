@@ -1,0 +1,7 @@
+// Pebblewick Pottery: Odile's studio assistant (a made-up business for an Olano demo)
+{
+  $include: "./agents.json5",
+  channels: {
+    telegram: { enabled: true, botToken: "${TELEGRAM_BOT_TOKEN}", allowFrom: ["560118342"], dmPolicy: "allowlist" },
+  },
+}

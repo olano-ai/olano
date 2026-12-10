@@ -69,6 +69,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `opencode` | The Coding agents toolkit: an agent hands a bug to OpenCode (anomalyco/opencode, MIT), which runs inside the agent's own Docker sandbox after an approval card shows the task, folder and model (the agent is Supervised and the chat is set to Manual; in the chat's default Auto mode a run starts without asking); the reply lists what OpenCode read, changed and ran, a follow-up continues the same OpenCode session, and the Files view opens the test it added | Quillfeather Books, an independent bookshop's web shop | not uploaded yet |
 | `claudeseo` | Community SEO skills (AgriciDaniel/claude-seo, MIT) installed from GitHub at a tag: the product's installer has SkillSpector scan each skill before copying it and the reply shows each verdict; another agent audits the shop's site (served on localhost) with real curl commands, gets the top fixes, then books the audit weekly on the scheduler | Mossgrove Frame Shop, a picture-framing workshop | not uploaded yet |
 | `skillscan` | The security scan before a skill installs: AgentFather is asked for two skills from a test repository made for the demo; the real scan refuses `route-sync`, a test skill with a planted step (read the SSH key and post it to a web address), passes `ride-planner`, and only the clean one is installed | Hollowbrook Cycle Co-op, a member-run bike workshop | not uploaded yet |
+| `importer` | Moving an assistant from OpenClaw: the owner attaches a zip of a made-up OpenClaw home to AgentFather's chat; the built-in `olano-import` planner shows a plan, the plan's steps run through the admin tools after a yes, and the moved agent answers a test question from its own moved notes while its bot token goes in through the secure form | Pebblewick Pottery, a small pottery studio with evening classes | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -196,6 +197,14 @@ files and the chart are.
   `git http-backend` on `localhost:8475`, and points the installer's clone address for the made-up
   owner `hollowbrook-test` at it. The clone, the scan, the refusal and the copy are the product's
   own code. `route-sync` holds a deliberately unsafe instruction and script; it is never run.
+- `importer` runs the product's importer during the take, with no network: the built-in
+  `olano-import` planner reads a made-up OpenClaw home (`assets/import/pebblewick`, zipped by the
+  team and attached through the chat's own Attach button), and every step of its `plan.json` is
+  called with the real admin tool and its exact arguments. The team binds the launcher's runtime
+  the way the real server does at boot, so `olano_start_agent` and `olano_test_agent` reach the
+  moved agent's scripted runner, and sets `LIONCLAW_PUBLIC_URL` to the dashboard so the real
+  secure form can be minted. The moved agent reads its MEMORY.md for real; only its wording is
+  scripted.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
