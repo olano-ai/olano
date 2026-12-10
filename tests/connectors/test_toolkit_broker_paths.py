@@ -87,7 +87,10 @@ def test_youtube_no_key_no_google_mentions_connections(monkeypatch):
     monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
 
     def _no_creds():
-        raise RuntimeError("Google credentials not found. Run: olano auth google")
+        raise RuntimeError(
+            "Google credentials not found. Connect Google from the dashboard's "
+            'Connections tab, or send a magic_link_connect_service("google") link.'
+        )
 
     monkeypatch.setattr(google_tools, "_get_credentials", _no_creds)
     fake_get = _CapturingHttpxGet()

@@ -67,13 +67,18 @@ def _get_private_key(address: str) -> tuple[str | None, str | None]:
 
         vault = get_vault()
         if not vault:
-            return None, "[missing-credentials] Vault not initialized. Run: olano vault init"
+            return None, (
+                "[missing-credentials] The credentials vault is locked or not set up. "
+                "Ask the owner to unlock it on the dashboard's Vault page."
+            )
         try:
             return vault.get(f"WALLET_{address.upper()}_PRIVATE_KEY"), None
         except Exception:
             return None, (
                 f"[missing-credentials] Private key for {address} not found in vault. "
-                f"Store it with: olano vault set WALLET_{address.upper()}_PRIVATE_KEY"
+                f"Ask the owner to store it as WALLET_{address.upper()}_PRIVATE_KEY on "
+                "the dashboard's Vault page, or send a magic_link_request_secret form "
+                "for that name. Never ask for a private key in chat."
             )
     except Exception as exc:
         return None, f"[tool-error] wallet: vault access failed: {exc}"

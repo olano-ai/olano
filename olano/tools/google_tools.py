@@ -190,7 +190,10 @@ def _get_credentials() -> Any:
             creds.refresh(Request())
             _save_token(creds, token_path)
         else:
-            raise RuntimeError("Google credentials not found. Run: olano auth google")
+            raise RuntimeError(
+                "Google credentials not found. Connect Google from the dashboard's "
+                'Connections tab, or send a magic_link_connect_service("google") link.'
+            )
 
     return creds
 
