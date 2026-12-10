@@ -939,7 +939,9 @@ def _scan_refusal_message(
             parts.append(
                 f"the scan advises against '{outcome.name}' (verdict {outcome.verdict}, "
                 f"risk score {outcome.score}/100, {outcome.finding_count} findings"
-                f"{_most_serious(outcome)})"
+                f"{_most_serious(outcome)})" + (f": {outcome.reason}" if outcome.reason else "")
+                # The rule that decided it, when the score alone would not
+                # explain the refusal (a credential theft pair scores 44).
             )
     message = "Not installed: " + "; ".join(parts) + ". Nothing was installed."
     passed = [o.name for o in outcomes if not o.refused]
