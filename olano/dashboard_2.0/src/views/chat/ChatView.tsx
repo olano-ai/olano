@@ -983,6 +983,16 @@ export function ChatView() {
     if (pinnedRef.current) scrollToLatest();
   }, [session?.rev, scrollToLatest]);
 
+  // Inline media grows after it mounts, with no store change to mark it: an
+  // image takes its size when it loads, a video when its metadata arrives, and
+  // the bottom of the message ended up below the fold. Those events do not
+  // bubble, so the log listens in the capture phase (onLoadCapture and
+  // onLoadedMetadataCapture below) and follows by the same rule: only while
+  // pinned, never pulling down a reader who has scrolled up.
+  const followGrowth = useCallback(() => {
+    if (pinnedRef.current) scrollToLatest();
+  }, [scrollToLatest]);
+
   // Grow the composer with its content (up to COMPOSER_MAX_ROWS rows, then it
   // scrolls). Runs on every draft change — typing, send/clear, thread switch,
   // history recall. The threads drawer overlays the conversation rather than
@@ -2469,7 +2479,13 @@ export function ChatView() {
             </div>
           )}
 
-          <div className="chat-log" ref={logRef} onScroll={updatePinned}>
+          <div
+            className="chat-log"
+            ref={logRef}
+            onScroll={updatePinned}
+            onLoadCapture={followGrowth}
+            onLoadedMetadataCapture={followGrowth}
+          >
             {/* While the arrival above is still choosing a conversation there
                 is nothing to say yet — a "say something" prompt that then
                 turns into last week's Telegram thread reads as a glitch. */}
