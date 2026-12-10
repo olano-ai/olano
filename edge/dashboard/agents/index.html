@@ -2298,15 +2298,31 @@ naming the repository, for example "install the skill from
 <code>cathrynlavery/diagram-design</code> for the Support agent". It lists what the
 repository holds (<code>olano_list_repo_skills</code>), tells you each skill's license,
 and installs the ones you pick (<code>olano_install_skill_from_repo</code>) for one agent
-or for every agent. Only public github.com repositories are accepted. A skill
-with no license, or one that is not a recognised permissive license (MIT,
-Apache-2.0, BSD, ISC and similar), is refused until you say you have read its
-terms and accept them. An administrator must be in the conversation and
+or for every agent. Only public github.com repositories are accepted. To pin a
+version, name a branch, a tag or a full commit id (the 40-character id GitHub
+shows on a commit's page; a shortened id is refused).</p>
+<p>A folder counts as a skill when its <code>SKILL.md</code> opens with a frontmatter block
+that has a <code>name</code> and a <code>description</code>, the same check an agent makes before it
+loads a skill. Besides the ordinary folders, the listing looks in the project
+folders repositories keep for coding assistants (<code>.claude/skills/</code> and
+<code>.agents/skills/</code>) and in <code>skills/.curated/</code>, <code>skills/.system/</code> and
+<code>skills/.experimental/</code>. Other hidden folders, and folders named <code>test</code>,
+<code>tests</code>, <code>__tests__</code>, <code>fixtures</code>, <code>__fixtures__</code> or <code>testdata</code>, are searched
+only when you name that folder in the repository path. Folders it passes over
+(a <code>SKILL.md</code> with no valid frontmatter, a component registry item) are listed
+with the reason. A skill a repository ships in several places is listed once.
+Two <em>different</em> skills with the same name are both listed, and you pick one by
+its path (for example <code>skills/seo-image-gen</code>), because an agent holds one skill
+per name.</p>
+<p>A skill with no license, or one that is not a recognised permissive license
+(MIT, Apache-2.0, BSD, ISC and similar), is refused until you say you have read
+its terms and accept them. An administrator must be in the conversation and
 approve the install, since a skill is third-party instructions and scripts
 that run with the agent's access: read what a skill does before giving it to
 an agent that holds sensitive connections. The installed skill records the
-repository, commit and license it came from, and agents pick it up on their
-next restart.</p>
+repository, commit and license it came from. No restart is needed: agents
+pick it up in their next new conversation, and a conversation already open is
+told about it on a later turn.</p>
 <h2 id="switching-a-skill-on-or-off">Switching a skill on or off<a class="headerlink" href="#switching-a-skill-on-or-off" title="Permanent link">¶</a></h2>
 <p>Every row also carries an <strong>on/off switch</strong>. It decides whether <em>this</em> agent
 loads that skill — nothing more:</p>

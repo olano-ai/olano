@@ -4914,7 +4914,7 @@ turn they cost small.</p>
 <td><code>skill_audit</code></td>
 <td>boolean</td>
 <td><code>true</code></td>
-<td>Audit skills before running them.</td>
+<td>Check each skill's <code>SKILL.md</code> for dangerous patterns (such as <code>eval(</code>, <code>rm -rf</code>, piping a download into a shell, or a hardcoded credential) before the agent is told about the skill. A flagged skill stays on disk and stays listed (marked skipped), but it is left out of the agent's prompt. Skills are checked when the agent starts, and a skill installed or replaced later is checked before the agent's next new conversation can see it. <code>false</code> turns the check off for this agent.</td>
 </tr>
 <tr>
 <td><code>skill_audit_level</code></td>
