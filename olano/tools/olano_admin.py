@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Annotated, Any
 
 from langchain_core.tools import tool
@@ -1173,6 +1174,30 @@ def _caller_source_roots() -> list[Any]:
     return roots
 
 
+def _caller_source_path(source: str, roots: list[Any]) -> str:
+    """Read a source path the way the CALLING agent's own shell meant it.
+
+    A sandboxed agent's shell works in ``/workspace``, an alias of its
+    workspace, so a path it computed there (``pwd``, ``Path.resolve()``) can
+    name ``/workspace/...``; a relative path means its workspace too. The
+    runtime has neither that alias nor that working directory, so both are
+    re-rooted on the caller's workspace (``roots[0]`` when a caller is bound).
+    A path that already resolves here is left alone, and the allowed-roots
+    check still runs on the result.
+    """
+    if len(roots) < 2:
+        return source
+    raw = source.strip()
+    workspace = Path(roots[0])
+    if raw == "/workspace" or raw.startswith("/workspace/"):
+        if Path(raw).exists():
+            return raw
+        return str(workspace / raw[len("/workspace") :].lstrip("/"))
+    if raw and not raw.startswith(("/", "~")):
+        return str(workspace / raw)
+    return raw
+
+
 @tool
 def olano_install_skill(
     source_dir: Annotated[
@@ -1193,12 +1218,13 @@ def olano_install_skill(
     every agent sees. The target picks the skill up on its next restart/build.
     """
     try:
+        roots = _caller_source_roots()
         return _ok(
             admin.install_skill(
-                source_dir,
+                _caller_source_path(source_dir, roots),
                 agent=agent or None,
                 overwrite=overwrite,
-                allowed_source_roots=_caller_source_roots(),
+                allowed_source_roots=roots,
             )
         )
     except Exception as exc:
@@ -1385,18 +1411,48 @@ def olano_read_agent_file(
 @tool
 def olano_write_agent_file(
     agent: Annotated[str, "Target agent name"],
-    path: Annotated[str, "File path inside that agent's workspace"],
-    content: Annotated[str, "Full file content to write (UTF-8 text)"],
-    overwrite: Annotated[bool, "Replace the file if it already exists"] = True,
+    path: Annotated[
+        str,
+        "File path inside that agent's workspace. With a folder as `source`: the "
+        "destination folder, empty = the workspace root",
+    ],
+    content: Annotated[
+        str | None, "Full file content to write (UTF-8 text). Leave out when using `source`"
+    ] = None,
+    overwrite: Annotated[bool, "Replace files that already exist"] = True,
+    source: Annotated[
+        str,
+        "Instead of `content`: a file or folder in YOUR workspace (or the shared folder) "
+        "to copy byte for byte. A folder's contents land under `path`",
+    ] = "",
 ) -> str:
     """Write a text file into ANOTHER agent's workspace (runtime-side, HITL-gated).
 
-    The supported way to seed or fix another agent's files — your shell cannot
+    The supported way to seed or fix another agent's files: your shell cannot
     reach their directories by design. Creates missing parents (including the
     workspace of an agent that has never booted) and hands ownership to the
-    target agent. For whole skill directories use ``olano_install_skill``.
+    target agent. Pass ``source`` instead of ``content`` to copy a file or a
+    whole prepared folder you staged in your own workspace (for example an
+    import's persona, memory and notes) in one approved call; the copy refuses
+    symlinks and never writes into ``skills/``. For skill directories use
+    ``olano_install_skill``.
     """
     try:
+        if source and content is not None:
+            raise ValueError("Pass either content or source, not both.")
+        if source:
+            roots = _caller_source_roots()
+            return _ok(
+                admin.copy_into_agent_workspace(
+                    agent,
+                    path,
+                    _caller_source_path(source, roots),
+                    overwrite=overwrite,
+                    allowed_source_roots=roots,
+                )
+            )
+        if content is None:
+            raise ValueError("Pass the file content, or a source file or folder to copy.")
         return _ok(admin.write_agent_workspace_file(agent, path, content, overwrite=overwrite))
     except Exception as exc:
         return _err(exc)

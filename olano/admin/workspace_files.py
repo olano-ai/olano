@@ -15,6 +15,9 @@ uid so the target agent can edit what was written for it.
 
 from __future__ import annotations
 
+import os
+import shutil
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +27,23 @@ from olano.config.home import get_olano_paths
 _READ_MAX_BYTES = 256 * 1024
 _WRITE_MAX_BYTES = 2 * 1024 * 1024
 _LIST_MAX_ENTRIES = 500
+
+# A copy is a data lane (an import moves a whole workspace in one approved
+# call), so it gets its own, larger bounds. They are about stopping a mistaken
+# source (a home directory, a disk image), not about policing content.
+_COPY_MAX_FILES = 5_000
+_COPY_MAX_BYTES = 300 * 1024 * 1024
+_COPY_MAX_FILE_BYTES = 25 * 1024 * 1024
+
+# Top-level workspace folders a copy may not write into, with the reason the
+# caller is told. Skills have their own install path with its own checks
+# (frontmatter, name, re-discovery), and the rest is the runtime's to manage.
+_COPY_REFUSED_TOP = {
+    "skills": "install skills with olano_install_skill, which checks them first",
+    ".olano": "it holds the runtime's own state for that agent",
+    ".lionclaw": "it holds the runtime's own state for that agent",
+    "system": "the runtime keeps that folder in step with the installed version",
+}
 
 
 def _workspace_root(agent: str) -> Path:
@@ -145,4 +165,182 @@ def write_agent_workspace_file(
         "bytes": len(content.encode("utf-8")),
         "created": not existed,
         "note": "A running agent sees the file immediately (same directory its tools use).",
+    }
+
+
+def _copy_source_root(source: str | Path, allowed_source_roots: list[Path] | None) -> Path:
+    """Resolve and vet the source of a copy: it must be the caller's own data.
+
+    Same rules as ``admin.install_skill``: never a secret or product tree, and,
+    from the tool layer, only inside the calling agent's workspace or the shared
+    folder. A relative path is refused rather than read against the runtime's
+    working directory (the tool layer re-roots one on the caller's workspace).
+    """
+    raw = Path(source).expanduser()
+    if not raw.is_absolute():
+        raise ValueError(f"Source '{source}' must be an absolute path.")
+    if raw.is_symlink():
+        raise ValueError(f"Source '{source}' is a symlink, which a copy does not follow.")
+    try:
+        resolved = raw.resolve(strict=True)
+    except OSError as exc:
+        raise FileNotFoundError(f"Source '{source}' does not exist.") from exc
+
+    paths = get_olano_paths()
+    for tree in (paths.vault_dir, Path("/opt/olano"), Path("/app"), Path("/etc")):
+        try:
+            tree_resolved = tree.resolve() if tree.exists() else tree
+        except OSError:
+            tree_resolved = tree
+        if resolved == tree_resolved or tree_resolved in resolved.parents:
+            raise PermissionError(f"A copy may not read from '{tree}'.")
+    if allowed_source_roots is not None:
+        roots = [r.resolve() for r in allowed_source_roots]
+        if not any(resolved == r or r in resolved.parents for r in roots):
+            raise PermissionError(
+                f"Source '{source}' is outside your workspace and the shared folder. "
+                "Put the files in your workspace first, then copy them."
+            )
+    return resolved
+
+
+def _copy_plan(source: Path) -> tuple[list[tuple[Path, str]], int]:
+    """List what a copy of ``source`` would write: (file, relative path) pairs.
+
+    Refuses symlinks and anything that is not a regular file or directory, for
+    the reason ``admin.skills._validate_skill_source_tree`` gives: the copy runs
+    as the runtime, and a followed link would launder whatever the runtime can
+    read into the destination.
+    """
+    if source.is_file():
+        size = source.stat().st_size
+        if size > _COPY_MAX_FILE_BYTES:
+            raise ValueError(
+                f"'{source.name}' is {size} bytes, over the "
+                f"{_COPY_MAX_FILE_BYTES // (1024 * 1024)} MB per-file copy limit."
+            )
+        return [(source, source.name)], size
+    if not source.is_dir():
+        raise ValueError(f"Source '{source}' is neither a file nor a folder.")
+    files: list[tuple[Path, str]] = []
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(source):
+        dirnames.sort()
+        for name in sorted((*dirnames, *filenames)):
+            entry = Path(dirpath) / name
+            mode = entry.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                raise ValueError(
+                    f"The source contains a symlink ('{entry}'); copy the real files instead."
+                )
+            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                raise ValueError(f"The source contains a special file ('{entry}').")
+        for name in sorted(filenames):
+            entry = Path(dirpath) / name
+            size = entry.stat().st_size
+            if size > _COPY_MAX_FILE_BYTES:
+                raise ValueError(
+                    f"'{entry.relative_to(source)}' is {size} bytes, over the "
+                    f"{_COPY_MAX_FILE_BYTES // (1024 * 1024)} MB per-file copy limit."
+                )
+            total += size
+            files.append((entry, entry.relative_to(source).as_posix()))
+            if len(files) > _COPY_MAX_FILES:
+                raise ValueError(
+                    f"The source holds more than {_COPY_MAX_FILES} files; "
+                    "point at a smaller folder."
+                )
+            if total > _COPY_MAX_BYTES:
+                raise ValueError(
+                    f"The source exceeds {_COPY_MAX_BYTES // (1024 * 1024)} MB; "
+                    "point at a smaller folder."
+                )
+    return files, total
+
+
+def copy_into_agent_workspace(
+    agent: str,
+    path: str,
+    source: str | Path,
+    *,
+    overwrite: bool = True,
+    allowed_source_roots: list[Path] | None = None,
+) -> dict[str, Any]:
+    """Copy a file or a folder's contents into another agent's workspace.
+
+    The byte-exact sibling of :func:`write_agent_workspace_file`, for moving a
+    prepared tree (an import's persona, memory and notes) in one approved call
+    instead of one call per file. A file source lands at ``path``; a folder
+    source's *contents* land under the folder ``path`` (empty = the workspace
+    root). Every destination is resolved inside the target workspace, nothing is
+    written until every conflict has been checked, and every created file and
+    folder is handed to the sandbox user like a single write is.
+    """
+    src = _copy_source_root(source, allowed_source_roots)
+    plan, total = _copy_plan(src)
+    root = _workspace_root(agent)
+    root_resolved = root.resolve()
+    rel_base = path.strip().strip("/")
+    if src.is_file():
+        if not rel_base:
+            raise IsADirectoryError("Path must name the destination file when copying a file.")
+        plan = [(src, rel_base)]
+    else:
+        plan = [(f, f"{rel_base}/{rel}" if rel_base else rel) for f, rel in plan]
+
+    targets: list[tuple[Path, Path]] = []
+    for file, rel in plan:
+        top = rel.split("/", 1)[0]
+        if top in _COPY_REFUSED_TOP:
+            raise PermissionError(f"A copy may not write into '{top}/': {_COPY_REFUSED_TOP[top]}.")
+        targets.append((file, _resolve_inside(root, rel)))
+
+    conflicts: list[str] = []
+    for _, target in targets:
+        if target.is_dir():
+            raise IsADirectoryError(f"'{target.relative_to(root_resolved)}' is a folder.")
+        probe = target.parent
+        while probe != root_resolved and probe not in root_resolved.parents:
+            if probe.exists() and not probe.is_dir():
+                raise NotADirectoryError(
+                    f"'{probe.relative_to(root_resolved)}' is a file, so it cannot hold "
+                    "the copied folder."
+                )
+            probe = probe.parent
+        if target.exists():
+            conflicts.append(target.relative_to(root_resolved).as_posix())
+    if conflicts and not overwrite:
+        shown = ", ".join(conflicts[:10]) + (" and more" if len(conflicts) > 10 else "")
+        raise FileExistsError(
+            f"{len(conflicts)} file(s) already exist ({shown}). "
+            "Pass overwrite=True to replace them."
+        )
+
+    from olano.core.builder import chown_for_sandbox
+
+    created: list[Path] = []
+    if not root_resolved.exists():
+        created.append(root_resolved)
+    for _, target in targets:
+        probe = target.parent
+        pending: list[Path] = []
+        while probe != root_resolved and not probe.exists():
+            pending.append(probe)
+            probe = probe.parent
+        created.extend(reversed(pending))
+        target.parent.mkdir(parents=True, exist_ok=True)
+    for file, target in targets:
+        shutil.copyfile(file, target)
+        if file.stat().st_mode & stat.S_IXUSR:
+            target.chmod(0o755)
+    for entry in (*dict.fromkeys(created), *(t for _, t in targets)):
+        chown_for_sandbox(entry)
+    return {
+        "agent": agent,
+        "path": rel_base or ".",
+        "source": str(src),
+        "files": len(targets),
+        "bytes": total,
+        "overwritten": len(conflicts),
+        "note": "A running agent sees the files immediately (same directory its tools use).",
     }

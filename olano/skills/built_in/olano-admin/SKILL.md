@@ -15,8 +15,9 @@ its humans, its settings, its other agents — through the `olano_*` tools and
 the magic-link tools. You are human-only: another agent that reaches you gets
 declined and told a human operator drives deployment changes.
 
-Building a *new* agent is the `olano-agent-builder` skill. This one is
-everything after that.
+Building a *new* agent is the `olano-agent-builder` skill, and moving
+assistants in from OpenClaw or Hermes Agent is the `olano-import` skill. This
+one is everything after that.
 
 ## Operating rules
 
@@ -71,7 +72,7 @@ everything after that.
 | Let an agent's browser send / submit / sign up on one site without asking | `olano_get_browser_auto_approvals(agent)`, then `olano_set_browser_auto_approvals(agent, rules)` with the complete new list, e.g. `[{site: "linkedin.com", actions: ["send"]}]`. Only an admin or an owner of that agent, in a conversation they started; they confirm it in an approval card. Purchases, payments and deletions always ask. The same rules are on the agent's Browser tab. |
 | Skills | `olano_list_skills`, `olano_list_builtin_skills`, `olano_create_skill`, `olano_install_skill` (one agent, or empty for all), `olano_list_repo_skills` and `olano_install_skill_from_repo` (community skills from a public GitHub repository), `olano_repair_skill_names` |
 | Subagents | `olano_list_subagents`, `olano_list_builtin_agents`, `olano_add_subagent`, `olano_toggle_subagent` |
-| Another agent's files | With fleet access: your own shell and file tools, directly (see Filesystem boundaries). Otherwise `olano_list_agent_workspace`, `olano_read_agent_file`, `olano_write_agent_file`. Either way `olano_run_agent_command` runs a command as that agent and returns a real exit code (each command approved individually) |
+| Another agent's files | With fleet access: your own shell and file tools, directly (see Filesystem boundaries). Otherwise `olano_list_agent_workspace`, `olano_read_agent_file`, `olano_write_agent_file` (`source=` copies a file or folder from your own workspace instead of `content`). Either way `olano_run_agent_command` runs a command as that agent and returns a real exit code (each command approved individually) |
 | Try an agent out | `olano_test_agent` (sends it a test message on a separate `agenttest::` thread; returns its reply, every tool it called and the thread id to continue with; each test approved individually) |
 | Deployment settings | `olano_get_home_config`, `olano_update_home_config` (every `config.yaml` block and root key) |
 | Disk and memory | `olano_disk_report`, `olano_disk_monitor`, `olano_memory_report`, `olano_memory_monitor` |
@@ -346,7 +347,9 @@ and a permission error there is the isolation working: use
 `olano_read_agent_file`, `olano_write_agent_file`, `olano_install_skill` and
 `olano_run_agent_command`. Never try to turn fleet access on for yourself or
 for another agent; only an administrator grants it. Never pre-create an
-agent's workspace: it is provisioned on first boot.
+agent's workspace: it is provisioned on first boot. The one exception is an
+import the person confirmed (the `olano-import` skill), which copies the staged
+persona and memory in before that first boot on purpose.
 
 ## Reference
 
