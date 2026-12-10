@@ -865,6 +865,29 @@ def test_a_scan_that_could_not_run_refuses_the_install(home, fake_repo, monkeypa
     assert record["status"] == "unavailable" and record["accepted_risk"] is True
 
 
+def test_a_scan_that_ran_out_of_time_says_how_to_give_it_longer(home, fake_repo, monkeypatch):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+
+    def _slow(skill_dir: Path, *, name: str, agent: str | None = None) -> skill_scan.ScanOutcome:
+        return skill_scan.ScanOutcome(
+            name,
+            skill_scan.UNAVAILABLE,
+            "sandboxed",
+            reason="the scan did not finish within 180 s",
+            timed_out=True,
+        )
+
+    monkeypatch.setattr(skill_scan, "scan_skill", _slow)
+    with pytest.raises(SkillScanRefused) as caught:
+        install_repo_skills("o/r")
+    message = str(caught.value)
+    assert "skill_scan.timeout_seconds" in message
+    # A timeout has no findings, so the message must not point at any.
+    assert "findings are listed" not in message
+
+
 def test_one_refused_skill_stops_the_whole_call_and_names_the_ones_that_passed(
     home, fake_repo, monkeypatch
 ):

@@ -4,6 +4,7 @@ import type { MediaRef } from "../../core/types";
 import type { Attachment } from "./attachments";
 import { fmtSize } from "./attachments";
 import { useT } from "../../core/i18n";
+import { InlineVideo } from "../../ui/InlineVideo";
 import { STR } from "./strings";
 
 // Renders a single attachment as inline media (image / audio / video) or a file
@@ -17,7 +18,7 @@ export function AttachmentMedia({ att }: { att: Attachment }) {
     return <audio className="att-audio" controls src={att.preview} />;
   }
   if (att.kind === "video" && att.preview) {
-    return <video className="att-video" controls src={att.preview} />;
+    return <InlineVideo className="att-video" src={att.preview} />;
   }
   return (
     <span className="att-file" title={att.name}>
@@ -107,7 +108,7 @@ function AgentMediaItem({ item, t }: { item: MediaRef; t: T }) {
   if (item.kind === "video") {
     return (
       <div className="chat-media-item">
-        <video className="chat-media-video" controls preload="metadata" src={item.url} />
+        <InlineVideo className="chat-media-video" preload="metadata" src={item.url} />
         <MediaCaption item={item} t={t} />
       </div>
     );

@@ -71,8 +71,13 @@ UNAVAILABLE = "UNAVAILABLE"
 _VERDICTS = frozenset({SAFE, CAUTION, DO_NOT_INSTALL})
 
 # A real skill scans in 6 to 7 s in a one-CPU container and peaks near 170 MB;
-# the one-off install takes about 20 s plus the downloads.
+# the one-off install takes about 20 s plus the downloads. The scanner's time
+# grows with what it reads, so the limit is SCAN_TIMEOUT plus a margin for
+# every megabyte past the first (scan_timeout), up to SCAN_TIMEOUT_MAX;
+# config.yaml -> skill_scan.timeout_seconds replaces the computed value.
 SCAN_TIMEOUT = 180
+SCAN_SECONDS_PER_MB = 120
+SCAN_TIMEOUT_MAX = 1800
 INSTALL_TIMEOUT = 600
 _RM_TIMEOUT = 30
 _LOCK_WAIT = INSTALL_TIMEOUT + 60
@@ -143,6 +148,7 @@ class ScanOutcome:
     complete: bool | None = None
     reason: str | None = None
     scanned_at: str = field(default_factory=_now)
+    timed_out: bool = False
 
     @property
     def refused(self) -> bool:
@@ -220,11 +226,18 @@ def run_scanner(skill_dir: Path, *, name: str, agent: str | None = None) -> Scan
     scan_dir = run_dir / "skill-scan" / uuid.uuid4().hex
     try:
         copy = _stage_copy(skill_dir, scan_dir, name)
+        timeout = scan_timeout(copy)
         if lane == "sandboxed":
             return _scan_in_container(
-                copy, name=name, agent=agent, lane_dir=run_dir / "skill-scanner" / "container"
+                copy,
+                name=name,
+                agent=agent,
+                lane_dir=run_dir / "skill-scanner" / "container",
+                timeout=timeout,
             )
-        return _scan_on_host(copy, name=name, lane_dir=run_dir / "skill-scanner" / "host")
+        return _scan_on_host(
+            copy, name=name, lane_dir=run_dir / "skill-scanner" / "host", timeout=timeout
+        )
     finally:
         _rmtree(scan_dir)
 
@@ -392,6 +405,34 @@ def _which(name: str) -> str | None:
     return shutil.which(name)
 
 
+def _tree_bytes(path: Path) -> int:
+    total = 0
+    for dirpath, _dirnames, filenames in os.walk(path):
+        for filename in filenames:
+            try:
+                total += (Path(dirpath) / filename).lstat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def scan_timeout(skill_dir: Path) -> int:
+    """Seconds one scan of ``skill_dir`` may run.
+
+    ``skill_scan.timeout_seconds`` wins when set. Otherwise SCAN_TIMEOUT for a
+    skill of up to 1 MB, plus SCAN_SECONDS_PER_MB for every further megabyte
+    (rounded up), never more than SCAN_TIMEOUT_MAX: a skill that carries data
+    files (a few MB of CSV) used to be refused as unscannable at a flat 180 s.
+    """
+    from olano.config.system_settings import load_skill_scan_settings
+
+    configured = load_skill_scan_settings().timeout_seconds
+    if configured:
+        return configured
+    extra_mb = max(0, -(-_tree_bytes(skill_dir) // (1024 * 1024)) - 1)
+    return min(SCAN_TIMEOUT_MAX, SCAN_TIMEOUT + extra_mb * SCAN_SECONDS_PER_MB)
+
+
 def _lane() -> tuple[str, str | None]:
     from olano.core import mcp_setup
 
@@ -537,7 +578,9 @@ def _remove_container(docker: str, name: str, env: Mapping[str, str]) -> None:
     _run([docker, "rm", "-f", name], env=env, timeout=_RM_TIMEOUT)
 
 
-def _scan_in_container(copy: Path, *, name: str, agent: str | None, lane_dir: Path) -> ScanOutcome:
+def _scan_in_container(
+    copy: Path, *, name: str, agent: str | None, lane_dir: Path, timeout: int = SCAN_TIMEOUT
+) -> ScanOutcome:
     from olano.backends.lionclaw_docker import (
         HARDENING_FLAGS,
         job_labels,
@@ -681,7 +724,9 @@ def _scan_in_container(copy: Path, *, name: str, agent: str | None, lane_dir: Pa
         "--format",
         "json",
     ]
-    return _finish(name, lane, cmd, env=cli_env, cwd=None, docker=docker, container=container)
+    return _finish(
+        name, lane, cmd, env=cli_env, cwd=None, timeout=timeout, docker=docker, container=container
+    )
 
 
 def _host_env(home: Path) -> dict[str, str]:
@@ -695,7 +740,9 @@ def _host_env(home: Path) -> dict[str, str]:
     }
 
 
-def _scan_on_host(copy: Path, *, name: str, lane_dir: Path) -> ScanOutcome:
+def _scan_on_host(
+    copy: Path, *, name: str, lane_dir: Path, timeout: int = SCAN_TIMEOUT
+) -> ScanOutcome:
     lane = "host"
     uv = _which("uv")
     version_dir = _version_dir(lane_dir)
@@ -748,7 +795,7 @@ def _scan_on_host(copy: Path, *, name: str, lane_dir: Path) -> ScanOutcome:
             "--format",
             "json",
         ]
-        return _finish(name, lane, cmd, env=_host_env(Path(home)), cwd=Path(home))
+        return _finish(name, lane, cmd, env=_host_env(Path(home)), cwd=Path(home), timeout=timeout)
 
 
 def _finish(
@@ -758,16 +805,21 @@ def _finish(
     *,
     env: Mapping[str, str],
     cwd: Path | None,
+    timeout: int = SCAN_TIMEOUT,
     docker: str | None = None,
     container: str | None = None,
 ) -> ScanOutcome:
     started = time.monotonic()
-    proc = _run(cmd, env=env, timeout=SCAN_TIMEOUT, cwd=cwd)
+    proc = _run(cmd, env=env, timeout=timeout, cwd=cwd)
     if proc.timed_out:
         if docker and container:
             _remove_container(docker, container, env)
         return ScanOutcome(
-            name, UNAVAILABLE, lane, reason=f"the scan did not finish within {SCAN_TIMEOUT} s"
+            name,
+            UNAVAILABLE,
+            lane,
+            reason=f"the scan did not finish within {timeout} s",
+            timed_out=True,
         )
     outcome = outcome_from_report(name, lane, proc.returncode, proc.stdout)
     if outcome.verdict == UNAVAILABLE:

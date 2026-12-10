@@ -69,6 +69,7 @@ class FakeProcesses:
         self.image_rc = image_rc
         self.scan_timeout = scan_timeout
         self.calls: list[tuple[list[str], dict[str, str]]] = []
+        self.timeouts: list[float] = []
 
     def installs(self) -> list[list[str]]:
         return [
@@ -102,6 +103,8 @@ class FakeProcesses:
     ) -> scan._Proc:
         cmd = [str(c) for c in cmd]
         self.calls.append((cmd, dict(env)))
+        if "scan" in cmd and "--no-llm" in cmd:
+            self.timeouts.append(timeout)
         if cmd[1:3] == ["image", "inspect"]:
             return scan._Proc(IMAGE_ID + "\n", "", self.image_rc)
         if cmd[1:3] == ["rm", "-f"]:
@@ -259,6 +262,61 @@ def test_a_scan_that_runs_too_long_is_stopped(
     assert [c for c, _ in container_lane.calls if c[1:3] == ["rm", "-f"]][-1][-1] == name
 
 
+def _timeout_used(fake: FakeProcesses) -> float:
+    # The fake records the call; the timeout is the keyword _run was given.
+    return fake.timeouts[-1]
+
+
+def test_the_time_limit_grows_with_the_skill(tmp_path: Path) -> None:
+    small = _skill(tmp_path, "small")
+    assert scan.scan_timeout(small) == scan.SCAN_TIMEOUT
+
+    big = _skill(tmp_path, "csv-heavy")
+    # 3.8 MB of data, the shape of a skill that ships CSV tables.
+    (big / "data.csv").write_bytes(b"a,b,c\n" * (3_800_000 // 6))
+    assert scan.scan_timeout(big) == scan.SCAN_TIMEOUT + 3 * scan.SCAN_SECONDS_PER_MB
+
+    huge = _skill(tmp_path, "huge")
+    (huge / "blob.bin").write_bytes(b"0" * (60 * 1024 * 1024))
+    assert scan.scan_timeout(huge) == scan.SCAN_TIMEOUT_MAX
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(900, 900), ("600", 600), (5, 30), (99_999, 3600), ("soon", None), (True, None)],
+)
+def test_the_time_limit_can_be_set_in_config(
+    tmp_path: Path, value: object, expected: int | None
+) -> None:
+    import yaml
+
+    get_olano_paths().config_path.write_text(
+        yaml.safe_dump({"skill_scan": {"enabled": False, "timeout_seconds": value}}),
+        encoding="utf-8",
+    )
+    from olano.config.system_settings import load_skill_scan_settings
+
+    settings = load_skill_scan_settings()
+    # A bad timeout never discards the rest of the block.
+    assert settings.enabled is False
+    assert settings.timeout_seconds == expected
+    skill = _skill(tmp_path)
+    assert scan.scan_timeout(skill) == (expected or scan.SCAN_TIMEOUT)
+
+
+def test_the_scan_runs_under_the_computed_limit(
+    tmp_path: Path, container_lane: FakeProcesses
+) -> None:
+    skill = _skill(tmp_path)
+    (skill / "data.csv").write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+    container_lane.scan_timeout = True
+    outcome = scan.run_scanner(skill, name="csv-tidy")
+    limit = scan.SCAN_TIMEOUT + 2 * scan.SCAN_SECONDS_PER_MB
+    assert _timeout_used(container_lane) == limit
+    assert outcome.timed_out is True
+    assert outcome.reason == f"the scan did not finish within {limit} s"
+
+
 def test_a_missing_sandbox_image_gives_no_verdict(
     tmp_path: Path, container_lane: FakeProcesses
 ) -> None:
@@ -341,7 +399,7 @@ def test_an_agent_cannot_turn_the_scan_off() -> None:
     [ignored] = result["ignored"]
     assert ignored["key"] == "skill_scan" and "cannot turn it off" in ignored["reason"]
     config = get_home_config()
-    assert config["blocks"]["skill_scan"] == {"enabled": True}
+    assert config["blocks"]["skill_scan"] == {"enabled": True, "timeout_seconds": None}
     assert "skill_scan" not in config["writable"]["blocks"]
     path = get_olano_paths().config_path
     assert not path.exists() or "skill_scan" not in path.read_text(encoding="utf-8")

@@ -46,6 +46,7 @@ import { filesPath, parseRoute } from "../../core/routeUrls";
 import { type UrlHistory } from "../../core/useUrlParam";
 import { useAuth } from "../../core/auth";
 import { useT, type LocalDict } from "../../core/i18n";
+import { InlineVideo } from "../../ui/InlineVideo";
 import { Markdown } from "../../ui/Markdown";
 import { useToast } from "../../ui/toast";
 import { useConfirm } from "../../ui/confirm";
@@ -2628,9 +2629,8 @@ function PreviewBody({ file, kind, content, loadingText, raw, readOnly }: Previe
   if (kind === "video") {
     return (
       <div style={{ display: "grid", placeItems: "center", padding: 24, height: "100%" }}>
-        <video
+        <InlineVideo
           src={src}
-          controls
           playsInline
           preload="metadata"
           onError={() => setUndecodable(true)}

@@ -286,6 +286,40 @@ def test_tool_wrapper_without_caller_falls_back_to_shared_only(home, monkeypatch
     assert roots == [home / "shared"]
 
 
+def test_tool_reads_sandbox_and_relative_paths_against_the_callers_workspace(home, caller_ws):
+    """A sandboxed shell works in ``/workspace``, an alias of its workspace.
+
+    A path the agent computed there (``pwd``, ``Path.resolve()``), or a relative
+    one, names its own workspace; the runtime has neither, so the tool re-roots
+    both on the caller's workspace instead of failing with "does not exist".
+    """
+    from olano.tools.olano_admin import olano_install_skill
+    from olano.tools.talk_to import current_agent
+
+    _make_agent(home, "agentfather")
+    _make_agent(home, "subs-mate")
+    rel = "repos/olano-prototypes/agents/subs-mate/skills/bill-watch"
+    token = current_agent.set("agentfather")
+    try:
+        aliased = json.loads(
+            olano_install_skill.invoke({"source_dir": f"/workspace/{rel}", "agent": "subs-mate"})
+        )
+        relative = json.loads(
+            olano_install_skill.invoke({"source_dir": rel, "agent": "subs-mate", "overwrite": True})
+        )
+        escaped = json.loads(
+            olano_install_skill.invoke({"source_dir": "/workspace/../../etc", "agent": "subs-mate"})
+        )
+    finally:
+        current_agent.reset(token)
+
+    assert "error" not in aliased, aliased
+    assert "error" not in relative, relative
+    assert "error" in escaped
+    installed = home / "agents" / "subs-mate" / "workspace" / "skills" / "bill-watch"
+    assert (installed / "scripts" / "bills.py").is_file()
+
+
 def test_hitl_gates_the_install_tool():
     from olano.security.hitl_policy import CATEGORY_TOOLS
 

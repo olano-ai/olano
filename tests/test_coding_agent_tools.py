@@ -8,8 +8,10 @@ OpenCode sends, so the client is exercised end to end.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -336,6 +338,261 @@ def test_sandbox_launch_passes_keys_by_name_and_pins_the_release(tmp_path, monke
     monkeypatch.setenv("SOME_OTHER_SECRET_TOKEN", "x")
     env = cat._child_env(lane, {"OPENAI_API_KEY": "sk-1"})
     assert env == {"DOCKER_HOST": "unix:///var/run/docker.sock", "OPENAI_API_KEY": "sk-1"}
+
+
+OWN_OPENCODE = "/opt/agent-tools/coding-agents/opencode@1.19.6/bin/opencode"
+
+
+class _InstallBackend(_FakeBackend):
+    """A sandbox whose probe and install answer as scripted.
+
+    ``found`` is what the probe prints (``""`` = not found), ``install`` the
+    install's exit code, or an exception it raises.
+    """
+
+    def __init__(self, found: str, install: int | Exception = 0, stderr: str = "") -> None:
+        super().__init__(installed=bool(found))
+        self.found = found
+        self.install = install
+        self.stderr = stderr
+        self.install_timeouts: list[int | None] = []
+
+    def run(self, command: str, *, timeout: int | None = None):
+        self.commands.append(command)
+        if command.startswith("command -v"):
+            return SimpleNamespace(
+                stdout=self.found + "\n" if self.found else "",
+                stderr="",
+                returncode=0 if self.found else 1,
+            )
+        if "npm install" in command:
+            self.install_timeouts.append(timeout)
+            if isinstance(self.install, Exception):
+                raise self.install
+            return SimpleNamespace(stdout="", stderr=self.stderr, returncode=self.install)
+        return SimpleNamespace(stdout="", stderr="", returncode=1)
+
+
+def _sandbox_lane(monkeypatch, backend) -> cat.Lane:
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: backend)
+    lane, _ = cat.resolve_lane("a")
+    assert lane is not None and lane.kind == "sandbox"
+    return lane
+
+
+def test_an_agent_already_on_the_path_is_started_by_name(tmp_path, monkeypatch):
+    backend = _InstallBackend(found="/usr/local/bin/opencode")
+    lane = _sandbox_lane(monkeypatch, backend)
+    argv = cat._launch_argv(cat.OPENCODE, lane, tmp_path, [])
+    assert argv[-1] == f"cd {tmp_path} && exec opencode acp"
+    assert not any("npm install" in c for c in backend.commands)
+
+
+def test_the_release_olano_installed_is_started_by_its_path(tmp_path, monkeypatch):
+    backend = _InstallBackend(found=OWN_OPENCODE)
+    lane = _sandbox_lane(monkeypatch, backend)
+    argv = cat._launch_argv(cat.OPENCODE, lane, tmp_path, [])
+    assert argv[-1] == f"cd {tmp_path} && exec {OWN_OPENCODE} acp"
+    assert not any("npm install" in c for c in backend.commands)
+    # One probe looks on PATH first, then at the pinned install.
+    assert backend.commands == [
+        f"command -v opencode || {{ [ -x {OWN_OPENCODE} ] && echo {OWN_OPENCODE}; }}"
+    ]
+
+
+def test_a_missing_agent_is_installed_then_started_without_npx(tmp_path, monkeypatch):
+    backend = _InstallBackend(found="", install=0)
+    lane = _sandbox_lane(monkeypatch, backend)
+    argv = cat._launch_argv(cat.OPENCODE, lane, tmp_path, ["OPENAI_API_KEY"], marker="m1")
+    assert argv[-1] == f"cd {tmp_path} && export OLANO_CODING_RUN=m1 && exec {OWN_OPENCODE} acp"
+    assert "npx" not in argv[-1]
+    install = [c for c in backend.commands if "npm install" in c]
+    assert len(install) == 1
+    assert "opencode-ai@1.19.6" in install[0]
+    assert "/opt/agent-tools/coding-agents/opencode@1.19.6" in install[0]
+    # The install gets the budget the first run's download always had.
+    assert backend.install_timeouts == [cat.INSTALL_TIMEOUT_S]
+
+
+@pytest.mark.parametrize(
+    "install",
+    [1, 124, RuntimeError("docker exec failed")],
+    ids=["npm-fails", "timed-out", "exec-raises"],
+)
+def test_a_failed_install_falls_back_to_npx(tmp_path, monkeypatch, caplog, install):
+    backend = _InstallBackend(found="", install=install, stderr="npm ERR! network ETIMEDOUT")
+    lane = _sandbox_lane(monkeypatch, backend)
+    with caplog.at_level("WARNING", logger=cat.logger.name):
+        argv = cat._launch_argv(cat.OPENCODE, lane, tmp_path, [])
+    assert argv[-1] == f"cd {tmp_path} && exec npx -y opencode-ai@1.19.6 acp"
+    assert "opencode" in caplog.text
+    if install == 1:
+        assert "npm ERR! network ETIMEDOUT" in caplog.text
+
+
+def test_the_list_says_the_first_run_installs_it(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "default_model", lambda spec, agent: "")
+    backend = _InstallBackend(found="")
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: backend)
+    text = cat.coding_agent_list.invoke({})
+    assert (
+        "not installed yet: the first run installs it in the sandbox "
+        "(opencode-ai@1.19.6 from npm) and later runs reuse it"
+    ) in text
+    # Listing never installs anything.
+    assert not any("npm install" in c for c in backend.commands)
+
+    backend.found = OWN_OPENCODE
+    assert "\n  installed\n" in cat.coding_agent_list.invoke({})
+
+    # The host lane still fetches with npx.
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: None)
+    monkeypatch.setattr(_sandbox_exec, "_host_execution_forbidden", lambda: False)
+    monkeypatch.setattr(cat.shutil, "which", lambda name, path=None: None)
+    text = cat.coding_agent_list.invoke({})
+    assert "not installed: fetched with npx (opencode-ai@1.19.6) on first use" in text
+
+
+# ── the install script, run by a real shell ──────────────────────────────────
+#
+# A fake npm stands in for the registry: it installs a tiny "opencode" the way
+# npm lays out a global install (the package under lib/node_modules, a
+# relative link in bin), so the script's temporary folder, rename, re-check
+# and clean-up all run for real. Linux only: the script relies on GNU mv -T,
+# which the sandbox image has.
+
+_FAKE_NPM = """#!/bin/sh
+echo "$@" >> "$FAKE_NPM_LOG"
+if [ -n "$FAKE_NPM_FAIL" ]; then echo "npm ERR! simulated" >&2; exit 1; fi
+prefix=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prefix) prefix="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -n "$FAKE_NPM_SLEEP" ] && sleep "$FAKE_NPM_SLEEP"
+pkg="$prefix/lib/node_modules/opencode-ai"
+mkdir -p "$pkg/bin" "$prefix/bin"
+printf '#!/bin/sh\necho fake-opencode "$@"\n' > "$pkg/bin/opencode.exe"
+chmod +x "$pkg/bin/opencode.exe"
+ln -s ../lib/node_modules/opencode-ai/bin/opencode.exe "$prefix/bin/opencode"
+"""
+
+linux_only = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="the install script needs GNU mv -T"
+)
+
+
+def _install_env(tmp_path: Path, **extra: str) -> dict[str, str]:
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir(exist_ok=True)
+    npm = bindir / "npm"
+    npm.write_text(_FAKE_NPM, encoding="utf-8")
+    npm.chmod(0o755)
+    return {
+        "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
+        "FAKE_NPM_LOG": str(tmp_path / "npm.log"),
+        **extra,
+    }
+
+
+def _npm_calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "npm.log"
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def _leftovers(root: Path) -> list[str]:
+    return sorted(p.name for p in root.iterdir() if p.name.startswith("."))
+
+
+@linux_only
+def test_install_script_puts_the_release_in_place_once(tmp_path):
+    root = tmp_path / "tool layer" / "coding-agents"  # a space proves the quoting
+    script = cat.sandbox_install_script(cat.OPENCODE, root=str(root))
+    env = _install_env(tmp_path)
+    # Under umask 0, as docker exec runs it.
+    done = subprocess.run(
+        ["sh", "-c", f"umask 000\n{script}"], env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    binary = Path(cat.sandbox_install_binary(cat.OPENCODE, root=str(root)))
+    writable_by_others = [
+        str(p) for p in (root, *root.rglob("*")) if not p.is_symlink() and p.stat().st_mode & 0o022
+    ]
+    assert writable_by_others == []
+    assert binary == root / "opencode@1.19.6" / "bin" / "opencode"
+    assert subprocess.run([str(binary), "acp"], capture_output=True, text=True).stdout == (
+        "fake-opencode acp\n"
+    )
+    calls = _npm_calls(tmp_path)
+    assert len(calls) == 1
+    assert calls[0].startswith(f"install --global --prefix {root}/.opencode@1.19.6.")
+    assert calls[0].endswith(" opencode-ai@1.19.6")
+    assert _leftovers(root) == []
+
+    # Already there: npm is not run again.
+    again = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True)
+    assert again.returncode == 0
+    assert len(_npm_calls(tmp_path)) == 1
+
+
+@linux_only
+def test_install_script_leaves_nothing_behind_when_npm_fails(tmp_path):
+    root = tmp_path / "coding-agents"
+    script = cat.sandbox_install_script(cat.OPENCODE, root=str(root))
+    env = _install_env(tmp_path, FAKE_NPM_FAIL="1")
+    done = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True)
+    assert done.returncode != 0
+    assert "npm ERR! simulated" in done.stderr
+    assert list(root.iterdir()) == []
+
+
+@linux_only
+def test_two_installs_at_once_both_succeed_with_one_copy(tmp_path):
+    root = tmp_path / "coding-agents"
+    script = cat.sandbox_install_script(cat.OPENCODE, root=str(root))
+    env = _install_env(tmp_path, FAKE_NPM_SLEEP="1")
+    procs = [
+        subprocess.Popen(["sh", "-c", script], env=env, stderr=subprocess.PIPE, text=True)
+        for _ in range(2)
+    ]
+    results = [(p.wait(timeout=60), p.stderr.read() if p.stderr else "") for p in procs]
+    assert [code for code, _ in results] == [0, 0], results
+    # Both downloaded; one copy won the rename and the other was dropped.
+    assert len(_npm_calls(tmp_path)) == 2
+    assert sorted(p.name for p in root.iterdir()) == ["opencode@1.19.6"]
+    binary = cat.sandbox_install_binary(cat.OPENCODE, root=str(root))
+    assert subprocess.run([binary], capture_output=True, text=True).stdout == "fake-opencode\n"
+
+
+@linux_only
+def test_install_script_clears_old_releases_and_abandoned_installs(tmp_path):
+    root = tmp_path / "coding-agents"
+    old = root / "opencode@1.0.0" / "bin"
+    old.mkdir(parents=True)
+    (old / "opencode").write_text("old", encoding="utf-8")
+    abandoned = root / ".opencode@1.19.6.abc123"
+    (abandoned / "lib").mkdir(parents=True)
+    two_hours_ago = time.time() - 7200
+    os.utime(abandoned, (two_hours_ago, two_hours_ago))
+    in_progress = root / ".opencode@1.19.6.def456"  # another run installing now
+    in_progress.mkdir()
+
+    script = cat.sandbox_install_script(cat.OPENCODE, root=str(root))
+    done = subprocess.run(
+        ["sh", "-c", script], env=_install_env(tmp_path), capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in root.iterdir()) == [
+        ".opencode@1.19.6.def456",
+        "opencode@1.19.6",
+    ]
 
 
 class _MemoryBackend(_FakeBackend):

@@ -169,6 +169,7 @@ nav:
       - The mobile app: feature-guides/mobile-app.md
       - Budgets: feature-guides/budgets.md
       - Ask the agent: feature-guides/ask-the-agent.md
+      - Moving from OpenClaw or Hermes Agent: feature-guides/moving-from-openclaw-or-hermes.md
       - Beyond the deployment, A2A and MCP: feature-guides/a2a-and-mcp.md
   - Models and credits: models-and-credits.md
   - Olano Cloud: olano-cloud.md

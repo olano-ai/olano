@@ -56,6 +56,7 @@ from typing import Annotated, Any, cast
 
 from langchain_core.tools import tool
 
+from olano.backends.interpreter_shims import CONTAINER_TOOL_LAYER_DIR, INSTALLER_SKELETONS
 from olano.security.tool_metadata import tool_metadata
 from olano.tools._toolkit import make_toolkit_api
 
@@ -69,8 +70,20 @@ MAX_REPLY_CHARS = 6_000
 MAX_STEPS_LISTED = 40
 #: Most events kept in the saved transcript.
 MAX_EVENTS_SAVED = 4_000
-#: How long starting the agent (download, initialize, new session) may take.
+#: How long starting the agent (initialize, new session, and the download when
+#: it is started with npx) may take.
 STARTUP_TIMEOUT_S = 180.0
+#: How long installing the pinned release in the sandbox may take: the budget
+#: the first run's download always had, when npx did it inside the startup.
+INSTALL_TIMEOUT_S = int(STARTUP_TIMEOUT_S)
+#: Where the pinned releases are installed in the sandbox, one folder per
+#: agent and version (``opencode@1.19.6``). It is in the shared tool layer, a
+#: host folder mounted into every sandbox, so one install outlives a rebuilt
+#: container and serves every agent on the deployment.
+SANDBOX_INSTALL_ROOT = f"{CONTAINER_TOOL_LAYER_DIR}/coding-agents"
+#: A temporary install folder older than this is left over from an install
+#: that was killed (its container stopped mid-download), and is removed.
+_STALE_INSTALL_MINUTES = 60
 #: Largest single protocol line accepted from the agent (a file read can be big).
 STREAM_LIMIT = 16 * 1024 * 1024
 #: File headers in an apply_patch style patch (OpenCode's edit tool).
@@ -169,10 +182,18 @@ OPENCODE = CodingAgentSpec(
         "groq": "groq",
         "deepseek": "deepseek",
     },
-    # Measured on a real sandbox with half a core: OpenCode holds about 500 MB
-    # resident once it is up. At 512 MB (the smallest automatic limit) a fix
-    # and its follow-up both stalled until their time limit; at 768 MB and at
-    # 1 GB both finished in under a minute.
+    # The floor, from real sandboxes with half a core: a fix and its follow-up
+    # both stalled until their time limit at 512 MB (the smallest automatic
+    # limit) and both finished at 768 MB and at 1 GB. Above it OpenCode has no
+    # fixed size: it is a Bun program, and Bun sizes its heap to the limit it
+    # sees. With a session open and nothing to do it held about 310 to 335 MB;
+    # on the same fix and follow-up it reached about 700 MB resident in a
+    # 768 MB sandbox and 1.3 to 1.6 GB in a 2 GB one; in both the sandbox hit
+    # its limit and the kernel reclaimed memory rather than killing it. It was
+    # on the CPU nearly throughout in both sizes, and the fix took about twice
+    # as long in 768 MB (223 to 230 s, against 107 to 111 s in 2 GB).
+    # The project's own builds and tests run in the same sandbox and share
+    # that limit; nothing here measured how much they need on top.
     min_sandbox_memory_mib=768,
 )
 
@@ -272,8 +293,9 @@ def memory_shortfall(spec: CodingAgentSpec, have: int | None) -> str:
         "until the time limit, so the run was not started. Ask the owner to raise the "
         "sandbox memory: Config → Sandbox resources sets it for every agent, or "
         'sandbox: { memory: "2g" } in this agent\'s agent.json5 sets it for this agent '
-        "only. 2 GB leaves room for the project's own builds and tests. The sandbox is "
-        "rebuilt on the agent's next start; its workspace is kept."
+        "only. The project's own builds and tests run in the same sandbox and share "
+        "that memory. The sandbox is rebuilt on the agent's next start; its workspace "
+        "is kept."
     )
 
 
@@ -595,6 +617,102 @@ class RunOutcome:
     transcript: str = ""
 
 
+def sandbox_install_prefix(spec: CodingAgentSpec, root: str = SANDBOX_INSTALL_ROOT) -> str:
+    """The folder ``spec``'s pinned release is installed into in the sandbox."""
+    return f"{root}/{spec.id}@{spec.version}"
+
+
+def sandbox_install_binary(spec: CodingAgentSpec, root: str = SANDBOX_INSTALL_ROOT) -> str:
+    """The path of ``spec``'s binary in that folder."""
+    return f"{sandbox_install_prefix(spec, root)}/bin/{spec.binary}"
+
+
+def sandbox_install_script(spec: CodingAgentSpec, root: str = SANDBOX_INSTALL_ROOT) -> str:
+    """Shell that installs ``spec``'s pinned release under ``root``; exits 0 once it is there.
+
+    The release goes into a temporary folder next to its final place and is
+    renamed into place only when npm has finished, so a run never finds half
+    an install. Two runs installing at once each use their own temporary
+    folder: the first rename wins, the second fails because the folder now
+    exists, and that run drops its copy and uses the winner's (npm's cache,
+    shared by both, writes each download to a temporary file and moves it into
+    place, so sharing it is safe). Nothing waits on a lock, so a stuck install
+    never holds up the next run. Folders of other releases are removed once
+    this one is in place, and temporary folders older than
+    ``_STALE_INSTALL_MINUTES`` (left by an install whose container was stopped
+    mid-download) before a new install starts.
+    """
+    q = shlex.quote
+    prefix = sandbox_install_prefix(spec, root)
+    binary = sandbox_install_binary(spec, root)
+    temp_name = f".{spec.id}@{spec.version}"
+    skeleton = " ".join(f'"$t"/{q(rel)}' for rel in INSTALLER_SKELETONS["npm_config_prefix"])
+    return "\n".join(
+        [
+            f"[ -x {q(binary)} ] && exit 0",
+            "set -e",
+            # docker exec runs commands under umask 0; every agent on the
+            # deployment runs this binary, so only its owner may change it.
+            "umask 022",
+            f"mkdir -p {q(root)}",
+            f"find {q(root)} -maxdepth 1 -name {q('.' + spec.id + '@*')}"
+            f" -mmin +{_STALE_INSTALL_MINUTES} -exec rm -rf {{}} + 2>/dev/null || true",
+            f"t=$(mktemp -d {q(root + '/' + temp_name + '.XXXXXX')})",
+            "trap 'rm -rf \"$t\"' EXIT",
+            'chmod 755 "$t"',
+            f"mkdir -p {skeleton}",
+            'npm install --global --prefix "$t" --no-fund --no-audit --no-update-notifier'
+            f" --loglevel=error {q(spec.npm_package + '@' + spec.version)}",
+            f'mv -T "$t" {q(prefix)} 2>/dev/null || true',
+            f"[ -x {q(binary)} ]",
+            f"for old in {q(root)}/{q(spec.id + '@')}*; do"
+            f' [ "$old" = {q(prefix)} ] || rm -rf "$old" || true; done',
+        ]
+    )
+
+
+def _sandbox_binary(spec: CodingAgentSpec, lane: Lane) -> str:
+    """The command that starts ``spec`` in the sandbox, or ``""`` when it is not there.
+
+    One on PATH wins (the image's, or one a person installed), started by its
+    name as it always was; then the pinned release Olano installed, by path.
+    """
+    own = sandbox_install_binary(spec)
+    probe = lane.backend.run(
+        f"command -v {shlex.quote(spec.binary)} || "
+        f"{{ [ -x {shlex.quote(own)} ] && echo {shlex.quote(own)}; }}",
+        timeout=20,
+    )
+    if int(getattr(probe, "returncode", 1)) != 0:
+        return ""
+    found = (str(getattr(probe, "stdout", "") or "").strip().splitlines() or [""])[-1].strip()
+    return own if found == own else spec.binary
+
+
+def _install_in_sandbox(spec: CodingAgentSpec, lane: Lane) -> str:
+    """Install ``spec``'s pinned release in the sandbox; the path to start it, or ``""``.
+
+    ``""`` (the run then starts it with npx, as before) when the install
+    fails, times out or cannot run: installing is how a run avoids npx, never
+    a reason for the run to fail.
+    """
+    try:
+        res = lane.backend.run(sandbox_install_script(spec), timeout=INSTALL_TIMEOUT_S)
+    except Exception:
+        logger.warning("coding agent: could not install %s in the sandbox", spec.id, exc_info=True)
+        return ""
+    if int(getattr(res, "returncode", 1)) == 0:
+        return sandbox_install_binary(spec)
+    logger.warning(
+        "coding agent: installing %s@%s in the sandbox failed (exit %s); starting it with npx: %s",
+        spec.npm_package,
+        spec.version,
+        getattr(res, "returncode", "?"),
+        str(getattr(res, "stderr", "") or "").strip()[-500:],
+    )
+    return ""
+
+
 def _launch_argv(
     spec: CodingAgentSpec, lane: Lane, workdir: Path, env_names: list[str], marker: str = ""
 ) -> list[str]:
@@ -602,13 +720,18 @@ def _launch_argv(
 
     In the sandbox, ``marker`` is exported into the agent's environment so every
     process of the run inherits it and ``_reap_sandbox_run`` can find them.
+
+    In the sandbox the agent is started directly, never through npx when that
+    can be helped: npx's own process stays alive as the agent's parent for the
+    whole run, and it held about 280 MB of the sandbox's memory next to
+    OpenCode (measured in a 2 GB sandbox, where one run in three was killed by
+    the memory limit). So a missing agent is installed first
+    (``sandbox_install_script``) and npx is only the fallback when that fails.
+    The host lane keeps npx: the host's memory is not a sandbox's.
     """
     if lane.kind == "sandbox":
-        probe = lane.backend.run(f"command -v {shlex.quote(spec.binary)}", timeout=20)
-        if int(getattr(probe, "returncode", 1)) == 0:
-            inner = shlex.join([spec.binary, *spec.args])
-        else:
-            inner = shlex.join(["npx", *spec.npx_args])
+        binary = _sandbox_binary(spec, lane) or _install_in_sandbox(spec, lane)
+        inner = shlex.join([binary, *spec.args] if binary else ["npx", *spec.npx_args])
         tag = f"export {_RUN_MARKER}={shlex.quote(marker)} && " if marker else ""
         argv = list(
             lane.backend.exec_argv(
@@ -1009,9 +1132,9 @@ def coding_agent_list() -> str:
     """List the coding agents this agent can hand work to, and what each needs.
 
     Shows where they would run (this agent's sandbox or the host shell), whether
-    each is already installed there (otherwise it is fetched with npx on first
-    use), the model it would use by default and which provider key that needs.
-    Never shows key values.
+    each is already installed there (otherwise the first run installs it), the
+    model it would use by default and which provider key that needs. Never
+    shows key values.
     """
     agent = _agent_name()
     lane, reason = resolve_lane(agent)
@@ -1041,17 +1164,21 @@ def coding_agent_list() -> str:
             installed = False
             try:
                 if lane.kind == "sandbox":
-                    res = lane.backend.run(f"command -v {shlex.quote(spec.binary)}", timeout=20)
-                    installed = int(getattr(res, "returncode", 1)) == 0
+                    installed = bool(_sandbox_binary(spec, lane))
                 else:
                     installed = bool(shutil.which(spec.binary, path=_host_env().get("PATH")))
             except Exception:
                 installed = False
-            lines.append(
-                "  installed"
-                if installed
-                else f"  not installed: fetched with npx ({spec.npm_package}@{spec.version}) on first use"
-            )
+            release = f"{spec.npm_package}@{spec.version}"
+            if installed:
+                lines.append("  installed")
+            elif lane.kind == "sandbox":
+                lines.append(
+                    f"  not installed yet: the first run installs it in the sandbox ({release} "
+                    "from npm) and later runs reuse it"
+                )
+            else:
+                lines.append(f"  not installed: fetched with npx ({release}) on first use")
         model = default_model(spec, agent)
         if model:
             _keys, missing = provider_env(spec, model)

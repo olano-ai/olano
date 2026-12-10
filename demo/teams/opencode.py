@@ -18,6 +18,13 @@ What is real in the take:
   network behind the recording machine's outbound proxy, because the published sandbox image is
   private there. The proxy settings reach the sandbox's commands the way the product gives a
   sandbox its egress proxy (``_recording_proxy_env``).
+- **The approval.** Folio runs under *Supervised* (``security: {profile: "safe"}``), where a
+  coding run asks like a shell command does, and the flow sets the chat's approval mode to
+  *Manual* first: in the chat's default *Auto* mode the runner approves the run without a card.
+  The card is raised only when the product's own decision, Folio's agent.json5 and then the
+  chat's mode, says the call waits for a person (``_ask``); under the default *Trusted* profile
+  or in an Auto chat a run starts at once, and the take stops instead of showing a card the
+  product would not show.
 - **The runs.** Both ``coding_agent_run`` calls are the product's own tool, run for real after
   the approval card is accepted: OpenCode is fetched with npx inside the container (pinned
   release), works on the folder with the ``openai/gpt-6-luna`` model on the recording machine's
@@ -185,12 +192,42 @@ def _test_args(ctx: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ask(ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    """The approval the runtime raises for this call (``coding_agent_run`` needs approval)."""
-    from olano.core.runner import _classify_interrupt_action_risk
+    """The approval the runtime raises for this call, when Folio's settings make it ask.
 
+    ``coding_agent_run`` is approved like a shell command: it waits for a person under the
+    Supervised and Locked-down profiles, with "Ask before shell commands", or when set to always
+    ask. Folio is Supervised (see TEAM). The dashboard chat's approval mode decides too: in Auto
+    (its default) and Act the runner approves the call without a card, so the flow sets the chat to
+    Manual first. If the product, asked the way runner.astream_events asks it (the agent.json5 the
+    take seeded, then the chat's mode), would not show the card, the take stops here.
+    """
+    from olano.config.loader import load_agent_config
+    from olano.core.runner import (
+        _always_asks_human,
+        _classify_interrupt_action_risk,
+        _manual_action_indices,
+    )
+    from olano.security.hitl_policy import resolve_approval_set
+
+    config = load_agent_config(ctx["agent"])
+    if "coding_agent_run" not in resolve_approval_set(config):
+        raise RuntimeError(
+            f"{ctx['agent']}'s settings do not make coding_agent_run ask for approval, so the "
+            "product would not show this card. Give the agent a security profile that asks."
+        )
+    action: dict[str, Any] = {"name": "coding_agent_run", "args": dict(ctx["args"])}
+    mode = str(ctx.get("session_mode") or "auto").lower()
+    if mode in ("auto", "act"):
+        shown = _always_asks_human(action)
+    else:
+        shown = bool(_manual_action_indices([action], config))
+    if not shown:
+        raise RuntimeError(
+            f"In the chat's {mode!r} mode the runner approves coding_agent_run without a card, "
+            "so the product would not show this card. Set the chat to Manual first."
+        )
     _ensure_project(ctx["agent"])
     _ensure_sandbox(ctx["agent"])
-    action: dict[str, Any] = {"name": "coding_agent_run", "args": dict(ctx["args"])}
     action["risk"] = _classify_interrupt_action_risk(action)
     return [action]
 
@@ -267,6 +304,8 @@ TEAM = {
             "description": "Runs the web shop: orders, stock and the shop's code.",
             "title": "Web shop",
             "manager": None,
+            # Supervised: a coding run waits for the owner's approval (see _ask).
+            "security": {"profile": "safe"},
         },
     ],
     "files": {
