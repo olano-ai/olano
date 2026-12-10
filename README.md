@@ -199,7 +199,7 @@ Agents are JSON5 files (comments and trailing commas allowed). A trimmed example
 Everything lives under one home directory:
 
 ```
-~/.olano/                          # new installs; an existing ~/olano/ or ~/.lionclaw/ keeps being used
+~/.olano/                          # new installs; an existing ~/olano/ keeps being used
   config.yaml                      # deployment-wide settings
   organization.yaml                # org chart for agent-to-agent messaging
   agents/<name>/agent.json5        # one agent
@@ -207,19 +207,13 @@ Everything lives under one home directory:
   sessions/  vault/  skills/  catalog/
 ```
 
-The home is resolved from `--home`, then `OLANO_HOME`, then `LIONCLAW_HOME`,
-then `~/.olano` if it exists, then `~/olano` if it exists (an install made
-while that visible name was the default), then `~/.lionclaw` if it exists, and
-is created at `~/.olano` otherwise. A `~/olano` that is a source checkout
+The home is resolved from `--home`, then `OLANO_HOME`, then `~/.olano` if it
+exists, then `~/olano` if it exists (an install made while that visible name
+was the default), and is created at `~/.olano` otherwise. A `~/olano` that is a source checkout
 (this repository cloned from your home directory, so it holds `pyproject.toml`
 or `.git`) is never the home, so the vault and the agents never land inside a
 git work tree. A project-local `agents/` directory is also searched
-during development only. Environment variables can be written as `OLANO_*` or
-the older `LIONCLAW_*`; both spellings work, and `LIONCLAW_*` wins when both
-are set. Two exceptions: `OLANO_HOME` outranks `LIONCLAW_HOME`, and the
-variables the deploy scripts write for the compose stack (the image pins, the
-home directory name, the pull flag) are not runtime settings and are not
-mirrored.
+during development only. Environment variables are named `OLANO_*`.
 
 The user guide is published at [docs.olano.ai](https://docs.olano.ai): the
 dashboard tab by tab, the full field references for `agent.json5` and
@@ -310,11 +304,8 @@ workflow with a version, promotes that commit's images to `:X.Y.Z`, `:X.Y` and
 
 ## Status and history
 
-The project started in March 2026 as LionClaw and was renamed Olano in mid
-2026. The rename is complete at the product level; the `LIONCLAW_*`
-environment variable names, the `~/.lionclaw` and `~/.olano` home directories
-of earlier installs and a few internal identifiers remain supported so
-existing installs keep working unchanged. Releases are tagged `vX.Y.Z` and
+The project started in March 2026. Installs made under its earlier name keep
+working unchanged. Releases are tagged `vX.Y.Z` and
 listed on the [releases page](https://github.com/olano-ai/olano/releases); the
 deepagents dependency is pinned to an exact release.
 
