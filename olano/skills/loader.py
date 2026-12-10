@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -481,6 +482,87 @@ def compute_skipped_skills(
             ]
             skipped[result.skill_name] = "; ".join(dict.fromkeys(reasons)) or "flagged by audit"
     return skipped
+
+
+SkillPrint = tuple[int, int, int, int]
+
+
+def skill_md_fingerprint(path: str) -> SkillPrint | None:
+    """What a SKILL.md is on disk right now, or ``None`` when the host cannot see it.
+
+    Every check that decides whether a skill may reach a prompt (the security
+    audit, ``requires_tools``, ``disabled_skills``) reads the SKILL.md and
+    nothing else, so its device, inode, mtime and size tell whether an earlier
+    verdict still holds: a folder replaced by an install, or a SKILL.md edited
+    in place, reads differently.
+    """
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def skill_md_fingerprints(config: AgentConfig, workspace: Workspace) -> dict[str, SkillPrint]:
+    """The fingerprint of every SKILL.md under the agent's skill sources.
+
+    Keyed by normalized path. The builder takes this *before* it runs its
+    checks, so a skill that changes while they run reads as changed at prompt
+    time and is checked again instead of trusted (see
+    ``core.skill_audit_middleware``).
+    """
+    prints: dict[str, SkillPrint] = {}
+    for d in _skill_source_dirs(config, workspace):
+        for skill_md in Path(d).rglob("SKILL.md"):
+            fingerprint = skill_md_fingerprint(str(skill_md))
+            if fingerprint is not None:
+                prints[os.path.normpath(str(skill_md))] = fingerprint
+    return prints
+
+
+def late_skill_block_reason(config: AgentConfig, skill_md: str) -> str | None:
+    """Why a skill the build never checked must stay out of the prompt, or ``None``.
+
+    The builder checks every skill once: the security audit
+    (:func:`compute_skipped_skills`), ``requires_tools``
+    (:func:`compute_gated_skills`) and ``disabled_skills``. A skill installed
+    or replaced after that reaches the agent's next new conversation without a
+    restart, so the prompt gate asks this for it and applies the same three
+    rules to its SKILL.md. A SKILL.md that cannot be read is kept out: nothing
+    unchecked reaches a prompt.
+    """
+    path = Path(skill_md)
+    try:
+        wanted = os.path.normpath(skill_md)
+        skill = next(
+            (
+                s
+                for s in discover_skills(path.parent)
+                if os.path.normpath(str(s.get("location") or "")) == wanted
+            ),
+            None,
+        )
+        name = str((skill or {}).get("name") or path.parent.name)
+        if name.lower() in disabled_skill_names(config):
+            return "switched off in disabled_skills"
+        if skill is not None:
+            gated = gated_skill_reason(skill, effective_tool_names(config))
+            if gated:
+                return gated
+        if getattr(config.security, "skill_audit", False):
+            from olano.security.skill_audit import audit_skill
+
+            level = getattr(config.security, "skill_audit_level", "strict")
+            result = audit_skill(path, level=level)
+            if not result.approved:
+                reasons = [
+                    str(f.get("description", "")) for f in result.findings if f.get("description")
+                ]
+                return "; ".join(dict.fromkeys(reasons)) or "flagged by audit"
+    except Exception as exc:  # unreadable or malformed: never let it through unchecked
+        logger.debug("late skill check failed for %s", skill_md, exc_info=True)
+        return f"could not be checked ({type(exc).__name__})"
+    return None
 
 
 def load_subagent_registry(config: AgentConfig, workspace: Workspace) -> dict[str, dict[str, Any]]:
