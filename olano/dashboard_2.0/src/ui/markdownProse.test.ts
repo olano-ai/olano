@@ -217,3 +217,40 @@ describe("renderProse tables", () => {
     assert.ok(render(table).includes('<td class="md-col-s" style="text-align:right">S$688,000</td>'));
   });
 });
+
+describe("renderProse block quotes", () => {
+  // The block reaches renderProse HTML-escaped, so a quote's marker is `&gt;`
+  // by then. Matching a raw `>` never fired: every quote showed its marker as text.
+  it("renders a quoted line as a quote, without its marker", () => {
+    assert.equal(render("Before\n> A quoted reply.\nAfter"), "<p>Before</p><blockquote>A quoted reply.</blockquote><p>After</p>");
+  });
+
+  it("keeps consecutive quoted lines in one quote", () => {
+    const html = render("> The discount check used >\n> rather than >=.");
+    assert.equal(count(html, "<blockquote>"), 1, html);
+    assert.equal(html, "<blockquote>The discount check used &gt;<br>rather than &gt;=.</blockquote>");
+  });
+
+  it("starts a new quote after a blank line", () => {
+    assert.equal(render("> one\n\n> two"), "<blockquote>one</blockquote><blockquote>two</blockquote>");
+  });
+
+  it("keeps a blank quoted line as a break inside the quote", () => {
+    assert.equal(render("> one\n>\n> two"), "<blockquote>one<br><br>two</blockquote>");
+  });
+
+  it("formats inline markdown inside a quote", () => {
+    const html = render("> Run `python -m unittest` and **check** it.");
+    assert.ok(html.startsWith("<blockquote>") && html.endsWith("</blockquote>"), html);
+    assert.ok(html.includes("<code"), html);
+    assert.ok(html.includes("<strong>check</strong>"), html);
+  });
+
+  it("does not quote a line with a > in the middle", () => {
+    assert.equal(render("Totals > 30 get the discount."), "<p>Totals &gt; 30 get the discount.</p>");
+  });
+
+  it("closes an open list before a quote", () => {
+    assert.equal(render("- a\n- b\n> note"), "<ul><li>a</li><li>b</li></ul><blockquote>note</blockquote>");
+  });
+});
