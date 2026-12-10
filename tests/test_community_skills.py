@@ -1,15 +1,20 @@
 """Installing Agent Skills from a public Git repository (`olano/skills/community.py`).
 
-The clone is the one network step, so the tests replace it with a copy of a
+The clone is the one network step, so most tests replace it with a copy of a
 local fixture repository; everything after it (discovery, the license gate, the
-real `install_skill` copy, provenance) runs for real.
+real `install_skill` copy, provenance) runs for real. The tests of the fetch
+itself (branch, tag, full commit id) run the real git against a local bare
+repository.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +24,7 @@ from olano.skills.community import (
     CommunitySkillError,
     install_repo_skills,
     list_repo_skills,
+    parse_skill_frontmatter,
     parse_source,
 )
 
@@ -268,3 +274,428 @@ def test_tool_installs_with_an_administrator_present(home, fake_repo, monkeypatc
     out = json.loads(olano_install_skill_from_repo.invoke({"source": "o/r", "skills": "solo"}))
     assert out["installed"][0]["name"] == "solo"
     assert (home / "skills" / "solo" / PROVENANCE_FILENAME).is_file()
+
+
+# ── fetching: a branch or tag at its tip, a full commit id as that commit ─────
+
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+
+
+def _git(cwd: Path, *args: str) -> str:
+    """Run git for a fixture: no hooks, no signing, nothing from the caller's GIT_* env."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "tag.gpgSign=false",
+            "-c",
+            "init.defaultBranch=main",
+            "-c",
+            "core.hooksPath=/dev/null",
+            *args,
+        ],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+    return result.stdout.strip()
+
+
+@pytest.fixture
+def git_upstream(tmp_path, monkeypatch):
+    """A real repository behind a local bare clone: two commits on main, tag v1 on the first.
+
+    The installer builds GitHub URLs and refuses git's local transport; the
+    fixture points the clone URL at the bare repository and allows that one
+    transport, so the fetch code runs unchanged against a repository on disk.
+    """
+    work = tmp_path / "work"
+    work.mkdir()
+    _git(work, "init", "--quiet")
+    (work / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(work / "skills" / "alpha", "alpha")
+    _git(work, "add", "-A")
+    _git(work, "commit", "--quiet", "-m", "first")
+    first = _git(work, "rev-parse", "HEAD")
+    _git(work, "tag", "v1")
+    (work / "skills" / "alpha" / "SKILL.md").write_text(
+        "---\nname: alpha\ndescription: Does alpha, second edition\n---\n", encoding="utf-8"
+    )
+    _git(work, "commit", "--quiet", "-am", "second")
+    second = _git(work, "rev-parse", "HEAD")
+    bare = tmp_path / "upstream.git"
+    _git(tmp_path, "clone", "--quiet", "--bare", str(work), str(bare))
+    monkeypatch.setattr(community, "_GIT_SAFETY_OPTIONS", ("-c", "core.hooksPath=/dev/null"))
+    monkeypatch.setattr(community.RepoSource, "clone_url", property(lambda self: str(bare)))
+    return SimpleNamespace(first=first, second=second)
+
+
+def _fetch(ref: str | None, target: Path) -> tuple[str, str]:
+    commit = community._clone(parse_source("o/r", ref), target)
+    return commit, (target / "skills" / "alpha" / "SKILL.md").read_text(encoding="utf-8")
+
+
+@needs_git
+def test_a_branch_or_tag_is_fetched_at_its_tip(git_upstream, tmp_path):
+    commit, text = _fetch(None, tmp_path / "default")
+    assert commit == git_upstream.second and "second edition" in text
+    assert _fetch("main", tmp_path / "main")[0] == git_upstream.second
+    commit, text = _fetch("v1", tmp_path / "tag")
+    assert commit == git_upstream.first and "second edition" not in text
+
+
+@needs_git
+def test_a_full_commit_id_is_fetched_as_that_commit(git_upstream, tmp_path):
+    # `git clone --branch` takes names only, so this used to fail outright,
+    # although the tool promised "branch, tag or commit". The commit is not the
+    # tip of any branch: it is fetched by id, not found by cloning a branch.
+    commit, text = _fetch(git_upstream.first, tmp_path / "by-id")
+    assert commit == git_upstream.first and "second edition" not in text
+    assert _fetch(git_upstream.first.upper(), tmp_path / "upper")[0] == git_upstream.first
+
+
+def test_a_full_commit_id_is_spelled_in_lowercase():
+    upper = "F317970FFD379E0ACE12876190F6D08695323F64"
+    assert parse_source("o/r", upper).ref == upper.lower()
+    assert parse_source("o/r", "V1.2-Beta").ref == "V1.2-Beta"  # names keep their case
+
+
+@needs_git
+def test_an_unknown_commit_id_is_refused_with_what_to_do(git_upstream, tmp_path):
+    with pytest.raises(CommunitySkillError, match="Could not fetch commit") as caught:
+        _fetch("1234567890abcdef" * 2 + "12345678", tmp_path / "missing")
+    assert "branch or tag" in str(caught.value)
+
+
+@needs_git
+def test_a_shortened_commit_id_asks_for_the_full_one(git_upstream, tmp_path):
+    with pytest.raises(CommunitySkillError, match="40-character"):
+        _fetch(git_upstream.first[:7], tmp_path / "short")
+
+
+@needs_git
+def test_installing_at_a_commit_records_that_commit(home, git_upstream):
+    result = install_repo_skills("o/r", ref=git_upstream.first)
+
+    dest = home / "skills" / "alpha"
+    provenance = json.loads((dest / PROVENANCE_FILENAME).read_text(encoding="utf-8"))
+    assert provenance["ref"] == provenance["commit"] == result["commit"] == git_upstream.first
+    assert "second edition" not in (dest / "SKILL.md").read_text(encoding="utf-8")
+
+
+@needs_git
+def test_git_runs_without_hooks_or_the_local_and_command_transports(tmp_path):
+    options = " ".join(community._GIT_SAFETY_OPTIONS)
+    for setting in ("core.hooksPath=/dev/null", "protocol.file.allow=never"):
+        assert setting in options
+    assert "protocol.ext.allow=never" in options
+    bare = tmp_path / "local.git"
+    _git(tmp_path, "init", "--quiet", "--bare", str(bare))
+
+    result = community._run_git(["ls-remote", "--", str(bare)])
+
+    assert result.returncode != 0 and "not allowed" in result.stderr
+
+
+# ── the usual hidden skill folders are searched, no other hidden folder is ────
+
+
+def test_list_enters_the_usual_hidden_skill_folders_and_no_others(fake_repo):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    searched = {
+        "claude-skill": ".claude/skills/claude-skill",
+        "agents-skill": ".agents/skills/agents-skill",
+        "curated": "skills/.curated/curated",
+        "system": "skills/.system/system",
+        "experimental": "skills/.experimental/experimental",
+    }
+    for name, path in searched.items():
+        _skill(repo / path, name)
+    for name, path in {
+        "command": ".claude/commands/command",
+        "workflow": ".github/skills/workflow",
+        "nested": "x/.claude/skills/nested",
+        "below-root": ".claude/skills/.drafts/below-root",
+        "other": "skills/.other/other",
+    }.items():
+        _skill(repo / path, name)
+
+    listing = list_repo_skills("o/r")
+
+    assert {s["name"]: s["path"] for s in listing["skills"]} == searched
+    assert "skipped" not in listing
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["o/r/.claude/skills/x", "o/r/.agents/skills", "o/r/skills/.curated/x", "o/r/.claude"],
+)
+def test_a_path_into_a_usual_hidden_skill_folder_is_accepted(text):
+    assert parse_source(text).path == text.split("/", 2)[2]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "o/r/.claude/commands",
+        "o/r/.claude/skills/x/.git",
+        "o/r/.github/skills/x",
+        "o/r/x/.claude/skills/y",
+        "o/r/skills/.other",
+        "o/r/.claude/skills/../../etc",
+    ],
+)
+def test_a_path_into_any_other_hidden_folder_is_refused(text):
+    with pytest.raises(CommunitySkillError, match="not allowed"):
+        parse_source(text)
+
+
+def test_a_skill_kept_only_under_claude_skills_installs(home, fake_repo):
+    # nextlevelbuilder/ui-ux-pro-max-skill keeps its main skill nowhere else.
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / ".claude" / "skills" / "ui-ux-pro-max", "ui-ux-pro-max")
+    _skill(repo / "cli" / "assets" / "skills" / "design", "design")
+
+    install_repo_skills("o/r", names=["ui-ux-pro-max"])
+
+    dest = home / "skills" / "ui-ux-pro-max"
+    provenance = json.loads((dest / PROVENANCE_FILENAME).read_text(encoding="utf-8"))
+    assert provenance["path"] == ".claude/skills/ui-ux-pro-max"
+    shutil.rmtree(dest)
+    install_repo_skills("o/r/.claude/skills/ui-ux-pro-max")
+    assert (dest / "SKILL.md").is_file()
+
+
+# ── folders that are not skills are passed over, with the reason ──────────────
+
+_RENDER_FIXTURE = "# Render\n\n```sh\nnpx --yes hyperframes@0.8.12 render\n```\n"
+
+
+def test_folders_that_are_not_skills_are_passed_over_with_the_reason(fake_repo):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    texts = {
+        # heygen-com/hyperframes@v0.10.30 lists a "Render" skill whose description
+        # is "```sh": a document that happens to be called SKILL.md.
+        "docs/render": _RENDER_FIXTURE,
+        "bad-yaml": "---\nname: [unclosed\ndescription: x\n---\n",
+        "listy": "---\n- one\n- two\n---\n",
+        "nodesc": "---\nname: nodesc\n---\n",
+        "fenced": '---\nname: fenced\ndescription: "```sh"\n---\n',
+    }
+    for path, text in texts.items():
+        (repo / path).mkdir(parents=True)
+        (repo / path / "SKILL.md").write_text(text, encoding="utf-8")
+    (repo / "latin1").mkdir()
+    (repo / "latin1" / "SKILL.md").write_bytes(b"---\nname: caf\xe9\ndescription: x\n---\n")
+    (repo / "linked").mkdir()
+    (repo / "linked" / "SKILL.md").symlink_to("../skills/alpha/SKILL.md")
+    # A component registry item (hyperframes ships seven under registry/blocks/).
+    _skill(repo / "registry" / "blocks" / "caption", "caption")
+    (repo / "registry" / "blocks" / "caption" / "registry-item.json").write_text("{}", "utf-8")
+
+    listing = list_repo_skills("o/r")
+
+    assert [s["name"] for s in listing["skills"]] == ["alpha"]
+    reasons = {s["path"]: s["reason"] for s in listing["skipped"]}
+    assert set(reasons) == {*texts, "latin1", "linked", "registry/blocks/caption"}
+    assert "no YAML frontmatter" in reasons["docs/render"]
+    assert "not valid YAML" in reasons["bad-yaml"]
+    assert "not a set of fields" in reasons["listy"]
+    assert "no name or no description" in reasons["nodesc"]
+    assert "code block" in reasons["fenced"]
+    assert "not UTF-8" in reasons["latin1"]
+    assert "symbolic link" in reasons["linked"]
+    assert "registry item" in reasons["registry/blocks/caption"]
+
+
+def test_a_registry_item_lists_when_its_folder_is_named(fake_repo):
+    repo, _ = fake_repo
+    _skill(repo / "registry" / "blocks" / "caption", "caption")
+    (repo / "registry" / "blocks" / "caption" / "registry-item.json").write_text("{}", "utf-8")
+    with pytest.raises(CommunitySkillError, match="registry item"):
+        list_repo_skills("o/r")
+
+    listing = list_repo_skills("o/r/registry/blocks/caption")
+
+    assert [s["name"] for s in listing["skills"]] == ["caption"]
+
+
+def test_test_and_fixture_folders_are_searched_only_when_named(fake_repo):
+    repo, _ = fake_repo
+    _skill(repo / "skills" / "alpha", "alpha")
+    _skill(repo / "scripts" / "fixtures" / "fixture-skill", "fixture-skill")
+    _skill(repo / "tests" / "test-skill", "test-skill")
+    _skill(repo / "src" / "__tests__" / "unit-skill", "unit-skill")
+    _skill(repo / "Tests" / "upper-skill", "upper-skill")
+
+    assert [s["name"] for s in list_repo_skills("o/r")["skills"]] == ["alpha"]
+    assert [s["name"] for s in list_repo_skills("o/r/tests/test-skill")["skills"]] == ["test-skill"]
+    assert [s["name"] for s in list_repo_skills("o/r/scripts/fixtures")["skills"]] == [
+        "fixture-skill"
+    ]
+
+
+def test_naming_a_passed_over_folder_says_why_it_is_not_a_skill(home, fake_repo):
+    repo, _ = fake_repo
+    _skill(repo / "skills" / "alpha", "alpha", license_field="MIT")
+    (repo / "docs" / "render").mkdir(parents=True)
+    (repo / "docs" / "render" / "SKILL.md").write_text(_RENDER_FIXTURE, encoding="utf-8")
+
+    with pytest.raises(CommunitySkillError, match="not installed as a skill: SKILL.md has no"):
+        install_repo_skills("o/r", names=["docs/render"])
+
+
+def test_no_skill_found_lists_what_was_passed_over(fake_repo):
+    repo, _ = fake_repo
+    (repo / "docs" / "render").mkdir(parents=True)
+    (repo / "docs" / "render" / "SKILL.md").write_text(_RENDER_FIXTURE, encoding="utf-8")
+
+    with pytest.raises(CommunitySkillError, match="No skill found") as caught:
+        list_repo_skills("o/r")
+
+    assert "'docs/render': SKILL.md has no YAML frontmatter" in str(caught.value)
+
+
+# What deepagents would skip, olano skips: the mirror in `parse_skill_frontmatter`
+# is pinned to `_parse_skill_metadata` here. One rule is olano's own and is the
+# only expected disagreement: a description that opens a code block.
+_FRONTMATTER_CASES: list[tuple[str, str, bool]] = [
+    ("valid", "---\nname: x\ndescription: Does x\n---\nBody.\n", False),
+    ("no frontmatter", _RENDER_FIXTURE, False),
+    ("unterminated", "---\nname: x\ndescription: d\n", False),
+    ("invalid yaml", "---\nname: [x\ndescription: d\n---\n", False),
+    ("a list", "---\n- a\n- b\n---\n", False),
+    ("a scalar", "---\njust words\n---\n", False),
+    ("no description", "---\nname: x\n---\n", False),
+    ("blank description", "---\nname: x\ndescription: '   '\n---\n", False),
+    ("null name", "---\nname:\ndescription: d\n---\n", False),
+    ("numeric name", "---\nname: 42\ndescription: d\n---\n", False),
+    ("crlf", "---\r\nname: x\r\ndescription: d\r\n---\r\n", False),
+    ("byte order mark", "﻿---\nname: x\ndescription: d\n---\n", False),
+    ("too large", "---\nname: x\ndescription: d\n---\n" + "a" * (10 * 1024 * 1024), False),
+    ("backtick fence", '---\nname: x\ndescription: "```sh"\n---\n', True),
+    ("tilde fence", "---\nname: x\ndescription: '~~~ code'\n---\n", True),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "olano_only"),
+    [(text, extra) for _, text, extra in _FRONTMATTER_CASES],
+    ids=[case for case, _, _ in _FRONTMATTER_CASES],
+)
+def test_the_frontmatter_checks_match_deepagents(text, olano_only):
+    skills_module = pytest.importorskip("deepagents.middleware.skills")
+
+    upstream_loads = skills_module._parse_skill_metadata(text, "x/SKILL.md", "x") is not None
+    olano_loads = parse_skill_frontmatter(text)[0] is not None
+
+    if olano_only:
+        assert upstream_loads and not olano_loads
+    else:
+        assert olano_loads == upstream_loads
+
+
+# ── one name, one skill ───────────────────────────────────────────────────────
+
+
+def test_identical_copies_are_listed_once_with_their_other_paths(home, fake_repo):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    for path in ("skills/alpha", ".claude/skills/alpha", ".agents/skills/alpha"):
+        _skill(repo / path, "alpha")
+
+    listing = list_repo_skills("o/r")
+
+    assert [(s["name"], s["path"]) for s in listing["skills"]] == [("alpha", "skills/alpha")]
+    assert listing["skills"][0]["copies"] == [".agents/skills/alpha", ".claude/skills/alpha"]
+    assert "ambiguous" not in listing
+    # One skill, so no name is needed, and a copy can be picked by its path.
+    install_repo_skills("o/r")
+    install_repo_skills("o/r", names=[".claude/skills/alpha"], overwrite=True)
+    provenance = json.loads(
+        (home / "skills" / "alpha" / PROVENANCE_FILENAME).read_text(encoding="utf-8")
+    )
+    assert provenance["path"] == ".claude/skills/alpha"
+
+
+def test_copies_that_lost_their_executable_bits_are_still_one_skill(home, fake_repo):
+    # nextlevelbuilder/ui-ux-pro-max-skill packages copies of two skills whose
+    # scripts are no longer executable. Same files, so one skill; a pick by name
+    # installs the copy that kept the bits.
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "cli" / "assets" / "skills" / "brand", "brand")
+    _skill(repo / ".claude" / "skills" / "brand", "brand")
+    (repo / ".claude" / "skills" / "brand" / "scripts" / "run.py").chmod(0o755)
+
+    listing = list_repo_skills("o/r")
+
+    assert [(s["path"], s["copies"]) for s in listing["skills"]] == [
+        (".claude/skills/brand", ["cli/assets/skills/brand"])
+    ]
+    assert "ambiguous" not in listing
+    install_repo_skills("o/r", names=["brand"])
+    assert os.access(home / "skills" / "brand" / "scripts" / "run.py", os.X_OK)
+
+
+def test_different_skills_sharing_a_name_are_picked_by_path_only(home, fake_repo):
+    # claude-seo v2.7.1 (AgriciDaniel/claude-seo) ships five names twice: four
+    # are identical copies, and seo-image-gen is two different skills.
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "seo-image-gen", "seo-image-gen")
+    banana = repo / "extensions" / "banana" / "skills" / "seo-image-gen"
+    _skill(banana, "seo-image-gen")
+    (banana / "references.md").write_text("The extension's own notes.\n", encoding="utf-8")
+    paths = ["skills/seo-image-gen", "extensions/banana/skills/seo-image-gen"]
+
+    listing = list_repo_skills("o/r")
+
+    assert listing["ambiguous"] == {"seo-image-gen": paths}
+    assert "by its path" in listing["note"]
+    assert sorted(s["path"] for s in listing["skills"]) == sorted(paths)
+    with pytest.raises(CommunitySkillError, match="2 different skills named") as caught:
+        install_repo_skills("o/r", names=["seo-image-gen"])
+    # Listed in the order the listing shows them; the example is the plainest path.
+    assert str(caught.value).index(paths[0]) < str(caught.value).index(paths[1])
+    assert f"skills='{paths[0]}'" in str(caught.value)
+    with pytest.raises(CommunitySkillError, match="at 'extensions/banana"):
+        install_repo_skills("o/r")
+    with pytest.raises(CommunitySkillError, match="one skill per name"):
+        install_repo_skills("o/r", names=paths)
+    assert not (home / "skills" / "seo-image-gen").exists()
+
+    install_repo_skills("o/r", names=[paths[1]])
+
+    dest = home / "skills" / "seo-image-gen"
+    assert (dest / "references.md").is_file()
+    provenance = json.loads((dest / PROVENANCE_FILENAME).read_text(encoding="utf-8"))
+    assert provenance["path"] == paths[1]
+
+
+def test_a_symlink_on_the_way_to_the_named_folder_is_refused(fake_repo, tmp_path):
+    repo, _ = fake_repo
+    _skill(repo / "real" / "skills" / "alpha", "alpha", license_field="MIT")
+    (repo / "link").symlink_to("real")
+    outside = tmp_path / "outside"
+    _skill(outside / "beta", "beta", license_field="MIT")
+    (repo / "out").symlink_to(outside)
+
+    for path in ("link/skills/alpha", "out", "out/beta"):
+        with pytest.raises(CommunitySkillError, match="has no folder"):
+            list_repo_skills(f"o/r/{path}")
+    assert [s["path"] for s in list_repo_skills("o/r")["skills"]] == ["real/skills/alpha"]

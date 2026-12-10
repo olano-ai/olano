@@ -16,9 +16,12 @@ sandbox.
 
 Oversight is deliberate and narrow:
 
-* ``coding_agent_run`` is a mutating, high-risk tool with ``requires_hitl``,
-  exactly like ``node_run``: the person approves the run (task, folder, model)
-  under the agent's normal approval rules.
+* ``coding_agent_run`` is approved like a shell command: it sits in the
+  ``shell`` category of ``security/hitl_policy.CATEGORY_TOOLS`` with
+  ``execute`` and ``node_run``, so it asks under the ``safe`` and
+  ``production`` profiles or with ``hitl_shell``, and the low-risk switch
+  never approves it (``runner._classify_interrupt_action_risk``). The card
+  shows the task, folder and model.
 * Olano never answers the coding agent's own permission prompts on the
   person's behalf. Every ``session/request_permission`` is refused, and the
   result lists what was refused, so the person can decide what to do next.
@@ -690,8 +693,12 @@ def _git_changes(lane: Lane, workdir: Path) -> str:
         return ""
     if rc != 0:
         return ""
-    status, _, stat = out.partition("---")
-    status, stat = status.strip(), stat.strip()
+    # Split on the separator line and strip only line breaks: the first column
+    # of `git status --short` carries meaning (" M" is a change not yet staged,
+    # "M " a staged one) and every `git diff --stat` line is indented, so a
+    # plain strip() turned the first file's unstaged change into a staged one.
+    status, _, stat = ("\n" + out).partition("\n---\n")
+    status, stat = status.strip("\r\n"), stat.strip("\r\n")
     if not status:
         return "No uncommitted changes in the folder."
     return (status + ("\n" + stat if stat else ""))[:3000]

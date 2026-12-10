@@ -2991,9 +2991,15 @@ def _prepare_agent_build_rest_locked(
         compute_gated_skills,
         compute_quarantined_shadows,
         compute_skipped_skills,
+        skill_md_fingerprints,
     )
 
     with boot_phase("skill_audit"):
+        # What every SKILL.md is before the checks below read it: the filter
+        # checks at prompt time any skill that is new or reads differently, so
+        # a skill installed after this build (or during it) never reaches a
+        # prompt unchecked.
+        checked_skills = skill_md_fingerprints(config, workspace)
         # Skills the security audit flags: kept on disk + listed in /skills, but
         # pruned from the prompt by the filter middleware below (never block startup).
         skipped_skills = compute_skipped_skills(config, workspace)
@@ -3058,7 +3064,9 @@ def _prepare_agent_build_rest_locked(
                 hooks=hooks,
                 backend=backend,
             ),
-            *build_skill_audit_filter_middleware(blocked_skills=hidden_skills),
+            *build_skill_audit_filter_middleware(
+                blocked_skills=hidden_skills, config=config, checked=checked_skills
+            ),
             *build_skill_quarantine_middleware(quarantined=quarantined_shadows),
             *build_skill_awareness_middleware(config=config, workspace=workspace),
             # Today's date and weekday on every model request

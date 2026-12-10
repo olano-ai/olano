@@ -698,3 +698,66 @@ async def test_planning_steps_are_dropped_and_folder_listings_read_plainly(tmp_p
         "search: **/*.py",
         "search: src",
     ]
+
+
+def _commit_all(repo: Path, message: str) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", message],
+        cwd=repo,
+        check=True,
+    )
+
+
+def test_git_changes_keep_the_status_column_of_the_first_file(tmp_path):
+    """The first column of `git status --short` is the meaning: ` M` is a change
+    not yet staged, `M ` a staged one. The report used to strip the whole block,
+    so the first file's unstaged change read as staged, and the first
+    `git diff --stat` line lost its indent."""
+    repo = _git_repo(tmp_path / "shop")
+    (repo / "README.md").write_text("# Shop\n", encoding="utf-8")
+    _commit_all(repo, "readme")
+    (repo / "README.md").write_text("# The shop\n", encoding="utf-8")
+    (repo / "shop.py").write_text("print('hello')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "shop.py"], cwd=repo, check=True)
+
+    lines = cat._git_changes(cat.Lane("host"), repo).splitlines()
+
+    assert lines[:2] == [" M README.md", "M  shop.py"]
+    stat = lines[2:]
+    assert stat[0].startswith(" README.md ")
+    assert stat[-1].startswith(" 1 file changed")
+
+
+class _GitOutputBackend:
+    def __init__(self, stdout: str) -> None:
+        self.stdout = stdout
+        self.commands: list[str] = []
+
+    def run(self, command: str, *, timeout: int | None = None):
+        self.commands.append(command)
+        return SimpleNamespace(stdout=self.stdout, stderr="", returncode=0)
+
+
+def test_git_changes_split_on_the_separator_line_only(tmp_path):
+    """A file name holding three dashes is not the separator between the two
+    blocks (the report used to cut the status line in half at it)."""
+    backend = _GitOutputBackend(
+        " M notes---draft.md\n---\n notes---draft.md | 2 +-\n"
+        " 1 file changed, 1 insertion(+), 1 deletion(-)\n"
+    )
+
+    out = cat._git_changes(cat.Lane("sandbox", backend), tmp_path)
+
+    assert out.splitlines() == [
+        " M notes---draft.md",
+        " notes---draft.md | 2 +-",
+        " 1 file changed, 1 insertion(+), 1 deletion(-)",
+    ]
+    assert backend.commands[0].startswith(f"cd {tmp_path} && ")
+
+
+def test_git_changes_report_a_clean_folder(tmp_path):
+    backend = _GitOutputBackend("---\n")
+    out = cat._git_changes(cat.Lane("sandbox", backend), tmp_path)
+    assert out == "No uncommitted changes in the folder."

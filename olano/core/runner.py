@@ -758,6 +758,11 @@ def _classify_interrupt_action_risk(action: dict[str, Any]) -> str:
         return "low"
     if _always_asks_human(action):
         return "high"
+    if name == "coding_agent_run":
+        # A coding agent runs commands of its own choosing. Its card carries a
+        # task, not a command, so there is nothing to grade as low risk, and
+        # the low-risk auto-approve switch must never start one.
+        return "high"
     if name in _CROSS_AGENT_EXEC_TOOL_NAMES:
         # Never "low": even a read-only command runs inside ANOTHER agent's
         # workspace, so the low-risk auto-approve switch must not skip the human.

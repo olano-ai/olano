@@ -98,7 +98,7 @@ def provider_connection(provider_key: str, vault_names: set[str] | None = None) 
             "detail": (
                 "connected via ChatGPT/Codex OAuth"
                 if connected
-                else "not connected — run `olano auth openai-codex`"
+                else "not connected: connect OpenAI Codex on the dashboard's Providers page"
             ),
         }
 

@@ -2845,8 +2845,9 @@ class AgentConfig(BaseModel):
         """Display name is never empty: blank ⇒ the handle, **verbatim**.
 
         This is also the automatic migration for pre-field ``agent.json5``
-        files — every load fills it, the next save persists it, no sweep
-        needed. Verbatim and never prettified (``merli``, not ``Merli``):
+        files: every load fills it, so no sweep is needed, and a save writes
+        the key only once it is changed. Verbatim and never prettified
+        (``merli``, not ``Merli``):
         whoami's ``Handle:`` line, the prompt's "You are called" line, the
         roster's bold face and the detail header's second line all gate on
         ``label != name``, so a beautified auto-fill would flip all four for
