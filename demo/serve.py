@@ -198,6 +198,20 @@ class ScriptedRunner:
                 )
             elif "approve" in step:
                 actions = step["approve"]
+                # A card only where the product would raise one: the runner's own rule for the
+                # chat's approval mode (auto and act approve everything but the always-ask tools).
+                from olano.core.runner import _always_asks_human, _manual_action_indices
+
+                mode = str(session_mode or "auto").lower()
+                shown = (
+                    [a for a in actions if _always_asks_human(a)]
+                    if mode in ("auto", "act")
+                    else [actions[i] for i in _manual_action_indices(actions, self.config)]
+                )
+                if len(shown) != len(actions):
+                    raise RuntimeError(
+                        f"The product would not show this approval card in a chat set to {mode!r}."
+                    )
                 yield ("approval", {"actions": actions})
                 if approval_handler is not None:
                     await approval_handler(actions)
