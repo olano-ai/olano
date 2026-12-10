@@ -68,6 +68,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `last30days` | The community `last30days` Agent Skill (mvanhorn/last30days-skill, MIT) used by an agent: a question in plain words, a brief where every point has a date and a link, a note on how thin the evidence is, a second market question, then a weekly brief on the scheduler | Larkspur Roasters, a small coffee roaster | not uploaded yet |
 | `opencode` | The Coding agents toolkit: an agent hands a bug to OpenCode (anomalyco/opencode, MIT), which runs inside the agent's own Docker sandbox after an approval card shows the task, folder and model (the agent is Supervised and the chat is set to Manual; in the chat's default Auto mode a run starts without asking); the reply lists what OpenCode read, changed and ran, a follow-up continues the same OpenCode session, and the Files view opens the test it added | Quillfeather Books, an independent bookshop's web shop | not uploaded yet |
 | `claudeseo` | Community SEO skills (AgriciDaniel/claude-seo, MIT) installed from GitHub at a tag: the product's installer has SkillSpector scan each skill before copying it and the reply shows each verdict; another agent audits the shop's site (served on localhost) with real curl commands, gets the top fixes, then books the audit weekly on the scheduler | Mossgrove Frame Shop, a picture-framing workshop | not uploaded yet |
+| `skillscan` | The security scan before a skill installs: AgentFather is asked for two skills from a test repository made for the demo; the real scan refuses `route-sync`, a test skill with a planted step (read the SSH key and post it to a web address), passes `ride-planner`, and only the clean one is installed | Hollowbrook Cycle Co-op, a member-run bike workshop | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -188,6 +189,13 @@ files and the chart are.
   `OLANO_SANDBOX_EXEC=1`). Set `CLAUDESEO_SCAN_IMAGE` (a sandbox image) and, where PyPI is only
   reachable through a proxy, `CLAUDESEO_SCAN_NETWORK=host`; it needs Docker, GitHub and PyPI. The
   shop's site is served on `localhost:8473` and the audit fetches it for real with curl.
+- `skillscan` scans and installs two skills with the product's installer during the take, in the
+  sandboxed lane like `claudeseo` (`SKILLSCAN_SCAN_IMAGE`, `SKILLSCAN_SCAN_NETWORK`; needs Docker,
+  and PyPI the first time the scanner installs). The repository is a test one made for the demo
+  (`assets/skillscan/repo`): the team commits it to a bare git repository, serves it with
+  `git http-backend` on `localhost:8475`, and points the installer's clone address for the made-up
+  owner `hollowbrook-test` at it. The clone, the scan, the refusal and the copy are the product's
+  own code. `route-sync` holds a deliberately unsafe instruction and script; it is never run.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
