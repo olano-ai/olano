@@ -4951,7 +4951,7 @@ projects/shop, then run the tests."*
 | Part of the result | What it holds |
 |---|---|
 | Header | How the run ended, how long it took, the model, the mode, and where it ran |
-| Session | An id the agent passes back to continue the same OpenCode session |
+| Session | A reference to this run, such as `2026-12-10/101224-opencode`, that the agent passes back to continue the same OpenCode session; Olano finds OpenCode's own session id in the run's record |
 | Its reply | OpenCode's own closing answer |
 | What it did | One line per step: `read: pricing.py`, `edit: pricing.py`, `execute: python3 -m pytest -q` |
 | Changes in the folder | The project's changed files and line counts, when the folder is a git repository |
@@ -4960,7 +4960,9 @@ projects/shop, then run the tests."*
 | Full transcript | A file under `.olano/coding-agents/` in the workspace with every event of the run |
 
 To follow up (*"now add a test so it can't come back"*), the agent continues
-the same session, so OpenCode still has the earlier work in front of it.
+the same session, so OpenCode still has the earlier work in front of it. A
+session continues only in the folder it started in; for another folder the
+agent starts a new one.
 
 #### Choosing the folder, model and mode
 
