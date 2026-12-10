@@ -181,21 +181,29 @@ await cdp.send('Animation.enable');
 await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 / K });
 const index = [];
 let n = 0;
+// skip(true) ... skip(false): a flow drops a long real wait from the video (a cut the flow's own
+// caption must say out loud). Frames in between are not kept, and later frames and marks move up.
+let skipFrom = 0, skipped = 0;
+const skip = (on) => {
+  if (on && !skipFrom) skipFrom = Date.now();
+  else if (!on && skipFrom) { skipped += Date.now() - skipFrom; skipFrom = 0; }
+};
 cdp.on('Page.screencastFrame', (f) => {
+  if (skipFrom) { cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); return; }
   const file = `f${String(n++).padStart(5, '0')}.jpg`;
   fs.writeFileSync(path.join(OUT, file), Buffer.from(f.data, 'base64'));
-  index.push({ file, ts: f.metadata.timestamp });
+  index.push({ file, ts: f.metadata.timestamp - skipped / 1000 });
   cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
 });
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: 1920 * DSF, maxHeight: 1920 * DSF, everyNthFrame: 1 });
 const t0 = Date.now();
 const marks = {};   // when each step starts (video seconds); mix.mjs times the voiceover to these
-const mark = (l) => { marks[l] = (Date.now() - t0) / 1000 / K; console.log(marks[l].toFixed(1).padStart(5), l); };
+const mark = (l) => { marks[l] = (Date.now() - t0 - skipped) / 1000 / K; console.log(marks[l].toFixed(1).padStart(5), l); };
 await sleep(400);
 
 let failed = null;
 try {
-  await flow.run({ page, app, get frame() { return frame; }, S, sleep, P, tap, point, type, send, keyboardOff, scroll, scrollTo, nav, openApp, term, mark, APP, K, server, PORTRAIT, PHONE, LAYOUT });
+  await flow.run({ page, app, get frame() { return frame; }, S, sleep, P, tap, point, type, send, keyboardOff, scroll, scrollTo, nav, openApp, term, mark, skip, APP, K, server, PORTRAIT, PHONE, LAYOUT });
 } catch (e) { failed = e; await page.screenshot({ path: path.join(WORK, 'failed.png') }); console.log('flow failed: see', path.join(WORK, 'failed.png'), '\n', e.message); }
 mark('stop');
 await cdp.send('Page.stopScreencast');
@@ -203,6 +211,6 @@ await sleep(300);
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index.map((f) => ({ ...f, ts: f.ts / K }))));
 fs.writeFileSync(path.join(OUT, 'marks.json'), JSON.stringify(marks));
 driving = false; await driver;
-console.log('frames', index.length, 'video fps ≈', (index.length / ((index.at(-1).ts - index[0].ts) / K)).toFixed(0));
+console.log('frames', index.length, 'video fps ≈', (index.length / ((index.at(-1).ts - index[0].ts) / K)).toFixed(0), skipped ? `(skipped ${(skipped / 1000).toFixed(0)} s of real time)` : '');
 await b.close();
 await quit(failed ? 4 : 0);

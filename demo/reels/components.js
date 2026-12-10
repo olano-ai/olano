@@ -1585,10 +1585,12 @@
       im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform-origin:50% 35%';
       return im;
     });
-    const bar = el('div', '', null, scr); bar.style.cssText = 'position:absolute;left:20px;right:20px;bottom:22px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden';
+    // `still: true` shows pictures, not a video: no play button and no progress bar.
+    const still = !!P.still;
+    const bar = el('div', '', null, scr); bar.style.cssText = 'position:absolute;left:20px;right:20px;bottom:22px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden' + (still ? ';display:none' : '');
     const fill = el('div', '', null, bar); fill.style.cssText = 'height:100%;width:0;background:#fff';
     const play = el('div', 'c', ICONS.play, root); at(play, X, Y, 150, 150);
-    play.style.cssText += ';border-radius:50%;padding:38px 32px 38px 44px;background:var(--accent);color:#fff;border:7px solid #fff;box-shadow:0 0 50px rgba(255,106,61,.8);z-index:3';
+    play.style.cssText += ';border-radius:50%;padding:38px 32px 38px 44px;background:var(--accent);color:#fff;border:7px solid #fff;box-shadow:0 0 50px rgba(255,106,61,.8);z-index:3' + (still ? ';display:none' : '');
     const lab = P.label ? note(root, P.label, X, Y + PH / 2 + 52) : null;
     const span = Math.max(1.2, s.end - s.start - .3);
     const tF = frames.map((_, i) => (i === 0 ? s.start + .2 : s.cues['f' + i] ?? s.start + .2 + span * i / frames.length));
