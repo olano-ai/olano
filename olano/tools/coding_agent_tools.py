@@ -274,6 +274,47 @@ def memory_shortfall(spec: CodingAgentSpec, have: int | None) -> str:
     )
 
 
+def sandbox_network(lane: Lane) -> str | None:
+    """The network ``lane``'s sandbox was configured with, or ``None`` when unknown.
+
+    Read from the backend's own report (``none``, ``bridge`` or ``host``), so
+    it is the setting the container was started with. ``None`` for the host
+    lane or a backend that does not say, which a check must not refuse on.
+    """
+    if lane.kind != "sandbox":
+        return None
+    report = getattr(lane.backend, "network_report", None)
+    if not callable(report):
+        return None
+    try:
+        value = report().get("network")
+    except Exception:
+        return None
+    return str(value) if value else None
+
+
+def network_shortfall(spec: CodingAgentSpec, network: str | None) -> str:
+    """Why ``spec`` cannot run in a sandbox on ``network``, or ``""``.
+
+    ``none`` comes only from an explicit ``lionclaw_docker`` backend block,
+    which gets it when it names no network (the sandboxes the runtime creates
+    itself, managed or sidecar, are always on a bridge). Every run there
+    fails: the coding agent can reach neither its model provider nor npm to
+    fetch itself, and the error it ends with (a refused connection from npm)
+    never says why. Saying so before starting names the setting to change.
+    """
+    if network != "none":
+        return ""
+    return (
+        "[refused] This agent's sandbox has no network: the backend block in its "
+        'agent.json5 (type lionclaw_docker) runs it with network "none", which is also '
+        f"what that block gets when it names no network. {spec.name} needs the network "
+        "to reach the model provider, and to download itself on first use, so the run "
+        'was not started. Ask the owner to set network: "bridge" in that backend block. '
+        "The sandbox is rebuilt on the agent's next start; its workspace is kept."
+    )
+
+
 def _host_env() -> dict[str, str]:
     """The host-lane child environment: platform secrets stripped, shims on PATH."""
     from olano.backends.interpreter_shims import with_interpreter_shims
@@ -885,6 +926,7 @@ def coding_agent_list() -> str:
     lane, reason = resolve_lane(agent)
     lines = []
     memory: int | None = None
+    network: str | None = None
     if lane is None:
         lines.append(reason)
     else:
@@ -895,12 +937,15 @@ def coding_agent_list() -> str:
         memory = sandbox_memory_bytes(lane)
         if memory is not None:
             lines.append(f"Sandbox memory: {_size(memory)}.")
+        network = sandbox_network(lane)
+        if network == "none":
+            lines.append("Sandbox network: none.")
     for spec in CODING_AGENTS.values():
         lines.append("")
         lines.append(f"{spec.id}: {spec.name} {spec.version} ({spec.homepage})")
-        short = memory_shortfall(spec, memory)
-        if short:
-            lines.append("  cannot run here: " + short.removeprefix("[refused] "))
+        for short in (memory_shortfall(spec, memory), network_shortfall(spec, network)):
+            if short:
+                lines.append("  cannot run here: " + short.removeprefix("[refused] "))
         if lane is not None:
             installed = False
             try:
@@ -978,7 +1023,9 @@ async def coding_agent_run(
     lane, reason = resolve_lane(name)
     if lane is None:
         return reason
-    reason = memory_shortfall(spec, await asyncio.to_thread(sandbox_memory_bytes, lane))
+    reason = network_shortfall(
+        spec, await asyncio.to_thread(sandbox_network, lane)
+    ) or memory_shortfall(spec, await asyncio.to_thread(sandbox_memory_bytes, lane))
     if reason:
         return reason
     root = _workspace_root(name)

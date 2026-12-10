@@ -97,7 +97,14 @@ it has nowhere to run instead of falling back to the machine.
 
 The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
 and the model provider. A sandbox whose network rules block either gets a
-clear error naming what failed.
+clear error naming what failed. A sandbox with no network at all is refused
+before the run starts, with the reason, and `coding_agent_list` says so up
+front: that is an agent whose `agent.json5` has a `lionclaw_docker` backend
+block with `network: "none"`, which is also what that block gets when it names
+no network (see [the `backend` block](../agent-json5.md)). Set
+`network: "bridge"` in that block; the sandbox is rebuilt on the agent's next
+start, and its workspace is kept. The sandboxes Olano creates for agents on
+its own, including every one on a managed deployment, always have a network.
 
 OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
 500 MB once it is running, and with less it does not fail, it stalls until the

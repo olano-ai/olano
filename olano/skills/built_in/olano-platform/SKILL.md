@@ -210,7 +210,10 @@ opinion; the deployment default applies when it doesn't.*
   the changed files in the final message. OpenCode needs at least 768 MB of
   sandbox memory: below that the run is refused before it starts, and the
   owner raises it in Config → Sandbox resources (or `sandbox.memory` in the
-  agent's config); pass that on rather than retrying.
+  agent's config); pass that on rather than retrying. A sandbox with no
+  network (a `lionclaw_docker` backend block with `network: "none"`, which is
+  that block's default) is refused the same way: the owner sets
+  `network: "bridge"` in that block.
 
 ## Cloud or self-hosted
 

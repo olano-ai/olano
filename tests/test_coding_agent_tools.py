@@ -302,6 +302,81 @@ def test_the_list_says_how_much_memory_the_sandbox_has(monkeypatch):
     assert "cannot run here" not in text
 
 
+class _NetworkBackend(_MemoryBackend):
+    """A 2 GB sandbox whose backend reports ``network`` as its docker network."""
+
+    def __init__(self, network: str) -> None:
+        super().__init__("2147483648")
+        self.network = network
+
+    def network_report(self):
+        return {"network": self.network, "health": "ok", "rescued": False, "detail": ""}
+
+
+def test_sandbox_network_is_what_the_backend_reports():
+    from olano.backends.lionclaw_docker import OlanoDockerBackend
+    from olano.config.backend_config import OlanoDockerBackendConfig
+
+    assert cat.sandbox_network(cat.Lane("sandbox", _NetworkBackend("none"))) == "none"
+    assert cat.sandbox_network(cat.Lane("sandbox", _NetworkBackend("olano-sandboxes"))) == (
+        "olano-sandboxes"
+    )
+    # The real backend: a block that names no network gets none, and says so.
+    real = OlanoDockerBackend(OlanoDockerBackendConfig(persistent=True))
+    assert cat.sandbox_network(cat.Lane("sandbox", real)) == "none"
+
+    class _Broken(_FakeBackend):
+        def network_report(self):
+            raise RuntimeError("docker is gone")
+
+    # Unknown is never a reason to refuse.
+    assert cat.sandbox_network(cat.Lane("sandbox", _FakeBackend(installed=True))) is None
+    assert cat.sandbox_network(cat.Lane("sandbox", _Broken(installed=True))) is None
+    assert cat.sandbox_network(cat.Lane("host")) is None
+
+
+def test_opencode_is_refused_only_on_a_sandbox_with_no_network():
+    short = cat.network_shortfall(cat.OPENCODE, "none")
+    assert short.startswith("[refused] This agent's sandbox has no network")
+    assert "OpenCode needs the network" in short
+    assert 'set network: "bridge" in that backend block' in short
+    for network in ("bridge", "olano-sandboxes", "olano-sandbox", "host", None):
+        assert cat.network_shortfall(cat.OPENCODE, network) == ""
+
+
+async def test_a_sandbox_without_network_is_refused_before_anything_starts(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("none"))
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+
+    async def _must_not_start(*args, **kwargs):
+        raise AssertionError("the run must not start")
+
+    monkeypatch.setattr(cat, "run_coding_agent", _must_not_start)
+    text = await cat.coding_agent_run.ainvoke({"task": "fix it", "workdir": "projects/shop"})
+    # It used to start and end on npm's ECONNREFUSED, which never said why.
+    assert text.startswith("[refused] This agent's sandbox has no network")
+
+
+def test_the_list_says_when_the_sandbox_has_no_network(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "default_model", lambda spec, agent: "")
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("none"))
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox network: none." in text
+    assert "cannot run here: This agent's sandbox has no network" in text
+
+    monkeypatch.setattr(
+        _sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("olano-sandboxes")
+    )
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox network" not in text
+    assert "cannot run here" not in text
+
+
 def test_only_the_models_provider_key_is_passed(monkeypatch):
     from olano.tools import _credentials
 
