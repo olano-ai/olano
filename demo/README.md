@@ -70,6 +70,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `claudeseo` | Community SEO skills (AgriciDaniel/claude-seo, MIT) installed from GitHub at a tag: the product's installer has SkillSpector scan each skill before copying it and the reply shows each verdict; another agent audits the shop's site (served on localhost) with real curl commands, gets the top fixes, then books the audit weekly on the scheduler | Mossgrove Frame Shop, a picture-framing workshop | not uploaded yet |
 | `skillscan` | The security scan before a skill installs: AgentFather is asked for two skills from a test repository made for the demo; the real scan refuses `route-sync`, a test skill with a planted step (read the SSH key and post it to a web address), passes `ride-planner`, and only the clean one is installed | Hollowbrook Cycle Co-op, a member-run bike workshop | not uploaded yet |
 | `importer` | Moving an assistant from OpenClaw: the owner attaches a zip of a made-up OpenClaw home to AgentFather's chat; the built-in `olano-import` planner shows a plan, the plan's steps run through the admin tools after a yes, and the moved agent answers a test question from its own moved notes while its bot token goes in through the secure form | Pebblewick Pottery, a small pottery studio with evening classes | not uploaded yet |
+| `scrapling` | Reading competitors' pages: Scrapling, an open-source scraper, is added in the agent's MCP tab from a JSON entry that runs it with uvx, only two of its seventeen tools are switched on, and the agent compares four shops' yarn prices, reading a script-built page again in a real browser and leaving out a line one page hides for AI assistants | Ravelstone Yarns, a small online yarn shop | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -205,6 +206,15 @@ files and the chart are.
   moved agent's scripted runner, and sets `LIONCLAW_PUBLIC_URL` to the dashboard so the real
   secure form can be minted. The moved agent reads its MEMORY.md for real; only its wording is
   scripted.
+- `scrapling` runs a real Scrapling MCP server during the take (`uvx --from scrapling[ai]==0.5.3
+  scrapling mcp`, started from the command, arguments and environment the dashboard saved in
+  `agent.json5`), so it needs PyPI the first time `uvx` installs it. `SCRAPLING_EXECUTABLE_PATH`
+  points its browser at the pre-installed Chromium. The three shops are made-up static pages
+  (`assets/scrapling/shops`) served by the team on `localhost:8781`; every price in the reply is
+  read from what `make_request` and `browser_fetch_once` returned, and the note about the hidden
+  line appears only when that line is in the raw page and absent from Scrapling's result. The
+  browser also tries to reach www.google.com; the session's
+  proxy refuses that and the local pages load regardless.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
