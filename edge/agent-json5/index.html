@@ -5474,7 +5474,7 @@ Discord accepts hyphens, but skips a name longer than 32 characters.</p>
 </tr>
 <tr>
 <td><code>lionclaw_docker</code></td>
-<td>Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: <code>persistent</code>, <code>image</code>, <code>network</code> (<code>"none"</code> | <code>"bridge"</code> | <code>"host"</code>), <code>snapshot_on_stop</code>, <code>memory</code>, <code>cpus</code>. See the note below before choosing it.</td>
+<td>Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: <code>persistent</code>, <code>image</code>, <code>network</code> (<code>"none"</code> | <code>"bridge"</code> | <code>"host"</code>; the default is <code>"none"</code>, no network at all, so nothing in the container reaches pip, npm or a model provider until you set <code>"bridge"</code>), <code>snapshot_on_stop</code>, <code>memory</code>, <code>cpus</code>. See the note below before choosing it.</td>
 </tr>
 <tr>
 <td><code>daytona</code>, <code>modal</code>, <code>runloop</code>, <code>agentcore</code>, <code>langsmith</code></td>
