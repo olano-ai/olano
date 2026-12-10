@@ -287,11 +287,11 @@ def test_a_voice_clip_saved_in_the_workspace_is_handed_over(
     assert str(target) in _paths(chowned)
 
 
-def test_the_default_tmp_clip_is_left_to_the_runtime(chowned, sandboxed, monkeypatch, tmp_path):
-    """The tool's default output is /tmp, which the container never sees, and
-    `handoff_to_sandbox` names /tmp as out of scope. Re-owning it to a uid that
-    cannot reach it is a permission change nobody asked for — the same rule
-    that keeps a magic-link edit of the runtime's own files out of this."""
+def test_a_clip_outside_the_workspace_is_refused(chowned, sandboxed, monkeypatch, tmp_path):
+    """The tool used to save to a shared /tmp file by default and accepted any
+    absolute path; it now takes the render tools' boundary (the workspace and
+    read-write shared folders), so nothing is written there and nothing is
+    re-owned."""
     from olano.security.request_context import push_request_context
     from olano.tools.media_tools import text_to_speech
 
@@ -301,8 +301,29 @@ def test_the_default_tmp_clip_is_left_to_the_runtime(chowned, sandboxed, monkeyp
     with push_request_context(metadata={"workspace_root": str(tmp_path / "workspace")}):
         out = text_to_speech.func(text="hello", output_path=str(scratch))
 
-    assert out.startswith("Speech saved to"), out
+    assert out.startswith("[blocked] text_to_speech:"), out
+    assert not scratch.exists()
     assert chowned == []
+
+
+def test_the_default_clip_and_its_new_folder_are_handed_over(
+    chowned, sandboxed, monkeypatch, tmp_path
+):
+    """The default lands in workspace/audio/; the folder this call created is
+    the agent's too, or it could not delete the clip it asked for."""
+    from olano.security.request_context import push_request_context
+    from olano.tools.media_tools import text_to_speech
+
+    sandboxed()
+    _fake_synthesize(monkeypatch)
+    with push_request_context(metadata={"workspace_root": str(tmp_path)}):
+        out = text_to_speech.func(text="hello")
+
+    assert out.startswith("Speech saved to"), out
+    clips = list((tmp_path / "audio").glob("speech-*.mp3"))
+    assert len(clips) == 1
+    assert str(tmp_path / "audio") in _paths(chowned)
+    assert str(clips[0]) in _paths(chowned)
 
 
 def test_the_audio_writer_itself_knows_nothing_about_sandboxes():
