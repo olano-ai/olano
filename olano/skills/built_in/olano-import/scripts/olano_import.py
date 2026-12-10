@@ -109,6 +109,19 @@ ENV_ASSIGN_RE = re.compile(
     r"PRIVATE_KEY|ACCESS_KEY)[ \t]*[=:][ \t]*)(?P<value>\S[^\n]*)$",
     re.MULTILINE,
 )
+# The same assignment in the middle of a line ("pasted here: SHOP_TOKEN=..."),
+# which the line-start rule above cannot see. Only "=" and a value without
+# spaces, so prose such as "the API_KEY: ask Sam" is left alone.
+ENV_INLINE_RE = re.compile(
+    r"(?P<lead>(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:API_KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
+    r"PRIVATE_KEY|ACCESS_KEY)=[\"']?)(?P<value>[^\s\"'`]+)"
+)
+# A SOUL.md that names its persona in its first sentence ("You are Tock, ...").
+SOUL_NAME_RE = re.compile(
+    r"^(?i:you are|you're|your name is|i am|i'm)[ \t]+(?P<name>[A-Z][A-Za-z0-9-]{1,39})"
+    r"(?![A-Za-z0-9-])"
+)
+SOUL_NAME_SKIP = {"A", "An", "The", "Hermes", "Your", "My", "Our", "Not", "Here", "Now"}
 
 TEXT_EXTS = {
     ".md",
@@ -436,7 +449,7 @@ def redact(text: str) -> tuple[str, list[str]]:
         if (
             not value
             or ENV_REF_RE.match(value)
-            or value.startswith(("$", "<", "[secret removed"))
+            or value.startswith(("$", "<", "["))
             or value.lower() in {"...", "xxx", "changeme", "your-key-here", "none", "null"}
             or len(value) < 8
         ):
@@ -445,7 +458,19 @@ def redact(text: str) -> tuple[str, list[str]]:
         return m.group("lead") + "[secret removed during import: credential assignment]"
 
     text = ENV_ASSIGN_RE.sub(_env, text)
+    text = ENV_INLINE_RE.sub(_env, text)
     return text, found
+
+
+def soul_persona_name(text: str) -> str:
+    """The name a SOUL.md gives its persona in its first prose line, or ""."""
+    for line in _norm(text).split("\n")[:12]:
+        line = line.strip().lstrip("*_>").strip()
+        if not line or line.startswith("#"):
+            continue
+        m = SOUL_NAME_RE.match(line)
+        return m.group("name") if m and m.group("name") not in SOUL_NAME_SKIP else ""
+    return ""
 
 
 def looks_text(name: str, data: bytes) -> bool:
@@ -2210,9 +2235,20 @@ class Planner:
         env: dict[str, str | None] = {}
         if tree.is_file(_join(home, ".env")):
             env = dict(read_env_names(tree, _join(home, ".env")))
+        soul = _join(home, "SOUL.md")
+        soul_body = tree.read_text(soul) if tree.is_file(soul) else None
+        if soul_body is not None and is_stock("SOUL.md", soul_body):
+            soul_body = None
+        # The default profile has no name of its own ("hermes" says nothing), so
+        # a persona its SOUL.md names ("You are Tock, ...") names the agent.
+        persona_name = soul_persona_name(soul_body or "") if profile == "default" else ""
         fallback = "hermes" if profile == "default" else f"hermes-{profile}"
-        name = self.choose_name(profile, "" if profile == "default" else profile, fallback)
-        display = "Hermes" if profile == "default" else profile.replace("-", " ").title()
+        desired = profile if profile != "default" else persona_name
+        name = self.choose_name(profile, desired, fallback)
+        if profile != "default":
+            display = profile.replace("-", " ").title()
+        else:
+            display = persona_name or "Hermes"
         agent = self.new_agent("Hermes Agent", profile, name, display)
 
         model_cfg = config.get("model")
@@ -2257,12 +2293,9 @@ class Planner:
             tz = ""
         agent["timezone"] = tz
 
-        soul = _join(home, "SOUL.md")
-        if tree.is_file(soul):
-            body = tree.read_text(soul)
-            if not is_stock("SOUL.md", body):
-                self.stage_bytes(agent, "SOUL.md", _norm_keep(body), soul)
-                agent["persona"].append("SOUL.md")
+        if soul_body is not None:
+            self.stage_bytes(agent, "SOUL.md", _norm_keep(soul_body), soul)
+            agent["persona"].append("SOUL.md")
         for src_name, dest, title in (
             ("MEMORY.md", "MEMORY.md", "Memory"),
             ("USER.md", "USER.md", "User Profile"),
@@ -2626,8 +2659,9 @@ def _system_prompt(agent: dict[str, Any], source: str) -> str:
         "Carry on the way your files describe."
     ]
     persona = " ".join(agent["persona"])
-    if "SOUL.md" in persona or "IDENTITY.md" in persona:
-        lines.append("Your persona is in SOUL.md and IDENTITY.md.")
+    persona_files = [f for f in ("SOUL.md", "IDENTITY.md") if f in persona]
+    if persona_files:
+        lines.append(f"Your persona is in {' and '.join(persona_files)}.")
     if "USER.md" in persona:
         lines.append("What you know about the people you work with is in USER.md.")
     if agent["memory"]["memory_md"]:

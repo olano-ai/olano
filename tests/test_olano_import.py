@@ -809,7 +809,9 @@ def test_hermes_plan_maps_profiles_persona_and_memory(hermes_home, tmp_path):
     )
     agents = {a["source_id"]: a for a in plan["agents"]}
 
-    assert agents["default"]["name"] == "hermes"
+    # The default profile takes the name its SOUL.md gives ("You are Reefnote, ...").
+    assert agents["default"]["name"] == "reefnote"
+    assert agents["default"]["display_name"] == "Reefnote"
     assert agents["bookings"]["name"] == "bookings"
     # provider "auto" with an OpenRouter key keeps the OpenRouter route.
     assert agents["default"]["model"] == "openrouter:anthropic/claude-opus-4.6"
@@ -817,9 +819,9 @@ def test_hermes_plan_maps_profiles_persona_and_memory(hermes_home, tmp_path):
     assert agents["bookings"]["model"] == "anthropic:claude-haiku-4-5"
     assert "google_genai" in agents["bookings"]["model_note"]
 
-    files = staged_files(out, "hermes")
+    files = staged_files(out, "reefnote")
     assert {"SOUL.md", "MEMORY.md", "USER.md"} <= files
-    memory = (out / "agents" / "hermes" / "workspace" / "MEMORY.md").read_text()
+    memory = (out / "agents" / "reefnote" / "workspace" / "MEMORY.md").read_text()
     assert "## Moved from Hermes Agent" in memory
     assert "- Nitrox fills need 24 hours notice." in memory
     assert "  Keep them under a minute." in memory
@@ -828,6 +830,62 @@ def test_hermes_plan_maps_profiles_persona_and_memory(hermes_home, tmp_path):
     # .env brings no channels (Hermes never shares the root's with it).
     assert "SOUL.md" not in staged_files(out, "bookings")
     assert agents["bookings"]["channels"] == [] and agents["bookings"]["channel_notes"] == []
+
+
+def test_hermes_system_prompt_names_only_the_persona_files_present(hermes_home, tmp_path):
+    plan = run_plan(hermes_home, tmp_path / "out")
+    prompt = plan["agents"][0]["system_prompt"]
+
+    # Hermes has no IDENTITY.md, so the prompt must not point at one.
+    assert "Your persona is in SOUL.md." in prompt
+    assert "IDENTITY.md" not in prompt
+
+
+def test_hermes_default_profile_without_a_named_persona_stays_hermes(tmp_path):
+    home = tmp_path / "export" / ".hermes"
+    write(home / "config.yaml", "model:\n  default: gpt-6-luna\n  provider: openai\n")
+    write(home / "SOUL.md", "Be brief. Quote prices in pesos.\n")
+    plan = run_plan(home, tmp_path / "out")
+
+    assert plan["agents"][0]["name"] == "hermes"
+    assert plan["agents"][0]["display_name"] == "Hermes"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("You are Tock, the front counter of a repair shop.", "Tock"),
+        ("# Soul\n\nYou're Marigold. Keep it short.", "Marigold"),
+        ("**Your name is Pip-2.** Answer in English.", "Pip-2"),
+        ("You are a helpful assistant.", ""),
+        ("You are Hermes, made by Nous Research.", ""),
+        ("Be brief.\nYou are Tock.", ""),
+        ("you are tock, lowercase is not a name", ""),
+    ],
+)
+def test_soul_persona_name(text, expected):
+    assert oi.soul_persona_name(text) == expected
+
+
+def test_redact_catches_an_inline_credential_assignment():
+    text, found = oi.redact(
+        "- Card reader token pasted here: SQUARE_ACCESS_TOKEN=placeholder-not-a-real-0000\n"
+        "- Quoted, mid-line: STRIPE_SECRET='abcdefgh12345678' (old)\n"
+        "- A reference stays: BOT_TOKEN=${TELEGRAM_BOT_TOKEN} and API_KEY=$KEY\n"
+        "- Prose stays: the API_KEY: ask Sam, and SHORT_TOKEN=abc\n"
+        "OPENAI_API_KEY=sk-test-not-real-1234567890\n"
+    )
+
+    assert "placeholder-not-a-real-0000" not in text
+    assert "abcdefgh12345678" not in text
+    assert "SQUARE_ACCESS_TOKEN=[secret removed during import: credential assignment]" in text
+    assert "STRIPE_SECRET='[secret removed during import: credential assignment]' (old)" in text
+    assert "BOT_TOKEN=${TELEGRAM_BOT_TOKEN} and API_KEY=$KEY" in text
+    assert "the API_KEY: ask Sam, and SHORT_TOKEN=abc" in text
+    assert "sk-test-not-real" not in text
+    assert found == ["credential assignment"] * 3
+    # Running it again changes nothing: a removed value is never matched twice.
+    assert oi.redact(text) == (text, [])
 
 
 def test_hermes_skills_skip_untouched_bundled_ones(hermes_home, tmp_path):
