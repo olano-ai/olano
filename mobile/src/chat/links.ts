@@ -98,9 +98,9 @@ export function linkifyReply(markdown: string): string {
  * One stretch of a reply between code blocks, as HTML: linked, escaped, then
  * formatted by the dashboard's renderer, which expects escaped text (the
  * dashboard escapes first too). Markup a reply contains is shown as text,
- * never run. A `>` opening a line is the quote marker, which the renderer
- * reads and drops, so it is let through; anywhere else a lone `>` is text.
+ * never run. The renderer reads a quote's marker in its escaped form (`&gt;`
+ * opening a line) and drops it; anywhere else a lone `>` is text.
  */
 export function proseHtml(markdown: string): string {
-  return renderProse(escapeHtml(linkifyReply(markdown)).replace(/^&gt;/gm, ">"));
+  return renderProse(escapeHtml(linkifyReply(markdown)));
 }
