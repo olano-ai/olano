@@ -1213,14 +1213,23 @@ def olano_list_repo_skills(
         "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
         "or 'https://github.com/owner/repo'",
     ],
-    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+    ref: Annotated[
+        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+    ] = "",
 ) -> str:
     """List the Agent Skills a public GitHub repository holds. Installs nothing.
 
     Use it before ``olano_install_skill_from_repo``: it fetches the repository,
-    finds every folder with a SKILL.md and returns each skill's name,
-    description, file count and license (with whether that license installs
-    without a waiver), plus the commit it read.
+    finds every folder whose SKILL.md an agent would load (the project skill
+    folders ``.claude/skills/`` and ``.agents/skills/`` included) and returns
+    each skill's name, path, description, file count and license (with whether
+    that license installs without a waiver), plus the commit it read. Identical
+    copies of one skill are listed once, with the other paths under
+    ``copies``. A name that two different skills share is listed under
+    ``ambiguous``: install one of those by its path. Folders passed over (a
+    SKILL.md without valid frontmatter, a component registry item) are under
+    ``skipped`` with the reason; test and fixture folders are searched only
+    when named in ``source``.
     """
     try:
         from olano.skills.community import list_repo_skills
@@ -1240,11 +1249,15 @@ def olano_install_skill_from_repo(
     ],
     skills: Annotated[
         str,
-        "Comma-separated skill names to install (as olano_list_repo_skills reports "
-        "them); may be empty only when the repository holds exactly one skill",
+        "Comma-separated skills to install, each by its name or by its path as "
+        "olano_list_repo_skills reports them (a path is required when two different "
+        "skills share a name); may be empty only when the repository holds exactly "
+        "one skill",
     ] = "",
     agent: Annotated[str, "Target agent name; empty installs for ALL agents (managed)"] = "",
-    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+    ref: Annotated[
+        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+    ] = "",
     overwrite: Annotated[bool, "Replace an existing skill of the same name"] = False,
     accept_license: Annotated[
         bool,

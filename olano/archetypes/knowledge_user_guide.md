@@ -1252,10 +1252,27 @@ naming the repository, for example "install the skill from
 `cathrynlavery/diagram-design` for the Support agent". It lists what the
 repository holds (`olano_list_repo_skills`), tells you each skill's license,
 and installs the ones you pick (`olano_install_skill_from_repo`) for one agent
-or for every agent. Only public github.com repositories are accepted. A skill
-with no license, or one that is not a recognised permissive license (MIT,
-Apache-2.0, BSD, ISC and similar), is refused until you say you have read its
-terms and accept them. An administrator must be in the conversation and
+or for every agent. Only public github.com repositories are accepted. To pin a
+version, name a branch, a tag or a full commit id (the 40-character id GitHub
+shows on a commit's page; a shortened id is refused).
+
+A folder counts as a skill when its `SKILL.md` opens with a frontmatter block
+that has a `name` and a `description`, the same check an agent makes before it
+loads a skill. Besides the ordinary folders, the listing looks in the project
+folders repositories keep for coding assistants (`.claude/skills/` and
+`.agents/skills/`) and in `skills/.curated/`, `skills/.system/` and
+`skills/.experimental/`. Other hidden folders, and folders named `test`,
+`tests`, `__tests__`, `fixtures`, `__fixtures__` or `testdata`, are searched
+only when you name that folder in the repository path. Folders it passes over
+(a `SKILL.md` with no valid frontmatter, a component registry item) are listed
+with the reason. A skill a repository ships in several places is listed once.
+Two *different* skills with the same name are both listed, and you pick one by
+its path (for example `skills/seo-image-gen`), because an agent holds one skill
+per name.
+
+A skill with no license, or one that is not a recognised permissive license
+(MIT, Apache-2.0, BSD, ISC and similar), is refused until you say you have read
+its terms and accept them. An administrator must be in the conversation and
 approve the install, since a skill is third-party instructions and scripts
 that run with the agent's access: read what a skill does before giving it to
 an agent that holds sensitive connections. The installed skill records the

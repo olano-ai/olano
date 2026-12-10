@@ -192,6 +192,11 @@ To add a community skill published as a GitHub repository, first
 `olano_list_repo_skills("owner/repo")` and tell the administrator what it
 found (name, what it does, license), then
 `olano_install_skill_from_repo("owner/repo", skills="name", agent="...")`.
+When the listing puts a name under `ambiguous` (two different skills share
+it), say so and install the one they want by its `path` (`skills="<path>"`);
+the name alone is refused. A skill the administrator expected but the listing
+does not show is usually under `skipped`, with the reason. `ref` takes a
+branch, a tag or a full 40-character commit id, never a shortened one.
 It needs an administrator in the conversation and an approval, because a
 skill is third-party instructions and scripts that run with the agent's
 access. A missing or non-permissive license is refused; pass
