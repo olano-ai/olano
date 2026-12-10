@@ -58,6 +58,11 @@ python3 <skill>/scripts/olano_import.py plan uploads/<export> \
   --default-model <suggested_default>
 ```
 
+Pass exactly what step 2 returned, never a guess: a provider missing from
+`--connected` loses its model, and a `--default-model` this deployment cannot
+run is given to every agent whose model does not carry over (the plan warns
+about both).
+
 It prints the plan (also saved as `plan.md`) and writes `plan.json`. Show the
 person the plan in full: what each new agent gets, the schedules with their
 timezones, the secrets they will be asked for, and everything under

@@ -841,6 +841,32 @@ def test_hermes_plan_maps_profiles_persona_and_memory(hermes_home, tmp_path):
     assert agents["bookings"]["channels"] == [] and agents["bookings"]["channel_notes"] == []
 
 
+def test_plan_warns_when_the_provider_values_look_guessed(hermes_home, tmp_path):
+    # The real run's first plan passed a default model the box could not run.
+    guessed = run_plan(
+        hermes_home,
+        tmp_path / "a",
+        "--connected",
+        "openai",
+        "--default-model",
+        "olano:turbo",
+    )
+    assert any("olano:turbo is from olano" in w for w in guessed["warnings"])
+
+    none_given = run_plan(hermes_home, tmp_path / "b")
+    assert any("No connected providers were given" in w for w in none_given["warnings"])
+
+    right = run_plan(
+        hermes_home,
+        tmp_path / "c",
+        "--connected",
+        "openai",
+        "--default-model",
+        "openai:gpt-6-luna",
+    )
+    assert not any("connected" in w for w in right["warnings"])
+
+
 def test_hermes_system_prompt_names_only_the_persona_files_present(hermes_home, tmp_path):
     plan = run_plan(hermes_home, tmp_path / "out")
     prompt = plan["agents"][0]["system_prompt"]

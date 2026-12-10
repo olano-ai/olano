@@ -1452,6 +1452,19 @@ class Planner:
         self.redactions: list[dict[str, Any]] = []
         self.agents: list[dict[str, Any]] = []
         self.after: list[dict[str, Any]] = []
+        default = args.default_model or ""
+        provider = default.partition(":")[0]
+        if not self.connected:
+            self.warnings.append(
+                "No connected providers were given, so no model is kept as it was: plan "
+                "again with --connected from olano_list_models."
+            )
+        elif default and provider not in self.connected:
+            self.warnings.append(
+                f"The default model {default} is from {provider}, which is not in the connected "
+                f"list ({', '.join(sorted(self.connected))}): plan again with the "
+                "suggested_default from olano_list_models."
+            )
 
     # ----------------------------------------------------------- helpers
 
