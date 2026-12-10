@@ -463,6 +463,73 @@ def redact(text: str) -> tuple[str, list[str]]:
     return text, found
 
 
+REMOVED = "[secret removed during import]"
+
+
+def scrub_command_args(argv: list[str]) -> tuple[list[str], list[str]]:
+    """An MCP command line without the keys in it, and the flags that held them.
+
+    `--api-key sk-...`, `--token=...` and a bare credential-shaped argument all
+    go: plan.json is plain text, and Olano reads keys from the vault only
+    through an env variable or a header, never from a command line.
+    """
+    out: list[str] = []
+    found: list[str] = []
+    take_next = ""
+    for arg in argv:
+        if take_next:
+            out.append(arg if ENV_REF_RE.match(arg) else REMOVED)
+            if not ENV_REF_RE.match(arg):
+                found.append(take_next)
+            take_next = ""
+            continue
+        flag, eq, value = arg.partition("=")
+        if flag.startswith("-") and SECRET_KEY_RE.search(flag):
+            if eq:
+                if value and not ENV_REF_RE.match(value):
+                    out.append(f"{flag}={REMOVED}")
+                    found.append(flag)
+                else:
+                    out.append(arg)
+            else:
+                out.append(arg)
+                take_next = flag
+            continue
+        clean, kinds = redact(arg)
+        if kinds:
+            found.append("a credential-shaped argument")
+            out.append(REMOVED)
+        else:
+            out.append(clean)
+    return out, found
+
+
+def scrub_url(url: str) -> tuple[str, list[str]]:
+    """An MCP URL without user info or keys in its query, and what was removed."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    found: list[str] = []
+    netloc = parts.netloc
+    if "@" in netloc:
+        netloc = netloc.rsplit("@", 1)[1]
+        found.append("user info")
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if (
+            value
+            and (SECRET_KEY_RE.search(key) or redact(value)[1])
+            and not ENV_REF_RE.match(value)
+        ):
+            query.append((key, REMOVED))
+            found.append(key)
+        else:
+            query.append((key, value))
+    if not found:
+        return url, []
+    return urlunsplit(parts._replace(netloc=netloc, query=urlencode(query, safe="[]"))), found
+
+
 def soul_persona_name(text: str) -> str:
     """The name a SOUL.md gives its persona in its first prose line, or ""."""
     for line in _norm(text).split("\n")[:12]:
@@ -2141,10 +2208,13 @@ class Planner:
             return
         args: dict[str, Any] = {"agent": agent["name"]}
         needs: list[str] = []
+        needs_by_hand: list[str] = []
         if cfg.get("command"):
             args.update(url=name, transport="stdio", command=str(cfg["command"]))
             if isinstance(cfg.get("args"), list):
-                args["command_args"] = [str(a) for a in cfg["args"]]
+                args["command_args"], found = scrub_command_args([str(a) for a in cfg["args"]])
+                if found:
+                    needs_by_hand.append(f"a key in its command line ({', '.join(found)})")
             env = {}
             for key, value in (cfg.get("env") or {}).items():
                 ref = ENV_REF_RE.match(str(value))
@@ -2158,10 +2228,10 @@ class Planner:
                 args["env"] = env
         elif cfg.get("url"):
             transport = str(cfg.get("transport") or cfg.get("type") or "http").lower()
-            args.update(
-                url=str(cfg["url"]),
-                transport="sse" if transport == "sse" else "http",
-            )
+            url, found = scrub_url(str(cfg["url"]))
+            if found:
+                needs_by_hand.append(f"a key in its URL ({', '.join(found)})")
+            args.update(url=url, transport="sse" if transport == "sse" else "http")
             headers = {}
             for key, value in (cfg.get("headers") or {}).items():
                 text = str(value)
@@ -2186,6 +2256,11 @@ class Planner:
             return
         for vault_name in needs:
             self.secret(vault_name, f"used by the MCP server '{name}'", agent=agent["name"])
+        for what in needs_by_hand:
+            self.warnings.append(
+                f"MCP server '{name}' had {what}; it was removed. Enter the key again after "
+                "the import, as an env variable or a header that reads it from the vault."
+            )
         local = [a for a in args.get("command_args", []) if a.startswith(("/", "~"))]
         if local:
             self.warnings.append(

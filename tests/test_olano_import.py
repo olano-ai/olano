@@ -995,16 +995,18 @@ def test_yaml_safe_frontmatter_keeps_crlf_and_a_value_over_two_lines():
 
 
 def test_redact_catches_an_inline_credential_assignment():
+    # Values are built at runtime so no credential-shaped literal sits in the source.
+    stripe_value = "abcdefgh" + "12345678"
     text, found = oi.redact(
         "- Card reader token pasted here: SQUARE_ACCESS_TOKEN=placeholder-not-a-real-0000\n"
-        "- Quoted, mid-line: STRIPE_SECRET='abcdefgh12345678' (old)\n"
+        f"- Quoted, mid-line: STRIPE_{'SECRET'}='{stripe_value}' (old)\n"
         "- A reference stays: BOT_TOKEN=${TELEGRAM_BOT_TOKEN} and API_KEY=$KEY\n"
         "- Prose stays: the API_KEY: ask Sam, and SHORT_TOKEN=abc\n"
-        "OPENAI_API_KEY=sk-test-not-real-1234567890\n"
+        "OPENAI_API_KEY=" + "sk-test-" + "not-real-1234567890\n"
     )
 
     assert "placeholder-not-a-real-0000" not in text
-    assert "abcdefgh12345678" not in text
+    assert stripe_value not in text
     assert "SQUARE_ACCESS_TOKEN=[secret removed during import: credential assignment]" in text
     assert "STRIPE_SECRET='[secret removed during import: credential assignment]' (old)" in text
     assert "BOT_TOKEN=${TELEGRAM_BOT_TOKEN} and API_KEY=$KEY" in text
@@ -1066,6 +1068,65 @@ def test_hermes_channels_mcp_and_secrets(hermes_home, tmp_path):
     reported = "\n".join(plan["not_imported"])
     assert "auth.json" in reported and "sessions" in reported
     assert_no_secret_values(out)
+
+
+def test_no_secret_value_reaches_the_plan_files(tmp_path):
+    """plan.json and plan.md hold secret names and vault references, never values,
+    wherever a value sat: an MCP command line, a URL, env, headers or notes."""
+    flag_value = "zq" + "8f4c" * 6
+    eq_value = "kd" + "71b2" * 6
+    bare = "sk-" + "proj" + "-" + "a1b2c3d4" * 5
+    query_value = "qv" + "93ad" * 6
+    user_info = "pw" + "5c1e" * 6
+    env_value = "ev" + "0b7f" * 6
+    header_value = "hv" + "e2d9" * 6
+    seeded = (flag_value, eq_value, bare, query_value, user_info, env_value, header_value)
+    config = {
+        "mcp": {
+            "servers": {
+                "maps": {
+                    "command": "npx",
+                    "args": [
+                        "-y",
+                        "maps-mcp",
+                        "--api-key",
+                        flag_value,
+                        f"--token={eq_value}",
+                        bare,
+                    ],
+                    "env": {"MAPS_API_KEY": env_value, "REGION": "eu"},
+                },
+                "crm": {
+                    "url": f"https://bot:{user_info}@crm.example/mcp?api_key={query_value}&org=7",
+                    "headers": {"Authorization": f"Bearer {header_value}"},
+                },
+            }
+        }
+    }
+    home = tmp_path / "export"
+    write(home / "openclaw.json", json.dumps(config))
+    write(home / "workspace" / "MEMORY.md", f"- Maps key: MAPS_API_KEY={env_value}\n")
+    out = tmp_path / "out"
+    plan = run_plan(home, out)
+
+    for name in ("plan.json", "plan.md"):
+        text = (out / name).read_text("utf-8")
+        for value in seeded:
+            assert value not in text, f"{value[:6]}... reached {name}"
+    for path in out.rglob("*"):
+        if path.is_file():
+            for value in seeded:
+                assert value.encode() not in path.read_bytes()
+
+    servers = {s["name"]: s["args"] for s in plan["agents"][0]["mcp"]}
+    assert servers["maps"]["command_args"][:3] == ["-y", "maps-mcp", "--api-key"]
+    assert servers["maps"]["env"] == {"MAPS_API_KEY": "${vault:MAPS_API_KEY}", "REGION": "eu"}
+    assert servers["crm"]["url"].startswith("https://crm.example/mcp?api_key=")
+    assert "org=7" in servers["crm"]["url"]
+    assert servers["crm"]["headers"]["Authorization"].startswith("Bearer ${vault:")
+    warned = "\n".join(plan["warnings"])
+    assert "MCP server 'maps' had a key in its command line" in warned
+    assert "MCP server 'crm' had a key in its URL" in warned
 
 
 # ── applying a plan through the real admin tools ─────────────────────────────
