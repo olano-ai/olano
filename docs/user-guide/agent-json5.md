@@ -935,7 +935,7 @@ See [Privacy and security](feature-guides/privacy-and-security.md) for what each
 | `output_scan` | boolean | `true` | Screen outgoing text. |
 | `web_scan` | boolean | `false` | Also screen fetched web content. |
 | `shell_guard` | boolean | `true` | Block dangerous shell patterns. |
-| `skill_audit` | boolean | `true` | Audit skills before running them. |
+| `skill_audit` | boolean | `true` | Check each skill's `SKILL.md` for dangerous patterns (such as `eval(`, `rm -rf`, piping a download into a shell, or a hardcoded credential) before the agent is told about the skill. A flagged skill stays on disk and stays listed (marked skipped), but it is left out of the agent's prompt. Skills are checked when the agent starts, and a skill installed or replaced later is checked before the agent's next new conversation can see it. `false` turns the check off for this agent. |
 | `skill_audit_level` | `"permissive"` \| `"strict"` \| `"paranoid"` | `"strict"` | |
 | `credential_scrub` | boolean | `true` | Strip anything that looks like a secret from output. |
 | `ssrf_protection` | boolean | `true` | Block requests to internal network addresses. |
