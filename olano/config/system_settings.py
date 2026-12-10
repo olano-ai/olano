@@ -3052,6 +3052,10 @@ def load_peer_thread_settings(override: str | Path | None = None) -> PeerThreadS
         return PeerThreadSettings()
 
 
+SKILL_SCAN_TIMEOUT_MIN = 30
+SKILL_SCAN_TIMEOUT_MAX = 3600
+
+
 class SkillScanSettings(BaseModel):
     """The ``skill_scan:`` block of ``~/.olano/config.yaml``.
 
@@ -3064,6 +3068,26 @@ class SkillScanSettings(BaseModel):
     """
 
     enabled: bool = True
+    # How long one skill's scan may run before the install is refused. None
+    # (the default) sizes it from the skill: SCAN_TIMEOUT plus a margin per
+    # megabyte (``olano/skills/scan.scan_timeout``). A number is used as is,
+    # clamped to the bounds below.
+    timeout_seconds: int | None = None
+
+    @field_validator("timeout_seconds", mode="before")
+    @classmethod
+    def _clamp_timeout(cls, value: object) -> int | None:
+        # A value that cannot be read leaves the automatic size, and never
+        # throws the block away: that would also drop ``enabled``.
+        if value is None or isinstance(value, bool):
+            return None
+        if not isinstance(value, int | float | str):
+            return None
+        try:
+            seconds = int(value)
+        except ValueError:
+            return None
+        return max(SKILL_SCAN_TIMEOUT_MIN, min(SKILL_SCAN_TIMEOUT_MAX, seconds))
 
 
 def load_skill_scan_settings(override: str | Path | None = None) -> SkillScanSettings:
