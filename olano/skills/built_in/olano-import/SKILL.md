@@ -108,7 +108,9 @@ two assistants at once, and the old one would keep answering.
 about something written only in its imported memory (a client, a price or a
 date from the staged `MEMORY.md` or daily notes; read one first), and tell the
 person what it said. Then offer to delete the staging folder and the uploaded
-export, which may hold personal notes:
+export, which may hold personal notes. The message that ends the import holds
+all of it: what was done, the links from step 5, the test's answer and this
+offer. Delete them once the person says yes:
 
 ```bash
 python3 <skill>/scripts/olano_import.py cleanup imports/<short-name> --export uploads/<export>
