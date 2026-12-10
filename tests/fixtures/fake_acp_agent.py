@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 
 ANSWERS = Path(os.environ.get("FAKE_ACP_ANSWERS", "fake_acp_answers.jsonl"))
+#: The provider key the tests hand over. Only whether it arrived is recorded, never its value.
+TEST_KEY = "sk-test-key"
 
 
 def send(obj: dict) -> None:
@@ -63,7 +65,11 @@ def handle_prompt(msg: dict) -> None:
     sid = params["sessionId"]
     text = " ".join(block.get("text", "") for block in params.get("prompt", []))
     record(
-        {"prompt": text, "env_key": os.environ.get("OPENAI_API_KEY", ""), "cwd": str(Path.cwd())}
+        {
+            "prompt": text,
+            "test_key_arrived": os.environ.get("OPENAI_API_KEY") == TEST_KEY,
+            "cwd": str(Path.cwd()),
+        }
     )
     if "sleep" in text:
         time.sleep(60)

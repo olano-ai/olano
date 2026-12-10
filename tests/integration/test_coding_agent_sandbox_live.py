@@ -39,7 +39,7 @@ from olano.tools import coding_agent_tools as cat
 SANDBOX_IMAGE = os.environ.get("LIONCLAW_SANDBOX_IMAGE", "olano-sandbox:latest")
 AGENT = "pytest-coding-agent"
 FAKE_AGENT = Path(__file__).resolve().parents[1] / "fixtures" / "fake_acp_agent.py"
-KEY = "sk-test-only-in-the-sandbox"
+KEY = "sk-test-key"  # the value tests/fixtures/fake_acp_agent.py checks for
 
 
 def _docker_ready() -> tuple[bool, str]:
@@ -168,7 +168,7 @@ def test_run_happens_in_the_sandbox_and_leaves_nothing_behind(live):
     rows = [json.loads(line) for line in answers.read_text(encoding="utf-8").splitlines()]
     prompt_row = next(r for r in rows if "prompt" in r)
     assert prompt_row["cwd"] == str(proj)
-    assert prompt_row["env_key"] == KEY
+    assert prompt_row["test_key_arrived"] is True
     config_rows = [r["config"] for r in rows if "config" in r]
     assert {"configId": "model", "sessionId": "fake-session-1", "value": "openai/test-model"} in [
         {k: c[k] for k in ("configId", "sessionId", "value")} for c in config_rows

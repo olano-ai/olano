@@ -85,7 +85,7 @@ async def test_run_records_reply_steps_and_refuses_every_permission(tmp_path, mo
         {"configId": c["configId"], "value": c["value"]} for c in configs
     ]
     prompt = next(a for a in recorded if "prompt" in a)
-    assert prompt["env_key"] == "sk-test-key"
+    assert prompt["test_key_arrived"] is True
     assert prompt["cwd"] == str(tmp_path / "ws" / "projects" / "shop")
     # git status of the folder after the run.
     assert "?? fixed.txt" in outcome.changes
