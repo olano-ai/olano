@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import stat
@@ -2682,12 +2683,63 @@ class Planner:
             ],
             "steps": self.steps(),
             "after": self.after,
+            "finish": self.closing(export),
             "secrets": self.secrets,
             "not_imported": _dedupe(self.not_imported),
             "warnings": _dedupe(self.warnings),
             "redactions": self.redactions,
         }
         return plan
+
+    def closing(self, export: Path) -> dict[str, Any]:
+        """How the import ends: one check per agent, one last message, cleanup on a yes.
+
+        The skill says the same in prose. It is repeated here because the model
+        applying the plan has this file in front of it, while the skill was read
+        turns earlier. Each check names its file exactly: paths are relative to
+        the agent's workspace, so `MEMORY.md`, never `workspace/MEMORY.md`.
+        """
+        checks = []
+        for agent in self.agents:
+            files = agent["files"]
+            notes = sorted(f for f in files if f.startswith("memories/"))
+            read = next(
+                (
+                    f
+                    for f in ("MEMORY.md", *notes[-1:], "USER.md", "SOUL.md", "IDENTITY.md")
+                    if f in files
+                ),
+                "",
+            )
+            check: dict[str, Any] = {"agent": agent["name"]}
+            if read:
+                check["read"] = {
+                    "tool": "olano_read_agent_file",
+                    "args": {"agent": agent["name"], "path": read},
+                }
+                check["then"] = "olano_test_agent, asking something only that file answers"
+            else:
+                check["then"] = "olano_test_agent, asking who it is and what it does"
+            checks.append(check)
+        command = shlex.join(
+            [
+                "python3",
+                str(Path(__file__).resolve()),
+                "cleanup",
+                str(Path(self.args.out_dir).resolve()),
+                "--export",
+                str(export.resolve()),
+            ]
+        )
+        return {
+            "check": checks,
+            "last_message": (
+                "One message ends the import: what was done, the links from `after`, "
+                "what each check answered, and the question whether to delete the staging "
+                "folder and the uploaded export, which may hold personal notes."
+            ),
+            "cleanup_once_they_say_yes": command,
+        }
 
 
 def _count(n: int, noun: str) -> str:
@@ -2975,7 +3027,12 @@ def render_markdown(plan: dict[str, Any], export_name: str) -> str:
     if plan["warnings"]:
         out += ["", "## Warnings", ""]
         out += [f"- {w}" for w in plan["warnings"]]
+    who = agents[0]["name"] if len(agents) == 1 else "each new agent"
     out += [
+        "",
+        f"Afterwards I ask {who} something only its own notes answer, to check the move, "
+        "and then ask whether to delete the import's working folder and the uploaded "
+        "export, which may hold personal notes.",
         "",
         f"Applying this takes {len(plan['steps'])} steps. Nothing has been written yet. "
         "Reply yes to apply, or tell me what to change.",

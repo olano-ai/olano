@@ -104,13 +104,14 @@ send the link instead. Before a channel is reconnected, tell them to stop the
 old OpenClaw or Hermes gateway: one bot token or WhatsApp number cannot serve
 two assistants at once, and the old one would keep answering.
 
-**6. Check and tidy up.** Try each new agent with `olano_test_agent`, asking
-about something written only in its imported memory (a client, a price or a
-date from the staged `MEMORY.md` or daily notes; read one first), and tell the
-person what it said. Then offer to delete the staging folder and the uploaded
-export, which may hold personal notes. The message that ends the import holds
-all of it: what was done, the links from step 5, the test's answer and this
-offer. Delete them once the person says yes:
+**6. Check and tidy up.** Follow `finish` in `plan.json`. For each entry of
+`finish.check`, read the file it names (a path inside that agent's workspace,
+such as `MEMORY.md`), then ask the agent with `olano_test_agent` something only
+that file answers (a client, a price or a date), and tell the person what it
+said. Then offer to delete the staging folder and the uploaded export, which
+may hold personal notes. The message that ends the import holds all of it:
+what was done, the links from step 5, each test's answer and this offer. Once
+the person says yes, run `finish.cleanup_once_they_say_yes`, which is:
 
 ```bash
 python3 <skill>/scripts/olano_import.py cleanup imports/<short-name> --export uploads/<export>

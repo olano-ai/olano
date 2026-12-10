@@ -16,6 +16,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import json
+import shlex
 import sqlite3
 import tarfile
 import zipfile
@@ -652,6 +653,50 @@ def test_staging_folder_rules_and_cleanup(openclaw_home, tmp_path):
     run_plan(openclaw_home, out)
     assert oi.main(["cleanup", str(out), "--export", str(openclaw_home)]) == 0
     assert not out.exists() and not openclaw_home.exists()
+
+
+def test_the_plan_says_how_the_import_ends(openclaw_home, tmp_path):
+    """The model applying a plan follows the file in front of it, so the plan
+    carries the end of the import too: which file each check reads (by its path
+    inside the agent's workspace), the last message, and the cleanup command."""
+    out = tmp_path / "my out"
+    plan = run_plan(openclaw_home, out, "--connected", "anthropic")
+    finish = plan["finish"]
+
+    checks = {c["agent"]: c for c in finish["check"]}
+    assert set(checks) == {a["name"] for a in plan["agents"]}
+    for name, check in checks.items():
+        assert check["then"].startswith("olano_test_agent")
+        if "read" in check:
+            path = check["read"]["args"]["path"]
+            assert check["read"]["tool"] == "olano_read_agent_file"
+            assert check["read"]["args"]["agent"] == name
+            assert path in staged_files(out, name)
+    main = next(a["name"] for a in plan["agents"] if a["source_id"] == "main")
+    assert checks[main]["read"]["args"]["path"] == "MEMORY.md"
+    assert "delete the staging folder and the uploaded export" in finish["last_message"]
+
+    md = (out / "plan.md").read_text("utf-8")
+    assert "ask whether to delete the import's working folder and the uploaded export" in md
+    assert md.rstrip().endswith("Reply yes to apply, or tell me what to change.")
+
+    # Ready to run once the person says yes, spaces in paths included.
+    argv = shlex.split(finish["cleanup_once_they_say_yes"])
+    assert argv[:2] == ["python3", str(SCRIPT.resolve())]
+    assert argv[2:] == ["cleanup", str(out.resolve()), "--export", str(openclaw_home.resolve())]
+    assert oi.main(argv[2:]) == 0
+    assert not out.exists() and not openclaw_home.exists()
+
+
+def test_a_check_falls_back_to_the_newest_daily_note(tmp_path):
+    home = tmp_path / "export"
+    write(home / "openclaw.json", "{}")
+    write(home / "workspace" / "memory" / "2026-12-08.md", "- Gate code changed.\n")
+    write(home / "workspace" / "memory" / "2026-12-09.md", "- Van booked for its MOT.\n")
+    plan = run_plan(home, tmp_path / "out")
+
+    (check,) = plan["finish"]["check"]
+    assert check["read"]["args"]["path"] == "memories/2026-12-09.md"
 
 
 # ── a Hermes Agent home: Coralline Dive Co. (made up) ────────────────────────
