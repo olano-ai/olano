@@ -5030,8 +5030,10 @@ projects/shop, then run the tests."*
    switched off, or a chat in *Auto* mode, does not ask; see
    [Human in the loop](#human-in-the-loop-hitl-and-approvals).
 2. OpenCode starts in the agent's sandbox, in that folder. The first run
-   fetches the OpenCode release Olano pins, which takes a little longer; later
-   runs reuse it.
+   installs the OpenCode release Olano pins, which takes a little longer. The
+   install is kept in the folder every sandbox on the deployment shares for
+   installed tools, so later runs reuse it, including other agents' runs and
+   runs after a sandbox is rebuilt.
 3. It reads the code, edits files and runs commands, much as a developer
    would. If it asks permission for something beyond that, Olano refuses on
    your behalf and lists the request in the result; the agent tells you, and
@@ -5081,8 +5083,8 @@ On an install without a sandbox, it runs on the machine itself only where
 agents are already allowed to run commands there; otherwise the toolkit says
 it has nowhere to run instead of falling back to the machine.
 
-The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
-and the model provider. A sandbox whose network rules block either gets a
+The sandbox needs to reach the npm registry (to install OpenCode the first
+time) and the model provider. A sandbox whose network rules block either gets a
 clear error naming what failed. A sandbox with no network at all is refused
 before the run starts, with the reason, and `coding_agent_list` says so up
 front: that is an agent whose `agent.json5` has a `lionclaw_docker` backend
@@ -5092,17 +5094,23 @@ no network (see [the `backend` block](#agentjson5-reference)). Set
 start, and its workspace is kept. The sandboxes Olano creates for agents on
 its own, including every one on a managed deployment, always have a network.
 
-OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
-500 MB once it is running, and with less it does not fail, it stalls until the
-time limit. So a run in a smaller sandbox is refused before it starts, with
-the reason, and `coding_agent_list` shows the sandbox's memory up front. The
-automatic limit is a quarter of the machine's memory, never below 512 MB, so
-this mostly concerns machines with less than about 3 GB. Raise it for every
-agent in **Config → Sandbox resources**, or for one agent with
-`sandbox: { memory: "2g" }` in its `agent.json5` (see
-[the `sandbox` block](#agentjson5-reference)); 2 GB leaves room for the project's
-own builds and tests, which run in the same sandbox. The sandbox is rebuilt
-on the agent's next start, and its workspace is kept.
+OpenCode also needs **at least 768 MB of sandbox memory**. With less it does
+not fail, it stalls until the time limit, so a run in a smaller sandbox is
+refused before it starts, with the reason, and `coding_agent_list` shows the
+sandbox's memory up front. The automatic limit is a quarter of the machine's
+memory, never below 512 MB, so this mostly concerns machines with less than
+about 3 GB. Raise it for every agent in **Config → Sandbox resources**, or for
+one agent with `sandbox: { memory: "2g" }` in its `agent.json5` (see
+[the `sandbox` block](#agentjson5-reference)). The sandbox is rebuilt on the
+agent's next start, and its workspace is kept.
+
+Above that floor OpenCode has no fixed size: it uses more memory the more the
+sandbox has. With a session open and nothing to do it holds about 300 MB. On
+the same small job (a one-line fix and its tests, then a follow-up), it
+reached about 700 MB in a 768 MB sandbox and 1.3 to 1.6 GB in a 2 GB one. It
+finished in both, but the fix took about twice as long in 768 MB: a little
+under four minutes, against just under two. The project's own builds and
+tests run in the same sandbox and share its memory.
 
 ### Browser control
 
