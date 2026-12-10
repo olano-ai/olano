@@ -586,8 +586,9 @@ def _exhausted_advice(attempts: list[_Attempt]) -> list[str]:
             "The Olano-managed vision service is not reachable from this deployment. "
             "That is an Olano-side routing problem: no API key or setting here can fix "
             "it, and retrying will not help until it is resolved. Whoever operates this "
-            "deployment can run `olano models gateway --probe` to see which managed "
-            "services it can reach, and check the deployment card at cloud.olano.ai."
+            "deployment can see which managed services it can reach on the dashboard "
+            "(Config → Olano model gateway) and check the deployment card at "
+            "cloud.olano.ai."
         )
         lines.append(
             "Setting a provider key (ANTHROPIC_API_KEY, OPENAI_API_KEY or "

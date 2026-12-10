@@ -202,14 +202,32 @@ def _token_looks_like_path(token: str) -> bool:
 
 
 def normalize_command(command: str) -> str:
-    """Normalize shell text to a stable representation before validation."""
+    """Return the spelling policy checks read: NFC, every Unicode dash as ``-``.
+
+    For matching only (``validate_command``, the non-interactive allow-list), so
+    ``rm −rf /`` cannot slip past a pattern written with an ASCII hyphen. Never
+    execute the result: a heredoc or ``printf`` that writes prose would lose its
+    dashes and its decomposed letters. Every lane runs a command as written.
+    """
     normalized = unicodedata.normalize("NFC", command)
     return normalized.translate(_DASH_TRANSLATION)
 
 
 def validate_command(command: str) -> tuple[bool, str]:
-    """Return (is_safe, reason). is_safe=False means the command was blocked."""
-    command = normalize_command(command)
+    """Return (is_safe, reason). is_safe=False means the command was blocked.
+
+    Both spellings are checked: the normalized one (see ``normalize_command``)
+    and the text as written, which is what runs. They are usually identical, and
+    then the checks run once.
+    """
+    for spelling in dict.fromkeys((normalize_command(command), command)):
+        is_safe, reason = _validate_spelling(spelling)
+        if not is_safe:
+            return is_safe, reason
+    return True, ""
+
+
+def _validate_spelling(command: str) -> tuple[bool, str]:
     if "\x00" in command:
         return False, "Blocked by shell guard: NUL bytes are not allowed in shell commands."
     try:
@@ -452,8 +470,12 @@ def _translate_command_for_container(
 
 
 def run_local(command: str, timeout: int = 30, cwd: str | None = None) -> ShellResult:
-    """Run command locally after validation."""
-    command = normalize_command(command)
+    """Run command locally after validation, exactly as written.
+
+    It used to run the normalized spelling, which rewrote every Unicode dash a
+    heredoc wrote into a file to ``-`` on this lane only: the sandbox lane has
+    always been handed the text as written.
+    """
     is_safe, reason = validate_command(command)
     if not is_safe:
         return ShellResult(
