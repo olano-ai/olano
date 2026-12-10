@@ -72,7 +72,7 @@ def test_already_applied_skipped(tmp_path: Path):
     assert log[0][0] == "0002_new"
 
 
-# ── 0002_agent_visibility_default ────────────────────────────────────────────
+# ── 0002_agent_visibility_default (retired) ─────────────────────────────────
 
 
 def _seed_agent(home: Path, name: str, cfg: dict) -> Path:
@@ -83,29 +83,29 @@ def _seed_agent(home: Path, name: str, cfg: dict) -> Path:
     return p
 
 
-def test_visibility_migration_sets_default_and_is_idempotent(tmp_path: Path):
-    import importlib
-
-    from olano.config.loader import _load_json5
+def test_visibility_migration_leaves_agent_files_alone(tmp_path: Path):
+    """Retired: on a fresh home's first boot it rewrote hand-written files as
+    plain JSON (comments gone) to pin a value an absent key already loads as."""
+    from olano.config.agent_config import AgentConfig
 
     mig = importlib.import_module("olano.migrations.0002_agent_visibility_default")
 
     home = tmp_path / "home"
-    p_missing = _seed_agent(home, "worker", {"model": "anthropic:claude-haiku-4-5-20251001"})
-    # An agent that deliberately chose a non-default mode must be left untouched.
-    p_explicit = _seed_agent(home, "hub", {"agent_visibility": {"mode": "all", "agents": []}})
+    hand = home / "agents" / "worker" / "agent.json5"
+    hand.parent.mkdir(parents=True)
+    hand.write_text(
+        '{\n  // hand-written, no agent_visibility\n  name: "worker",\n'
+        '  model: "fake:instant",\n}\n',
+        encoding="utf-8",
+    )
+    explicit = _seed_agent(home, "hub", {"agent_visibility": {"mode": "all", "agents": []}})
+    before = {hand: hand.read_bytes(), explicit: explicit.read_bytes()}
 
     mig.apply(home)
 
-    got_missing = _load_json5(p_missing.read_text())
-    assert got_missing["agent_visibility"] == {"mode": "none", "agents": []}
-    got_explicit = _load_json5(p_explicit.read_text())
-    assert got_explicit["agent_visibility"] == {"mode": "all", "agents": []}
-
-    # Idempotent: a second run rewrites nothing (bytes stable).
-    before = p_missing.read_bytes()
-    mig.apply(home)
-    assert p_missing.read_bytes() == before
+    assert {path: path.read_bytes() for path in before} == before
+    # Why retiring it is safe: an absent key is the safe default already.
+    assert AgentConfig.model_validate({"name": "worker"}).agent_visibility.mode == "none"
 
 
 def test_visibility_migration_no_agents_dir_is_noop(tmp_path: Path):
