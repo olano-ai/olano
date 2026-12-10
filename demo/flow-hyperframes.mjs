@@ -11,7 +11,7 @@ export const keyboardWords = ['Install', 'Make'];
 export const captions = [
   { eyebrow: 'HyperFrames', h1: 'Install a skill<br>in one message', p: 'Open source, by HeyGen.' },
   { eyebrow: 'Checked first', h1: 'It reads what<br>it installs', p: 'Skills, license and the exact commit.' },
-  { eyebrow: 'Your approval', h1: 'Nothing installs<br>until you say so', p: 'Then every agent can use it.' },
+  { eyebrow: 'Your approval', h1: 'Nothing installs<br>until you say so', p: 'This chat is set to Manual.' },
   { eyebrow: 'The brief', h1: 'Ask for<br>a video', p: "Mira runs the gym's social posts." },
   { eyebrow: 'Following the skill', h1: 'It writes and<br>checks the page', p: "Real commands, in Mira's workspace." },
   { eyebrow: 'Rendering', h1: 'Frame by frame,<br>in a browser', p: 'A headless Chromium, then FFmpeg.' },
@@ -21,7 +21,7 @@ export const captions = [
 export const voice = [
   'HyperFrames, open source from HeyGen, turns a web page into a video. At Crimpwell, a climbing gym, the owner asks AgentFather to install the HyperFrames skills.',
   'Before installing anything, AgentFather reads the repository: the skills inside, their license, and the exact commit.',
-  'Third-party code needs your yes. One tap, and both skills are ready for every agent on the team.',
+  'With this chat set to Manual, the install waits for your yes. One tap, and both skills are ready for every agent on the team.',
   "Now Mira, who runs the gym's socials, gets the brief: a short promo for late nights.",
   'Mira follows the skill: it reads the guide, writes the scenes as a web page, and checks them.',
   'Then HyperFrames renders that page in a real browser, frame by frame, and encodes the video.',
@@ -53,7 +53,16 @@ export async function run({ app, page, S, sleep, tap, point, send, scrollTo, nav
   await S('appIn');
   await sleep(300);
   await S('caption', 0);
-  await sleep(2600);
+  await sleep(1600);
+  // Set this chat to Manual on camera: in the chat's default Auto mode the install is approved
+  // without a card, and serve.py refuses to show a card the product would not raise.
+  const chip = app.locator('.chat-header button.chat-chip', { hasText: /^(Auto|Plan|Manual)$/ }).first();
+  for (let i = 0; i < 3 && (await chip.innerText()).trim() !== 'Manual'; i++) {
+    await tap(chip, { move: i ? 300 : 800 });
+    await sleep(500);
+  }
+  if ((await chip.innerText()).trim() !== 'Manual') throw new Error('the chat did not switch to Manual');
+  await sleep(300);
   await send('Install the HyperFrames video skills for the whole team, from heygen-com/hyperframes at release v0.10.30.', { cps: 30 });
   await app.getByText('Calling olano_list_repo_skills').first().waitFor({ timeout: 90000 }).catch(() => {});
 
@@ -80,7 +89,7 @@ export async function run({ app, page, S, sleep, tap, point, send, scrollTo, nav
   await tap(accept, { move: 800 });
   await S('hide');
   await app.getByText('for every agent', { exact: false }).first().waitFor({ timeout: 180000 });
-  await sleep(2400);
+  await sleep(3400);
 
   // 3. the brief, to Mira
   mark('brief');
