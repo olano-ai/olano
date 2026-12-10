@@ -2361,7 +2361,10 @@ in a throwaway container with no network access. Its verdict decides what
 happens:</p>
 <ul>
 <li><strong>Safe</strong>: the skill installs.</li>
-<li><strong>Caution</strong>: the skill installs, and AgentFather tells you what the scan found.</li>
+<li><strong>Caution</strong>: the skill installs, and AgentFather tells you what the scan found.
+  One combination is never treated as <em>Caution</em>: a skill that both reads
+  credentials (such as an SSH key or a token file) and sends data out is
+  treated like <em>Do not install</em>, whatever its score.</li>
 <li><strong>Do not install</strong>: nothing is installed. AgentFather tells you what the scan
   found (each finding's severity, kind and file) and installs the skill only if
   you then say you accept the risk.</li>
