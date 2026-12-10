@@ -2323,6 +2323,31 @@ an agent that holds sensitive connections. The installed skill records the
 repository, commit and license it came from. No restart is needed: agents
 pick it up in their next new conversation, and a conversation already open is
 told about it on a later turn.</p>
+<p><strong>The security scan.</strong> Before anything is copied, every skill is scanned for
+security problems with SkillSpector, an open-source scanner for agent skills.
+The scan reads the skill's files without running them and calls no AI model, so
+nothing about the skill leaves your deployment; on a managed deployment it runs
+in a throwaway container with no network access. Its verdict decides what
+happens:</p>
+<ul>
+<li><strong>Safe</strong>: the skill installs.</li>
+<li><strong>Caution</strong>: the skill installs, and AgentFather tells you what the scan found.</li>
+<li><strong>Do not install</strong>: nothing is installed. AgentFather tells you what the scan
+  found (each finding's severity, kind and file) and installs the skill only if
+  you then say you accept the risk.</li>
+<li><strong>No verdict</strong>, because the scanner could not run (for example on a
+  deployment that cannot start containers): treated like <em>Do not install</em>.
+  AgentFather tells you why, and an unscanned skill installs only if you accept
+  the risk.</li>
+</ul>
+<p>When several skills are requested and one is refused, none of them is
+installed; you can then install the others on their own. The verdict, the
+findings and whether you accepted the risk are recorded with the installed
+skill. The first scan on a deployment downloads the scanner, which takes a
+minute or two and about 320 MB of disk. An administrator can turn the scan off
+in <code>config.yaml</code> (see
+<a href="../../config-yaml/#skill_scan-checking-community-skills-before-they-install"><code>skill_scan:</code></a>);
+agents cannot.</p>
 <h2 id="switching-a-skill-on-or-off">Switching a skill on or off<a class="headerlink" href="#switching-a-skill-on-or-off" title="Permanent link">¶</a></h2>
 <p>Every row also carries an <strong>on/off switch</strong>. It decides whether <em>this</em> agent
 loads that skill — nothing more:</p>

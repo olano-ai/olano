@@ -1431,6 +1431,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skill_scan-checking-community-skills-before-they-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        skill_scan:, checking community skills before they install
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#context_window-compaction-and-oversized-tool-results" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2660,6 +2671,17 @@
     <span class="md-ellipsis">
       
         observability: (tracing to Langfuse)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#skill_scan-checking-community-skills-before-they-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        skill_scan:, checking community skills before they install
       
     </span>
   </a>
@@ -4041,8 +4063,10 @@ subscribe to, as one trace: the turn, each model call and each tool call under
 it, with timings, token counts and credits, grouped by conversation. Off by
 default. Langfuse runs outside this deployment (Langfuse Cloud or your own
 server); nothing extra is installed here.</p>
-<p>This block is the one exception to the AgentFather rule above: an agent cannot
-change it, because it decides whether conversations leave this deployment. An
+<p>This block is one of two exceptions to the AgentFather rule above (the other
+is <a href="#skill_scan-checking-community-skills-before-they-install"><code>skill_scan:</code></a>):
+an agent cannot change it, because it decides whether conversations leave this
+deployment. An
 admin changes it in the dashboard. The Langfuse keys never go in this file:
 they are kept in the vault, hidden from agents and from the Vault page, and
 saved through the Observability settings. If no keys are saved there, the
@@ -4117,6 +4141,39 @@ in Langfuse, in the background, with the keys that agent's traces were sent with
 score on that reply's trace (see <a href="../dashboard/chat/#rating-a-reply">Chat → Rating a reply</a>);
 the comment only when <code>capture</code> is <code>full</code>. The votes themselves are kept on the
 deployment whether or not tracing is on.</p>
+<h2 id="skill_scan-checking-community-skills-before-they-install"><code>skill_scan:</code>, checking community skills before they install<a class="headerlink" href="#skill_scan-checking-community-skills-before-they-install" title="Permanent link">¶</a></h2>
+<p>Whether a skill installed from a public GitHub repository (see
+<a href="../dashboard/agents/#reading-a-skill">Agents → Reading a skill</a>) is scanned for
+security problems before it is copied. On by default. The scan reads the
+skill's files without running them and calls no AI model; on a managed
+deployment it runs in a throwaway container with no network access. Read at
+every install, so a change applies to the next one. There is no dashboard form:
+edit the file.</p>
+<p>This block is the other exception to the AgentFather rule above: an agent
+cannot change it, because the scan guards what agents themselves will run.
+AgentFather shows the current value and reports a request to change it as
+ignored.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">skill_scan</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Scan every community skill before it installs. <code>false</code> installs them unscanned, and each one records that it was not scanned. <code>skill_scan: false</code> on its own also turns the scan off. A value that cannot be read as true or false keeps it on.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="context_window-compaction-and-oversized-tool-results"><code>context_window:</code> — compaction and oversized tool results<a class="headerlink" href="#context_window-compaction-and-oversized-tool-results" title="Permanent link">¶</a></h2>
 <p>A conversation cannot grow past the model's context window, so two things
 bound it. <strong>Compaction</strong>: when a thread reaches the <em>trigger</em>, everything older
