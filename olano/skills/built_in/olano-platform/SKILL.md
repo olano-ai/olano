@@ -200,8 +200,10 @@ opinion; the deployment default applies when it doesn't.*
   OpenCode, working on one project folder of the agent's workspace inside the
   agent's sandbox. `coding_agent_list` says which model a run would use and
   whether its key is set; `coding_agent_run` (task, folder, mode `build` or
-  read-only `plan`) waits for approval, then returns OpenCode's reply, its
-  steps, the files it changed and a Session line (`2026-12-10/101224-opencode`)
+  read-only `plan`) is approved like a shell command (it asks under the safe
+  and production profiles, with `hitl_shell`, or when set to always ask),
+  then returns OpenCode's reply, its steps, the files it changed and a
+  Session line (`2026-12-10/101224-opencode`)
   that continues the same session in the same folder: pass it back as
   `resume_session_id` exactly as shown. It runs on the owner's own provider key from
   the vault (`OPENAI_API_KEY` for `openai/...`, and so on), never on Olano
