@@ -1190,7 +1190,8 @@ def olano_install_skill(
     creates any missing directories (including the workspace of an agent that
     has never booted), copies the whole skill folder, and hands ownership to the
     target agent. Leave ``agent`` empty to install into the managed skills dir
-    every agent sees. The target picks the skill up on its next restart/build.
+    every agent sees. No restart is needed: the target reads the skill in its next
+    new conversation.
     """
     try:
         return _ok(
@@ -1213,14 +1214,23 @@ def olano_list_repo_skills(
         "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
         "or 'https://github.com/owner/repo'",
     ],
-    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+    ref: Annotated[
+        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+    ] = "",
 ) -> str:
     """List the Agent Skills a public GitHub repository holds. Installs nothing.
 
     Use it before ``olano_install_skill_from_repo``: it fetches the repository,
-    finds every folder with a SKILL.md and returns each skill's name,
-    description, file count and license (with whether that license installs
-    without a waiver), plus the commit it read.
+    finds every folder whose SKILL.md an agent would load (the project skill
+    folders ``.claude/skills/`` and ``.agents/skills/`` included) and returns
+    each skill's name, path, description, file count and license (with whether
+    that license installs without a waiver), plus the commit it read. Identical
+    copies of one skill are listed once, with the other paths under
+    ``copies``. A name that two different skills share is listed under
+    ``ambiguous``: install one of those by its path. Folders passed over (a
+    SKILL.md without valid frontmatter, a component registry item) are under
+    ``skipped`` with the reason; test and fixture folders are searched only
+    when named in ``source``.
     """
     try:
         from olano.skills.community import list_repo_skills
@@ -1240,30 +1250,49 @@ def olano_install_skill_from_repo(
     ],
     skills: Annotated[
         str,
-        "Comma-separated skill names to install (as olano_list_repo_skills reports "
-        "them); may be empty only when the repository holds exactly one skill",
+        "Comma-separated skills to install, each by its name or by its path as "
+        "olano_list_repo_skills reports them (a path is required when two different "
+        "skills share a name); may be empty only when the repository holds exactly "
+        "one skill",
     ] = "",
     agent: Annotated[str, "Target agent name; empty installs for ALL agents (managed)"] = "",
-    ref: Annotated[str, "Branch, tag or commit; empty = the default branch"] = "",
+    ref: Annotated[
+        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+    ] = "",
     overwrite: Annotated[bool, "Replace an existing skill of the same name"] = False,
     accept_license: Annotated[
         bool,
         "Install even when the license is missing or not a recognised permissive one. "
         "Only after the administrator has read the terms and said yes.",
     ] = False,
+    accept_risk: Annotated[
+        bool,
+        "Install even though the security scan advised against it or could not run. "
+        "Only after you have told the administrator what the scan found and they "
+        "decided to install anyway; never on your own.",
+    ] = False,
 ) -> str:
     """Install community Agent Skills from a public GitHub repository.
 
     Fetches the repository (GitHub over HTTPS only, nothing kept but the chosen
-    skill folders), checks each skill's license, and installs it for one agent
-    or, with ``agent`` empty, for every agent. A skill whose license is missing
-    or not permissive is refused unless ``accept_license`` is true. The source
-    repository, commit and license are recorded inside the installed skill.
+    skill folders), checks each skill's license, scans it for security problems
+    and installs it for one agent or, with ``agent`` empty, for every agent. A
+    skill whose license is missing or not permissive is refused unless
+    ``accept_license`` is true.
+
+    The scan (SkillSpector, static, in a throwaway container) decides the rest:
+    SAFE installs; CAUTION installs and the findings come back under each
+    skill's ``source.scan``; DO_NOT_INSTALL, or a scan that could not run, is
+    refused with the findings under ``scan``. Then tell the administrator what
+    was found and repeat with ``accept_risk=true`` only if they decide to
+    install anyway. The source repository, commit, license and scan result are
+    recorded inside the installed skill.
 
     A skill is third-party instructions plus scripts that run in an agent's
     sandbox with that agent's credentials, so this needs an administrator in
     the conversation and an approval. Tell them which repository and which
-    skills before you call it; agents pick the skill up on their next restart.
+    skills before you call it. No restart is needed: agents read a new skill in
+    their next new conversation.
     """
     from olano.tools._human_gate import admin_human_denial
 
@@ -1284,9 +1313,16 @@ def olano_install_skill_from_repo(
                 agent=agent or None,
                 overwrite=overwrite,
                 accept_license=accept_license,
+                accept_risk=accept_risk,
             )
         )
     except Exception as exc:
+        from olano.skills.community import SkillScanRefused
+
+        if isinstance(exc, SkillScanRefused):
+            # The findings travel with the refusal so the administrator can be
+            # told what was found before anyone decides to accept the risk.
+            return _ok({"error": f"{type(exc).__name__}: {exc}", "scan": exc.details})
         return _err(exc)
 
 

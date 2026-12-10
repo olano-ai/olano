@@ -10,7 +10,9 @@ chosen by the prompt text:
 * anything else: replies with one sentence.
 
 ``session/load`` replays one old message before answering, so a client that
-forgets to drop replayed history shows it in its reply.
+forgets to drop replayed history shows it in its reply, and records the id it
+was asked to load. ``FAKE_ACP_SESSION_ID`` sets the id ``session/new`` hands
+out (OpenCode's look like ``ses_`` and 26 random characters).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 ANSWERS = Path(os.environ.get("FAKE_ACP_ANSWERS", "fake_acp_answers.jsonl"))
 #: The provider key the tests hand over. Only whether it arrived is recorded, never its value.
 TEST_KEY = "sk-test-key"
+SESSION_ID = os.environ.get("FAKE_ACP_SESSION_ID", "fake-session-1")
 
 
 def send(obj: dict) -> None:
@@ -178,8 +181,9 @@ def main() -> None:
                 }
             )
         elif method == "session/new":
-            send({"jsonrpc": "2.0", "id": msg["id"], "result": {"sessionId": "fake-session-1"}})
+            send({"jsonrpc": "2.0", "id": msg["id"], "result": {"sessionId": SESSION_ID}})
         elif method == "session/load":
+            record({"loaded": msg["params"]["sessionId"]})
             chunk(msg["params"]["sessionId"], "An old message from the earlier session.")
             send({"jsonrpc": "2.0", "id": msg["id"], "result": {}})
         elif method == "session/set_config_option":

@@ -284,6 +284,38 @@ def no_real_sandbox_containers(
     monkeypatch.setattr(_lionclaw_docker.OlanoDockerBackend, "start", _refuse)
 
 
+@pytest.fixture(autouse=True)
+def no_real_skill_scanner(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the unit suite from installing or running the real skill scanner.
+
+    Installing a community skill scans it first (``olano/skills/scan.py``). A CI
+    runner has the open posture, which picks the scanner's host lane, so an
+    unpinned unit test would download the scanner and run it on the runner
+    itself. Every unit test gets a scanner that answers SAFE without running
+    anything, and a code path that still reaches the scanner's process seam
+    fails the test. Tests of the scan module patch ``_run`` themselves;
+    ``tests/integration/`` keeps the real scanner, which its live test runs in
+    a throwaway container.
+    """
+    if "integration" in Path(str(request.node.fspath)).parts:
+        return
+    from olano.skills import scan as _skill_scan
+
+    def _safe(skill_dir: Path, *, name: str, agent: str | None = None) -> _skill_scan.ScanOutcome:
+        return _skill_scan.ScanOutcome(
+            name=name, verdict=_skill_scan.SAFE, lane="test", score=0, severity="LOW", complete=True
+        )
+
+    def _refuse(*args: object, **kwargs: object) -> None:
+        pytest.fail(
+            "a unit test reached the real skill scanner "
+            "(see tests/conftest.py::no_real_skill_scanner)"
+        )
+
+    monkeypatch.setattr(_skill_scan, "_invoke_scanner", _safe)
+    monkeypatch.setattr(_skill_scan, "_run", _refuse)
+
+
 @pytest.fixture
 def cortex_on() -> None:
     """Turn the Cortex engine on for the fleet in this test's home.

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import json
+import logging
 import os
 import re
 from collections.abc import Callable
@@ -12,6 +14,9 @@ from typing import Any, cast
 from olano.config.agent_config import AgentConfig
 from olano.config.home import get_olano_paths
 from olano.config.json5_fast import loads as _loads_json5
+from olano.config.minimal_write import comparable, minimal_update
+
+logger = logging.getLogger(__name__)
 
 
 def _load_json5(text: str) -> dict:
@@ -301,13 +306,83 @@ def write_agent_config_text(path: Path, content: str) -> None:
     atomic_write_text(path, content)
 
 
+def _effective_dump(raw: dict, name: str) -> dict:
+    """What ``raw`` loads into, as ``model_dump`` output (``load_agent_config``'s steps)."""
+    data = _interpolate_env(raw)
+    data.setdefault("name", name)
+    dumped = AgentConfig.model_validate(data).model_dump(exclude={"workspace"})
+    return _drop_unset_sandbox(dumped)
+
+
+def _drop_unset_sandbox(dumped: dict) -> dict:
+    # An unset sandbox block is the default; writing it as `sandbox: null` only
+    # adds a key that older dashboard readers treated as legacy and stripped
+    # (rewriting the file on the next page load). Omit it like a missing key.
+    if dumped.get("sandbox") is None:
+        dumped.pop("sandbox", None)
+    return dumped
+
+
+def _document_to_write(name: str, new_raw: dict, old_raw: dict | None) -> dict:
+    """The JSON document a save writes: the on-disk file with only the edit applied.
+
+    ``new_raw`` is the model being saved. Writing it whole (what this function
+    used to return for every save) turned a hand-written file into a dump of
+    every default, and ``tools`` into the validator's merged list, pinning the
+    agent to the defaults of the release that wrote it. Now the edit is computed
+    against what the file on disk loads into and applied to the file's own
+    spelling (:func:`olano.config.minimal_write.minimal_update`): keys the file
+    never set stay unset and ``tools`` gains only the names that were added.
+
+    The result must load exactly as the full dump would (``tools`` and
+    ``subagents`` compared without regard to order, since the validator appends
+    the implicit entries after the explicit ones). A top-level key that loads
+    differently takes the full dump's spelling, and if that is still not enough,
+    or the file on disk does not validate, the full dump is written as before,
+    so behaviour can only stay the same. Creating an agent (no file yet) writes
+    the full dump.
+    """
+    full: dict = _restore_env_placeholders(new_raw, old_raw or {})
+    if not old_raw:
+        return full
+    try:
+        old_eff = _effective_dump(old_raw, name)
+        edited = minimal_update(old_raw, old_eff, new_raw, resolve=_interpolate_env)
+        delta: dict = _restore_env_placeholders(edited, old_raw)
+        target = comparable(_effective_dump(full, name))
+        got = comparable(_effective_dump(delta, name))
+        if got != target:
+            for key in set(target) | set(got):
+                if target.get(key) == got.get(key):
+                    continue
+                if key in full:
+                    delta[key] = copy.deepcopy(full[key])
+                else:
+                    delta.pop(key, None)
+            if comparable(_effective_dump(delta, name)) != target:
+                logger.info("agent '%s': minimal config write diverged; writing it whole", name)
+                return full
+        return delta
+    except Exception:
+        logger.debug(
+            "agent '%s': minimal config write failed; writing it whole", name, exc_info=True
+        )
+        return full
+
+
 def save_agent_config(
     config: AgentConfig,
     base: Path | None = None,
     *,
     enforce_deployment_limits: bool = True,
 ) -> Path:
-    """Persist an AgentConfig to disk as JSON5.
+    """Persist an AgentConfig to disk as JSON.
+
+    Only what changed is written into the existing file: keys the file never
+    set stay unset, and lists the validator extends (``tools``, ``subagents``)
+    gain or lose only the entries the edit touched (see
+    :func:`_document_to_write`). Comments do not survive: there is no
+    comment-preserving JSON5 writer, so the file is saved as plain JSON.
 
     The `workspace` field is excluded — it's derived from the agent's name
     at load time (see AgentConfig._derive_workspace).
@@ -323,24 +398,20 @@ def save_agent_config(
     base = base or get_olano_paths().agents_dir
     agent_dir = base / config.name
     path = agent_dir / "agent.json5"
-    new_raw = config.model_dump(exclude={"workspace"})
-    # An unset sandbox block is the default; writing it as `sandbox: null` only
-    # adds a key that older dashboard readers treated as legacy and stripped
-    # (rewriting the file on the next page load). Omit it like a missing key.
-    if new_raw.get("sandbox") is None:
-        new_raw.pop("sandbox", None)
+    new_raw = _drop_unset_sandbox(config.model_dump(exclude={"workspace"}))
     # An MCP OAuth client secret never reaches the file as plain text: this is
     # the one write path every model-based writer shares (mutate_agent_config,
     # admin.update_agent, add_mcp_server, the magic-link credentials form), so
     # vaulting here means none of them can forget. The dashboard's raw-dict
-    # path does the same in runtime/api._write_agent_config.
+    # path does the same in runtime/api._write_agent_config. It runs on the
+    # document actually written, after placeholders are restored, so a secret
+    # the file spells as ``${VAR}`` stays a reference to that variable.
     from olano.config.mcp_secrets import absorb_mcp_client_secrets_quietly
 
-    absorb_mcp_client_secrets_quietly(config.name, new_raw)
-
     if not enforce_deployment_limits:
-        new_raw = _restore_env_placeholders(new_raw, _read_raw_config(path))
-        content = json.dumps(new_raw, indent=2, ensure_ascii=False) + "\n"
+        document = _document_to_write(config.name, new_raw, _read_raw_config(path))
+        absorb_mcp_client_secrets_quietly(config.name, document)
+        content = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
         agent_dir.mkdir(parents=True, exist_ok=True)
         write_agent_config_text(path, content)
         return path
@@ -356,11 +427,13 @@ def save_agent_config(
                 old_raw = _load_json5(existing.read_text(encoding="utf-8"))
             except Exception:
                 old_raw = {}  # unreadable ⇒ agent exists but counts as empty
-        # The on-disk raw is the source of truth for placeholders: restore them
-        # before counting, so enforcement sees exactly what will be written.
-        new_raw = _restore_env_placeholders(new_raw, old_raw or {})
-        content = json.dumps(new_raw, indent=2, ensure_ascii=False) + "\n"
-        decision = enforcement.validate_config_write(config.name, old_raw, new_raw)
+        # The on-disk raw is the source of truth for placeholders and for every
+        # key the edit did not touch: build the document from it before
+        # counting, so enforcement sees exactly what will be written.
+        document = _document_to_write(config.name, new_raw, old_raw)
+        absorb_mcp_client_secrets_quietly(config.name, document)
+        content = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+        decision = enforcement.validate_config_write(config.name, old_raw, document)
         if not decision.allowed:
             raise enforcement.DeploymentLimitExceeded(decision)
         agent_dir.mkdir(parents=True, exist_ok=True)

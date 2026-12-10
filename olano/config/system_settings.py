@@ -3052,6 +3052,40 @@ def load_peer_thread_settings(override: str | Path | None = None) -> PeerThreadS
         return PeerThreadSettings()
 
 
+class SkillScanSettings(BaseModel):
+    """The ``skill_scan:`` block of ``~/.olano/config.yaml``.
+
+    Whether a skill installed from a public repository is scanned for
+    security problems before it is copied (``olano/skills/scan.py``). On by
+    default; ``enabled: false`` installs community skills unscanned. Read at
+    every install, so a change applies to the next one with no restart. An
+    agent cannot write this block (``olano_update_home_config`` refuses it):
+    turning the scan off is an administrator's edit of the file.
+    """
+
+    enabled: bool = True
+
+
+def load_skill_scan_settings(override: str | Path | None = None) -> SkillScanSettings:
+    """Load the ``skill_scan`` block from ``config.yaml``; defaults when missing.
+
+    Never raises: a missing or malformed file or block yields the default, so a
+    broken config keeps the scan on. ``skill_scan: false`` is read as
+    ``enabled: false``.
+    """
+    try:
+        config_path = get_olano_paths(override).config_path
+        if not config_path.exists():
+            return SkillScanSettings()
+        block = read_home_config_doc(override).get("skill_scan")
+        if isinstance(block, bool):
+            block = {"enabled": block}
+        return SkillScanSettings.model_validate(block or {})
+    except Exception as e:
+        logger.debug("load_skill_scan_settings: falling back to defaults: %s", e)
+        return SkillScanSettings()
+
+
 def load_mcp_health_settings(override: str | Path | None = None) -> McpHealthSettings:
     """Load the ``mcp_health`` block from ``config.yaml``; defaults when missing.
 

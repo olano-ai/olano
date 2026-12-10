@@ -40,10 +40,14 @@ You ask, for example: *"Have OpenCode fix the member discount bug in
 projects/shop, then run the tests."*
 
 1. The agent calls `coding_agent_run` with the task and the folder. A run is
-   a high-risk action, so it waits for approval like any other: an approval
-   card names the folder and the task, and nothing starts until a person
-   approves it. The usual approval settings apply (an agent with approvals
-   switched off, or a chat in *Auto* mode, does not ask); see
+   approved like a shell command. Under the *Supervised* and *Locked-down*
+   modes (the `safe` and `production` profiles), or with *Ask before shell
+   commands* switched on, an approval card names the folder and the task, and
+   nothing starts until a person approves it. Under the default *Trusted* mode
+   it starts at once; set `security.tools.coding_agent_run.approval` to
+   `"always"` to have it ask there too. The setting that approves low-risk
+   commands on its own never starts a run, but an agent with approvals
+   switched off, or a chat in *Auto* mode, does not ask; see
    [Human in the loop](human-in-the-loop.md).
 2. OpenCode starts in the agent's sandbox, in that folder. The first run
    fetches the OpenCode release Olano pins, which takes a little longer; later
@@ -57,7 +61,7 @@ projects/shop, then run the tests."*
 | Part of the result | What it holds |
 |---|---|
 | Header | How the run ended, how long it took, the model, the mode, and where it ran |
-| Session | An id the agent passes back to continue the same OpenCode session |
+| Session | A reference to this run, such as `2026-12-10/101224-opencode`, that the agent passes back to continue the same OpenCode session; Olano finds OpenCode's own session id in the run's record |
 | Its reply | OpenCode's own closing answer |
 | What it did | One line per step: `read: pricing.py`, `edit: pricing.py`, `execute: python3 -m pytest -q` |
 | Changes in the folder | The project's changed files and line counts, when the folder is a git repository |
@@ -66,7 +70,9 @@ projects/shop, then run the tests."*
 | Full transcript | A file under `.olano/coding-agents/` in the workspace with every event of the run |
 
 To follow up (*"now add a test so it can't come back"*), the agent continues
-the same session, so OpenCode still has the earlier work in front of it.
+the same session, so OpenCode still has the earlier work in front of it. A
+session continues only in the folder it started in; for another folder the
+agent starts a new one.
 
 ## Choosing the folder, model and mode
 
@@ -97,7 +103,14 @@ it has nowhere to run instead of falling back to the machine.
 
 The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
 and the model provider. A sandbox whose network rules block either gets a
-clear error naming what failed.
+clear error naming what failed. A sandbox with no network at all is refused
+before the run starts, with the reason, and `coding_agent_list` says so up
+front: that is an agent whose `agent.json5` has a `lionclaw_docker` backend
+block with `network: "none"`, which is also what that block gets when it names
+no network (see [the `backend` block](../agent-json5.md)). Set
+`network: "bridge"` in that block; the sandbox is rebuilt on the agent's next
+start, and its workspace is kept. The sandboxes Olano creates for agents on
+its own, including every one on a managed deployment, always have a network.
 
 OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
 500 MB once it is running, and with less it does not fail, it stalls until the

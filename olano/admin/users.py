@@ -156,9 +156,9 @@ def create_user(
     store = get_user_store()
     if store.db.count_users() == 0:
         raise ValueError(
-            "no accounts exist yet — the first admin is created interactively "
-            "(dashboard first-run setup, or `olano users create-admin`), not by "
-            "invite; this tool adds users to an already-initialized deployment"
+            "no accounts exist yet: the first admin is created in the dashboard's "
+            "first-run setup, not by invite; this tool adds users to an "
+            "already-initialized deployment"
         )
     from olano.deployment import enforcement as dep_enforcement
 

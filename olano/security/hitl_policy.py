@@ -259,9 +259,24 @@ CATEGORY_TOOLS: dict[str, frozenset[str]] = {
     # Shell / code execution.
     # pages_deploy is here because its build/start commands run in the agent's
     # sandbox exactly like `execute`, only later and for as long as the page
-    # is up.
+    # is up. coding_agent_run hands a task to a coding agent (OpenCode) that
+    # runs commands of its own choosing in that same sandbox, so it is at least
+    # as strong as `execute`.
+    # The approval map is matched against the name the model calls, so a tool
+    # whose runtime name differs from its registry key is listed under both:
+    # `node_run` resolves to a tool named `node_run_tool`, and with only the
+    # key listed its calls never paused under any profile.
     "shell": frozenset(
-        {"execute", "safe_shell", "safe_shell_tool", "node_run", "olano_update", "pages_deploy"}
+        {
+            "execute",
+            "safe_shell",
+            "safe_shell_tool",
+            "node_run",
+            "node_run_tool",
+            "olano_update",
+            "pages_deploy",
+            "coding_agent_run",
+        }
     ),
     # Cross-agent command execution (AgentFather running a command inside
     # ANOTHER agent's workspace/sandbox). Present in EVERY profile, and the

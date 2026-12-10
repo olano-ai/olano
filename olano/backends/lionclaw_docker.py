@@ -766,6 +766,28 @@ def _fallback_network_for(network: str) -> str | None:
     return None
 
 
+# The hardening every Olano container takes, whatever else it is for: the agent
+# sandboxes and the ephemeral stdio-MCP/job containers through
+# :func:`hardened_run_args`, and the skill scanner (``skills/scan.py``), which
+# mounts no workspace and so builds the rest of its argv itself.
+HARDENING_FLAGS: tuple[str, ...] = (
+    # Non-root user (image ships a uid-1000 `sandbox` user), drop all Linux
+    # capabilities, forbid privilege escalation, and cap process count against
+    # fork bombs. The rootfs stays writable so the customer can pip/npm
+    # install; the container holds only the workspace (no product source, no
+    # host filesystem, no secrets).
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--pids-limit=512",
+    # Cut the sandbox off from the cloud metadata service (a credential theft
+    # vector on every major cloud). Host-internal services are already
+    # unreachable except via published ports, which the sandbox has none of. A
+    # stricter per-deployment egress firewall is a host-level policy
+    # (documented in deploy/), not expressible in run flags.
+    "--add-host=metadata.google.internal:127.0.0.1",
+)
+
+
 def hardened_run_args(
     *,
     network: str,
@@ -787,20 +809,7 @@ def hardened_run_args(
         f"--network={network}",
         f"--memory={memory}",
         f"--cpus={cpus}",
-        # Hardening: non-root user (image ships a uid-1000 `sandbox` user),
-        # drop all Linux capabilities, forbid privilege escalation, and cap
-        # process count against fork bombs. The rootfs stays writable so the
-        # customer can pip/npm install; the container holds only the
-        # workspace — no product source, no host filesystem, no secrets.
-        "--cap-drop=ALL",
-        "--security-opt=no-new-privileges",
-        "--pids-limit=512",
-        # Cut the sandbox off from the cloud metadata service (a credential
-        # theft vector on every major cloud). Host-internal services are
-        # already unreachable except via published ports, which the sandbox
-        # has none of. A stricter per-deployment egress firewall is a host-level
-        # policy (documented in deploy/), not expressible in run flags.
-        "--add-host=metadata.google.internal:127.0.0.1",
+        *HARDENING_FLAGS,
         "-v",
         f"{workspace_root.resolve()}:/workspace:rw",
         "-w",
@@ -838,6 +847,17 @@ def hardened_run_args(
 _MCP_CONTAINER_LABEL = "olano.mcp"
 _JOB_CONTAINER_LABEL = "olano.job"
 _MCP_LABEL_FAMILY = "mcp"
+
+
+def job_labels(label: str, agent_name: str) -> list[str]:
+    """The labels of a throwaway job container: ``olano.job=<label>`` plus the
+    agent it ran for. :func:`reap_ephemeral_containers` removes any container
+    carrying ``olano.job`` once it is older than the bound, so a job whose
+    owner died (a SIGKILLed CLI cannot sig-proxy) is still cleaned up."""
+    return [
+        f"--label={_JOB_CONTAINER_LABEL}={_agent_slug(label)}",
+        f"--label={_JOB_CONTAINER_LABEL}.agent={_agent_slug(agent_name)}",
+    ]
 
 
 def ephemeral_run_args(
@@ -906,17 +926,14 @@ def ephemeral_run_args(
     args.append("--init")
     if container_name:
         args += ["--name", container_name]
-    slug = _agent_slug(agent_name)
     if label == _MCP_LABEL_FAMILY:
+        slug = _agent_slug(agent_name)
         args += [
             f"--label={_MCP_CONTAINER_LABEL}=1",
             f"--label={_MCP_CONTAINER_LABEL}.agent={slug}",
         ]
     else:
-        args += [
-            f"--label={_JOB_CONTAINER_LABEL}={_agent_slug(label)}",
-            f"--label={_JOB_CONTAINER_LABEL}.agent={slug}",
-        ]
+        args += job_labels(label, agent_name)
     # Name-only: each name is a single argv element, so a hostile name can
     # never become a docker flag — at worst docker rejects it loudly.
     for name in sorted(n for n in secret_names if n):

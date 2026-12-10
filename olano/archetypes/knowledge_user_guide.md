@@ -1252,15 +1252,59 @@ naming the repository, for example "install the skill from
 `cathrynlavery/diagram-design` for the Support agent". It lists what the
 repository holds (`olano_list_repo_skills`), tells you each skill's license,
 and installs the ones you pick (`olano_install_skill_from_repo`) for one agent
-or for every agent. Only public github.com repositories are accepted. A skill
-with no license, or one that is not a recognised permissive license (MIT,
-Apache-2.0, BSD, ISC and similar), is refused until you say you have read its
-terms and accept them. An administrator must be in the conversation and
+or for every agent. Only public github.com repositories are accepted. To pin a
+version, name a branch, a tag or a full commit id (the 40-character id GitHub
+shows on a commit's page; a shortened id is refused).
+
+A folder counts as a skill when its `SKILL.md` opens with a frontmatter block
+that has a `name` and a `description`, the same check an agent makes before it
+loads a skill. Besides the ordinary folders, the listing looks in the project
+folders repositories keep for coding assistants (`.claude/skills/` and
+`.agents/skills/`) and in `skills/.curated/`, `skills/.system/` and
+`skills/.experimental/`. Other hidden folders, and folders named `test`,
+`tests`, `__tests__`, `fixtures`, `__fixtures__` or `testdata`, are searched
+only when you name that folder in the repository path. Folders it passes over
+(a `SKILL.md` with no valid frontmatter, a component registry item) are listed
+with the reason. A skill a repository ships in several places is listed once.
+Two *different* skills with the same name are both listed, and you pick one by
+its path (for example `skills/seo-image-gen`), because an agent holds one skill
+per name.
+
+A skill with no license, or one that is not a recognised permissive license
+(MIT, Apache-2.0, BSD, ISC and similar), is refused until you say you have read
+its terms and accept them. An administrator must be in the conversation and
 approve the install, since a skill is third-party instructions and scripts
 that run with the agent's access: read what a skill does before giving it to
 an agent that holds sensitive connections. The installed skill records the
-repository, commit and license it came from, and agents pick it up on their
-next restart.
+repository, commit and license it came from. No restart is needed: agents
+pick it up in their next new conversation, and a conversation already open is
+told about it on a later turn.
+
+**The security scan.** Before anything is copied, every skill is scanned for
+security problems with SkillSpector, an open-source scanner for agent skills.
+The scan reads the skill's files without running them and calls no AI model, so
+nothing about the skill leaves your deployment; on a managed deployment it runs
+in a throwaway container with no network access. Its verdict decides what
+happens:
+
+- **Safe**: the skill installs.
+- **Caution**: the skill installs, and AgentFather tells you what the scan found.
+- **Do not install**: nothing is installed. AgentFather tells you what the scan
+  found (each finding's severity, kind and file) and installs the skill only if
+  you then say you accept the risk.
+- **No verdict**, because the scanner could not run (for example on a
+  deployment that cannot start containers): treated like *Do not install*.
+  AgentFather tells you why, and an unscanned skill installs only if you accept
+  the risk.
+
+When several skills are requested and one is refused, none of them is
+installed; you can then install the others on their own. The verdict, the
+findings and whether you accepted the risk are recorded with the installed
+skill. The first scan on a deployment downloads the scanner, which takes a
+minute or two and about 320 MB of disk. An administrator can turn the scan off
+in `config.yaml` (see
+[`skill_scan:`](#skill_scan-checking-community-skills-before-they-install));
+agents cannot.
 
 #### Switching a skill on or off
 
@@ -2113,6 +2157,14 @@ One file per agent, at `~/.olano/agents/<name>/agent.json5`. JSON5, so
 comments, trailing commas and unquoted keys are allowed. Most people edit it
 through the dashboard's Agents tab; this section is the complete field list for
 when you edit it directly, or when an agent writes one for you.
+
+When an agent changes a configuration through its tools (an agent adding a
+toolkit to itself, or AgentFather editing another agent), only the fields that
+changed are written back. A field you never set stays unset, so the agent keeps
+following its default, and `tools` gains or loses only the names the edit
+touched, never the default tools every agent gets anyway. Any save made for
+you, from the dashboard or by an agent, writes plain JSON, so comments in the
+file do not survive it.
 
 `${VAR}` in a string is expanded from the environment when the file loads.
 **Never put a secret in this file** — put it in the vault and reference it by
@@ -3036,7 +3088,7 @@ See [Privacy and security](#privacy-and-security) for what each control actually
 | `output_scan` | boolean | `true` | Screen outgoing text. |
 | `web_scan` | boolean | `false` | Also screen fetched web content. |
 | `shell_guard` | boolean | `true` | Block dangerous shell patterns. |
-| `skill_audit` | boolean | `true` | Audit skills before running them. |
+| `skill_audit` | boolean | `true` | Check each skill's `SKILL.md` for dangerous patterns (such as `eval(`, `rm -rf`, piping a download into a shell, or a hardcoded credential) before the agent is told about the skill. A flagged skill stays on disk and stays listed (marked skipped), but it is left out of the agent's prompt. Skills are checked when the agent starts, and a skill installed or replaced later is checked before the agent's next new conversation can see it. `false` turns the check off for this agent. |
 | `skill_audit_level` | `"permissive"` \| `"strict"` \| `"paranoid"` | `"strict"` | |
 | `credential_scrub` | boolean | `true` | Strip anything that looks like a secret from output. |
 | `ssrf_protection` | boolean | `true` | Block requests to internal network addresses. |
@@ -3221,7 +3273,7 @@ Discord accepts hyphens, but skips a name longer than 32 characters.
 | `state` | In-memory only — no real files. Testing. |
 | `store` | A namespaced key-value store. |
 | `composite` | Route different paths to different backends. |
-| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
+| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`; the default is `"none"`, no network at all, so nothing in the container reaches pip, npm or a model provider until you set `"bridge"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
 | `daytona`, `modal`, `runloop`, `agentcore`, `langsmith` | Hosted sandbox providers. |
 
 `local_shell` and `filesystem` take `root_dir` (default `"workspace"`).
@@ -3753,8 +3805,10 @@ it, with timings, token counts and credits, grouped by conversation. Off by
 default. Langfuse runs outside this deployment (Langfuse Cloud or your own
 server); nothing extra is installed here.
 
-This block is the one exception to the AgentFather rule above: an agent cannot
-change it, because it decides whether conversations leave this deployment. An
+This block is one of two exceptions to the AgentFather rule above (the other
+is [`skill_scan:`](#skill_scan-checking-community-skills-before-they-install)):
+an agent cannot change it, because it decides whether conversations leave this
+deployment. An
 admin changes it in the dashboard. The Langfuse keys never go in this file:
 they are kept in the vault, hidden from agents and from the Vault page, and
 saved through the Observability settings. If no keys are saved there, the
@@ -3789,6 +3843,30 @@ Thumbs up and down on a traced reply in the chat are sent as a `user_feedback`
 score on that reply's trace (see [Chat → Rating a reply](#rating-a-reply));
 the comment only when `capture` is `full`. The votes themselves are kept on the
 deployment whether or not tracing is on.
+
+### `skill_scan:`, checking community skills before they install
+
+Whether a skill installed from a public GitHub repository (see
+[Agents → Reading a skill](#reading-a-skill)) is scanned for
+security problems before it is copied. On by default. The scan reads the
+skill's files without running them and calls no AI model; on a managed
+deployment it runs in a throwaway container with no network access. Read at
+every install, so a change applies to the next one. There is no dashboard form:
+edit the file.
+
+This block is the other exception to the AgentFather rule above: an agent
+cannot change it, because the scan guards what agents themselves will run.
+AgentFather shows the current value and reports a request to change it as
+ignored.
+
+```yaml
+skill_scan:
+  enabled: false
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Scan every community skill before it installs. `false` installs them unscanned, and each one records that it was not scanned. `skill_scan: false` on its own also turns the scan off. A value that cannot be read as true or false keeps it on. |
 
 ### `context_window:` — compaction and oversized tool results
 
@@ -4432,6 +4510,13 @@ Approval is decided in three layers, each overriding the one before:
 **2. Toggles** add categories on top: `security.hitl_write_tools: true` adds
 external writes; `security.hitl_shell: true` adds shell commands.
 
+*Shell commands* means everything that runs code: the shell and `execute`
+tools, Node scripts (`node_run`), page deploys (`pages_deploy`, whose build
+and start commands run later in the sandbox), coding agent runs
+(`coding_agent_run`, see [Coding agents](#coding-agents)) and self-update.
+A command's card shows its exact text; a coding agent run's card shows the
+task and the folder, because the coding agent chooses its own commands.
+
 **3. Per-tool overrides** win over everything:
 `security.tools.<tool_name>.approval` set to `"always"` or `"never"`.
 
@@ -4446,7 +4531,8 @@ remembered "always allow", a scheduled run or a background run approves one on
 a person's behalf.
 
 `security.hitl_auto_approve_low_risk` (default `true`) lets clearly-safe actions
-through without asking, so the queue stays meaningful.
+(such as a read-only shell command) through without asking, so the queue stays
+meaningful. It never approves a coding agent run.
 
 Cortex has its own approval setting. `cognition.auto_approve` decides whether
 background work skips the queue, but `cognition.approval_required` — default
@@ -4934,10 +5020,14 @@ You ask, for example: *"Have OpenCode fix the member discount bug in
 projects/shop, then run the tests."*
 
 1. The agent calls `coding_agent_run` with the task and the folder. A run is
-   a high-risk action, so it waits for approval like any other: an approval
-   card names the folder and the task, and nothing starts until a person
-   approves it. The usual approval settings apply (an agent with approvals
-   switched off, or a chat in *Auto* mode, does not ask); see
+   approved like a shell command. Under the *Supervised* and *Locked-down*
+   modes (the `safe` and `production` profiles), or with *Ask before shell
+   commands* switched on, an approval card names the folder and the task, and
+   nothing starts until a person approves it. Under the default *Trusted* mode
+   it starts at once; set `security.tools.coding_agent_run.approval` to
+   `"always"` to have it ask there too. The setting that approves low-risk
+   commands on its own never starts a run, but an agent with approvals
+   switched off, or a chat in *Auto* mode, does not ask; see
    [Human in the loop](#human-in-the-loop-hitl-and-approvals).
 2. OpenCode starts in the agent's sandbox, in that folder. The first run
    fetches the OpenCode release Olano pins, which takes a little longer; later
@@ -4951,7 +5041,7 @@ projects/shop, then run the tests."*
 | Part of the result | What it holds |
 |---|---|
 | Header | How the run ended, how long it took, the model, the mode, and where it ran |
-| Session | An id the agent passes back to continue the same OpenCode session |
+| Session | A reference to this run, such as `2026-12-10/101224-opencode`, that the agent passes back to continue the same OpenCode session; Olano finds OpenCode's own session id in the run's record |
 | Its reply | OpenCode's own closing answer |
 | What it did | One line per step: `read: pricing.py`, `edit: pricing.py`, `execute: python3 -m pytest -q` |
 | Changes in the folder | The project's changed files and line counts, when the folder is a git repository |
@@ -4960,7 +5050,9 @@ projects/shop, then run the tests."*
 | Full transcript | A file under `.olano/coding-agents/` in the workspace with every event of the run |
 
 To follow up (*"now add a test so it can't come back"*), the agent continues
-the same session, so OpenCode still has the earlier work in front of it.
+the same session, so OpenCode still has the earlier work in front of it. A
+session continues only in the folder it started in; for another folder the
+agent starts a new one.
 
 #### Choosing the folder, model and mode
 
@@ -4991,7 +5083,14 @@ it has nowhere to run instead of falling back to the machine.
 
 The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
 and the model provider. A sandbox whose network rules block either gets a
-clear error naming what failed.
+clear error naming what failed. A sandbox with no network at all is refused
+before the run starts, with the reason, and `coding_agent_list` says so up
+front: that is an agent whose `agent.json5` has a `lionclaw_docker` backend
+block with `network: "none"`, which is also what that block gets when it names
+no network (see [the `backend` block](#agentjson5-reference)). Set
+`network: "bridge"` in that block; the sandbox is rebuilt on the agent's next
+start, and its workspace is kept. The sandboxes Olano creates for agents on
+its own, including every one on a managed deployment, always have a network.
 
 OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
 500 MB once it is running, and with less it does not fail, it stalls until the
