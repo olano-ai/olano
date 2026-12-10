@@ -262,6 +262,9 @@ function indentOf(line: string): number {
 
 const UL_ITEM = /^[-*]\s+(.*)$/;
 const OL_ITEM = /^(\d+)\.\s+(.*)$/;
+// A quoted line. The block arrives HTML-escaped, so its `>` is `&gt;` here:
+// matching a raw `>` never fired, and every quote showed its marker as text.
+const QUOTE = /^&gt;\s?(.*)$/;
 
 // `block` is already HTML-escaped.
 export function renderProse(block: string, files?: FileLinkIndex): string {
@@ -279,12 +282,14 @@ export function renderProse(block: string, files?: FileLinkIndex): string {
     }
     blankSinceItem = false;
   };
+  // The line index of the last quoted line, so consecutive ones share one quote.
+  let lastQuote = -2;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trimEnd();
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     const ul = UL_ITEM.exec(line);
     const ol = OL_ITEM.exec(line);
-    const quote = /^>\s?(.*)$/.exec(line);
+    const quote = QUOTE.exec(line);
 
     // GFM table: a "| … |" header followed by a "|---|---|" separator.
     if (line.trim().startsWith("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
@@ -364,7 +369,14 @@ export function renderProse(block: string, files?: FileLinkIndex): string {
       blankSinceItem = false;
     } else if (quote) {
       flush();
-      out.push(`<blockquote>${inline(quote[1], files)}</blockquote>`);
+      const html = inline(quote[1], files);
+      const prev = out.length - 1;
+      if (lastQuote === i - 1 && prev >= 0 && out[prev].endsWith("</blockquote>")) {
+        out[prev] = `${out[prev].slice(0, -"</blockquote>".length)}<br>${html}</blockquote>`;
+      } else {
+        out.push(`<blockquote>${html}</blockquote>`);
+      }
+      lastQuote = i;
     } else if (list && !blankSinceItem) {
       // A plain line straight under an item, no blank between ("1. **Name**"
       // then "Description"), is that item's text, as CommonMark reads it.
