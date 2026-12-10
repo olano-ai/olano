@@ -1276,8 +1276,9 @@ its terms and accept them. An administrator must be in the conversation and
 approve the install, since a skill is third-party instructions and scripts
 that run with the agent's access: read what a skill does before giving it to
 an agent that holds sensitive connections. The installed skill records the
-repository, commit and license it came from, and agents pick it up on their
-next restart.
+repository, commit and license it came from. No restart is needed: agents
+pick it up in their next new conversation, and a conversation already open is
+told about it on a later turn.
 
 #### Switching a skill on or off
 
