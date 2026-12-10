@@ -115,6 +115,129 @@ async def test_resume_drops_the_replayed_history(tmp_path, monkeypatch):
     assert "old message" not in json.dumps(outcome.recorder.events)
 
 
+#: The shape of a real OpenCode session id, which the credential scrubber hides.
+OPENCODE_SESSION = "ses_da090d381ffewbk9VHNCQaJMZu"
+
+
+def _record(tmp_path: Path, workdir: Path, *, session: str = OPENCODE_SESSION, agent="opencode"):
+    """A run record as ``save_transcript`` writes it; returns (root, handle)."""
+    root = tmp_path / "ws"
+    outcome = cat.RunOutcome(
+        stop_reason="end_turn",
+        session_id=session,
+        elapsed_s=1.0,
+        recorder=cat.RunRecorder(workdir),
+        model="openai/gpt-test",
+        mode="build",
+        lane="sandbox",
+    )
+    path = cat.save_transcript(root, "builder", cat.OPENCODE, "fix it", workdir, outcome)
+    if agent != "opencode":
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+        record["agent"] = agent
+        Path(path).write_text(json.dumps(record), encoding="utf-8")
+    return root, cat.session_handle(path)
+
+
+def test_the_session_line_survives_the_credential_scrubber(tmp_path):
+    from olano.security.output_scrub import scrub_text
+
+    # The cause: the coding agent's own id is a secret-shaped token.
+    assert OPENCODE_SESSION not in scrub_text(f"Session: {OPENCODE_SESSION}")[0]
+
+    workdir = tmp_path / "ws" / "projects" / "shop"
+    _root, handle = _record(tmp_path, workdir)
+    assert cat._SESSION_HANDLE_RE.match(handle)
+    outcome = cat.RunOutcome(
+        stop_reason="end_turn",
+        session_id=OPENCODE_SESSION,
+        elapsed_s=1.0,
+        recorder=cat.RunRecorder(workdir),
+        model="openai/gpt-test",
+        mode="build",
+        lane="sandbox",
+        transcript=str(tmp_path / "ws" / ".olano" / "coding-agents" / f"{handle}.json"),
+    )
+    seen, findings = scrub_text(cat.format_outcome(cat.OPENCODE, outcome))
+    assert f"Session: {handle} (pass it as resume_session_id to continue)" in seen
+    assert findings == []
+
+
+def test_resume_finds_the_recorded_session_and_refuses_what_it_cannot(tmp_path):
+    workdir = tmp_path / "ws" / "projects" / "shop"
+    root, handle = _record(tmp_path, workdir)
+    assert cat.resolve_resume_session(root, cat.OPENCODE, handle, workdir) == (
+        OPENCODE_SESSION,
+        "",
+    )
+    # Nothing to resume, or the coding agent's own id from a person: passed through.
+    assert cat.resolve_resume_session(root, cat.OPENCODE, "", workdir) == ("", "")
+    assert cat.resolve_resume_session(root, cat.OPENCODE, "ses_x", workdir) == ("ses_x", "")
+
+    def refused(value, folder=workdir):
+        session, reason = cat.resolve_resume_session(root, cat.OPENCODE, value, folder)
+        assert session == "" and reason.startswith("[refused]")
+        return reason
+
+    assert "hidden as a secret" in refused("[REDACTED:high_entropy]")
+    assert "No earlier coding run is recorded" in refused("2026-01-01/000000-opencode")
+    assert "worked in projects/shop" in refused(handle, tmp_path / "ws" / "projects" / "other")
+    # Never a path outside the records folder.
+    assert cat.resolve_resume_session(root, cat.OPENCODE, "../../agent.json5", workdir)[0] == (
+        "../../agent.json5"
+    )
+    _, redacted = _record(tmp_path, workdir, session="[REDACTED:high_entropy]")
+    assert "no OpenCode session to continue" in refused(redacted)
+    _, other = _record(tmp_path, workdir, agent="claude")
+    assert "was a claude run" in refused(other)
+
+
+def test_two_runs_in_the_same_second_get_two_records(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    fixed = datetime(2026, 12, 10, 10, 12, 24, tzinfo=UTC)
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed
+
+    monkeypatch.setattr(cat, "datetime", _Clock)
+    workdir = tmp_path / "ws" / "projects" / "shop"
+    _, first = _record(tmp_path, workdir, session="ses_one")
+    root, second = _record(tmp_path, workdir, session="ses_two")
+    assert (first, second) == ("2026-12-10/101224-opencode", "2026-12-10/101224-opencode-2")
+    assert cat.resolve_resume_session(root, cat.OPENCODE, second, workdir) == ("ses_two", "")
+
+
+async def test_an_agent_can_continue_the_session_it_was_shown(tmp_path, monkeypatch):
+    """The whole loop: run, the scrubbed result the model reads, resume with it."""
+    from olano.security.output_scrub import scrub_text
+    from olano.tools import _sandbox_exec
+
+    workdir = _git_repo(tmp_path / "ws" / "projects" / "shop")
+    answers = tmp_path / "answers.jsonl"
+    monkeypatch.setenv("FAKE_ACP_ANSWERS", str(answers))
+    monkeypatch.setenv("FAKE_ACP_SESSION_ID", OPENCODE_SESSION)
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "_workspace_root", lambda agent: tmp_path / "ws")
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: None)
+    monkeypatch.setattr(_sandbox_exec, "_host_execution_forbidden", lambda: False)
+    monkeypatch.setattr(cat, "provider_env", lambda spec, model: ({"OPENAI_API_KEY": "k"}, ""))
+    monkeypatch.setattr(cat, "_launch_argv", lambda *a, **k: [sys.executable, str(FAKE_AGENT)])
+    args = {"task": "anything", "workdir": "projects/shop", "model": "openai/gpt-test"}
+
+    first = await cat.coding_agent_run.ainvoke(args)
+    seen, _ = scrub_text(first)  # what the middleware hands the model
+    line = next(line for line in seen.splitlines() if line.startswith("Session: "))
+    handle = line.removeprefix("Session: ").split(" ")[0]
+    assert "REDACTED" not in handle
+
+    second = await cat.coding_agent_run.ainvoke({**args, "resume_session_id": handle})
+    assert second.startswith("OpenCode finished (end_turn)")
+    assert {"loaded": OPENCODE_SESSION} in _answers(answers)
+
+
 async def test_a_process_that_cannot_start_is_an_error_not_a_hang(tmp_path, monkeypatch):
     workdir = _git_repo(tmp_path / "ws" / "projects" / "shop")
     outcome = await cat.run_coding_agent(
@@ -302,6 +425,81 @@ def test_the_list_says_how_much_memory_the_sandbox_has(monkeypatch):
     assert "cannot run here" not in text
 
 
+class _NetworkBackend(_MemoryBackend):
+    """A 2 GB sandbox whose backend reports ``network`` as its docker network."""
+
+    def __init__(self, network: str) -> None:
+        super().__init__("2147483648")
+        self.network = network
+
+    def network_report(self):
+        return {"network": self.network, "health": "ok", "rescued": False, "detail": ""}
+
+
+def test_sandbox_network_is_what_the_backend_reports():
+    from olano.backends.lionclaw_docker import OlanoDockerBackend
+    from olano.config.backend_config import OlanoDockerBackendConfig
+
+    assert cat.sandbox_network(cat.Lane("sandbox", _NetworkBackend("none"))) == "none"
+    assert cat.sandbox_network(cat.Lane("sandbox", _NetworkBackend("olano-sandboxes"))) == (
+        "olano-sandboxes"
+    )
+    # The real backend: a block that names no network gets none, and says so.
+    real = OlanoDockerBackend(OlanoDockerBackendConfig(persistent=True))
+    assert cat.sandbox_network(cat.Lane("sandbox", real)) == "none"
+
+    class _Broken(_FakeBackend):
+        def network_report(self):
+            raise RuntimeError("docker is gone")
+
+    # Unknown is never a reason to refuse.
+    assert cat.sandbox_network(cat.Lane("sandbox", _FakeBackend(installed=True))) is None
+    assert cat.sandbox_network(cat.Lane("sandbox", _Broken(installed=True))) is None
+    assert cat.sandbox_network(cat.Lane("host")) is None
+
+
+def test_opencode_is_refused_only_on_a_sandbox_with_no_network():
+    short = cat.network_shortfall(cat.OPENCODE, "none")
+    assert short.startswith("[refused] This agent's sandbox has no network")
+    assert "OpenCode needs the network" in short
+    assert 'set network: "bridge" in that backend block' in short
+    for network in ("bridge", "olano-sandboxes", "olano-sandbox", "host", None):
+        assert cat.network_shortfall(cat.OPENCODE, network) == ""
+
+
+async def test_a_sandbox_without_network_is_refused_before_anything_starts(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("none"))
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+
+    async def _must_not_start(*args, **kwargs):
+        raise AssertionError("the run must not start")
+
+    monkeypatch.setattr(cat, "run_coding_agent", _must_not_start)
+    text = await cat.coding_agent_run.ainvoke({"task": "fix it", "workdir": "projects/shop"})
+    # It used to start and end on npm's ECONNREFUSED, which never said why.
+    assert text.startswith("[refused] This agent's sandbox has no network")
+
+
+def test_the_list_says_when_the_sandbox_has_no_network(monkeypatch):
+    from olano.tools import _sandbox_exec
+
+    monkeypatch.setattr(cat, "_agent_name", lambda: "builder")
+    monkeypatch.setattr(cat, "default_model", lambda spec, agent: "")
+    monkeypatch.setattr(_sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("none"))
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox network: none." in text
+    assert "cannot run here: This agent's sandbox has no network" in text
+
+    monkeypatch.setattr(
+        _sandbox_exec, "_live_sandbox_for", lambda agent: _NetworkBackend("olano-sandboxes")
+    )
+    text = cat.coding_agent_list.invoke({})
+    assert "Sandbox network" not in text
+    assert "cannot run here" not in text
+
+
 def test_only_the_models_provider_key_is_passed(monkeypatch):
     from olano.tools import _credentials
 
@@ -367,13 +565,15 @@ async def test_tool_runs_saves_a_transcript_and_reports(tmp_path, monkeypatch):
 
     assert text.startswith("OpenCode finished (end_turn)")
     assert "model openai/gpt-test · mode build · ran in the host shell" in text
-    assert "Session: fake-session-1" in text
     assert "I fixed the threshold check" in text
     assert "- edit: fixed.txt" in text
     assert "Olano refused" in text and "- rm -rf /tmp/elsewhere" in text
     transcript = Path(text.split("Full transcript: ", 1)[1].strip())
     assert transcript.is_relative_to(root / ".olano" / "coding-agents")
+    # The Session line names the run's record, which holds the coding agent's own id.
+    assert f"Session: {transcript.parent.name}/{transcript.stem} (pass it" in text
     saved = json.loads(transcript.read_text(encoding="utf-8"))
+    assert saved["session_id"] == "fake-session-1"
     assert saved["refused_permission_requests"] == ["rm -rf /tmp/elsewhere"]
     assert saved["task"] == "edit the discount"
     assert "sk-t" not in transcript.read_text(encoding="utf-8")

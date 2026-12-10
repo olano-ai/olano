@@ -5,6 +5,14 @@ comments, trailing commas and unquoted keys are allowed. Most people edit it
 through the dashboard's Agents tab; this section is the complete field list for
 when you edit it directly, or when an agent writes one for you.
 
+When an agent changes a configuration through its tools (an agent adding a
+toolkit to itself, or AgentFather editing another agent), only the fields that
+changed are written back. A field you never set stays unset, so the agent keeps
+following its default, and `tools` gains or loses only the names the edit
+touched, never the default tools every agent gets anyway. Any save made for
+you, from the dashboard or by an agent, writes plain JSON, so comments in the
+file do not survive it.
+
 `${VAR}` in a string is expanded from the environment when the file loads.
 **Never put a secret in this file** — put it in the vault and reference it by
 name (see [Channels and connectors](feature-guides/channels-and-connectors.md)).
@@ -1112,7 +1120,7 @@ Discord accepts hyphens, but skips a name longer than 32 characters.
 | `state` | In-memory only — no real files. Testing. |
 | `store` | A namespaced key-value store. |
 | `composite` | Route different paths to different backends. |
-| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
+| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`; the default is `"none"`, no network at all, so nothing in the container reaches pip, npm or a model provider until you set `"bridge"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
 | `daytona`, `modal`, `runloop`, `agentcore`, `langsmith` | Hosted sandbox providers. |
 
 `local_shell` and `filesystem` take `root_dir` (default `"workspace"`).

@@ -37,6 +37,15 @@ def _mask(value: str) -> str:
     return value[:4] + "*" * (len(value) - 4)
 
 
+# What a tool says when the vault is locked. It names the dashboard, never the
+# CLI: the agent relays this to a person who may have no shell at all.
+_VAULT_LOCKED = (
+    "The credentials vault is locked in this session. Ask the owner to unlock it "
+    "on the dashboard's Vault page; once it is unlocked, every running agent can "
+    "read it."
+)
+
+
 @tool_metadata(capability="read_only", risk="high", requires_hitl=True, owner_only=True)
 @tool
 def secret_get(name: str, reveal: bool = False) -> str:
@@ -46,8 +55,9 @@ def secret_get(name: str, reveal: bool = False) -> str:
     `reveal=True` to request the full value — that path is owner-only and
     requires HITL approval before the value reaches the agent.
 
-    Use this for API keys, tokens, and other secrets stored via
-    `olano vault set NAME` or the `secret_set` tool.
+    Use this for API keys, tokens, and other secrets stored on the dashboard's
+    Vault page, through a `magic_link_request_secret` form, or with the
+    `secret_set` tool.
     """
     from olano.vault.reserved import RUNTIME_SECRET_REFUSAL, is_runtime_secret
 
@@ -55,11 +65,7 @@ def secret_get(name: str, reveal: bool = False) -> str:
         return f"'{name}': {RUNTIME_SECRET_REFUSAL}"
     vault = _live_vault()
     if vault is None:
-        return (
-            "Credentials vault is not unlocked in this session. "
-            "Run `olano vault init` to create it, then set OLANO_VAULT_KEY "
-            "or install the `keyring` package so the chat session can unlock it."
-        )
+        return _VAULT_LOCKED
     try:
         value = str(vault.get(name))
     except Exception as exc:
@@ -85,10 +91,7 @@ def secret_list(category: str | None = None, agent: str | None = None) -> str:
     """
     vault = _live_vault()
     if vault is None:
-        return (
-            "Credentials vault is not unlocked in this session. "
-            "Run `olano vault status` to inspect it."
-        )
+        return _VAULT_LOCKED
     from olano.vault.reserved import without_runtime_secrets
 
     try:
@@ -124,7 +127,8 @@ def secret_set(
 ) -> str:
     """Store a credential in the encrypted vault.
 
-    Prefer asking the user to run `olano vault set NAME` themselves so the
+    Prefer a `magic_link_request_secret` form (or the dashboard's Vault page):
+    the user types the value there and it goes straight into the vault, so the
     plaintext never enters the chat transcript. Only call this tool when the
     user has explicitly pasted a credential they want stored — and even then,
     the security middleware will redact the value from logs and require
@@ -139,10 +143,10 @@ def secret_set(
     """
     vault = _live_vault()
     if vault is None:
-        scope = f" --agent {agent}" if agent else ""
+        where = f" as an override for {agent}" if agent else ""
         return (
-            "Credentials vault is not unlocked. Ask the user to run "
-            f"`olano vault set {name}{scope}` from a terminal instead."
+            f"{_VAULT_LOCKED} Nothing was stored. Once it is unlocked, retry this "
+            f"call, or ask the owner to add `{name}`{where} on that page themselves."
         )
     try:
         vault.set(name, value, description=description, category=category, agent=agent or None)

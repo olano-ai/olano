@@ -221,7 +221,7 @@ def resolve_model(model: str | None) -> tuple[str | None, str | None]:
     if not picked:
         return None, (
             "No provider is connected, so the built-in default model was used. "
-            "Connect a provider (or run `olano auth openai-codex`) before "
+            "Connect a provider on the dashboard's Providers page before "
             "talking to this agent."
         )
     return picked, f"No model was specified — using the cheapest connected model, '{picked}'."

@@ -488,7 +488,11 @@ def test_connected_service_resolution():
         ("403 Forbidden", False),
         ("429 Too Many Requests", False),
         ("[missing-credentials] GITHUB_TOKEN not set in vault", False),
-        ("Google credentials not found. Run: olano auth google", False),
+        (
+            "Google credentials not found. Connect Google from the dashboard's "
+            'Connections tab, or send a magic_link_connect_service("google") link.',
+            False,
+        ),
         ("", False),
     ],
 )

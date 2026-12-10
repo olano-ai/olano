@@ -2158,6 +2158,14 @@ comments, trailing commas and unquoted keys are allowed. Most people edit it
 through the dashboard's Agents tab; this section is the complete field list for
 when you edit it directly, or when an agent writes one for you.
 
+When an agent changes a configuration through its tools (an agent adding a
+toolkit to itself, or AgentFather editing another agent), only the fields that
+changed are written back. A field you never set stays unset, so the agent keeps
+following its default, and `tools` gains or loses only the names the edit
+touched, never the default tools every agent gets anyway. Any save made for
+you, from the dashboard or by an agent, writes plain JSON, so comments in the
+file do not survive it.
+
 `${VAR}` in a string is expanded from the environment when the file loads.
 **Never put a secret in this file** — put it in the vault and reference it by
 name (see [Channels and connectors](#channels-and-connectors)).
@@ -3265,7 +3273,7 @@ Discord accepts hyphens, but skips a name longer than 32 characters.
 | `state` | In-memory only — no real files. Testing. |
 | `store` | A namespaced key-value store. |
 | `composite` | Route different paths to different backends. |
-| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
+| `lionclaw_docker` | Run the agent's tools in a container (the value keeps Olano's previous name, lionclaw). Options: `persistent`, `image`, `network` (`"none"` \| `"bridge"` \| `"host"`; the default is `"none"`, no network at all, so nothing in the container reaches pip, npm or a model provider until you set `"bridge"`), `snapshot_on_stop`, `memory`, `cpus`. See the note below before choosing it. |
 | `daytona`, `modal`, `runloop`, `agentcore`, `langsmith` | Hosted sandbox providers. |
 
 `local_shell` and `filesystem` take `root_dir` (default `"workspace"`).
@@ -4502,6 +4510,13 @@ Approval is decided in three layers, each overriding the one before:
 **2. Toggles** add categories on top: `security.hitl_write_tools: true` adds
 external writes; `security.hitl_shell: true` adds shell commands.
 
+*Shell commands* means everything that runs code: the shell and `execute`
+tools, Node scripts (`node_run`), page deploys (`pages_deploy`, whose build
+and start commands run later in the sandbox), coding agent runs
+(`coding_agent_run`, see [Coding agents](#coding-agents)) and self-update.
+A command's card shows its exact text; a coding agent run's card shows the
+task and the folder, because the coding agent chooses its own commands.
+
 **3. Per-tool overrides** win over everything:
 `security.tools.<tool_name>.approval` set to `"always"` or `"never"`.
 
@@ -4516,7 +4531,8 @@ remembered "always allow", a scheduled run or a background run approves one on
 a person's behalf.
 
 `security.hitl_auto_approve_low_risk` (default `true`) lets clearly-safe actions
-through without asking, so the queue stays meaningful.
+(such as a read-only shell command) through without asking, so the queue stays
+meaningful. It never approves a coding agent run.
 
 Cortex has its own approval setting. `cognition.auto_approve` decides whether
 background work skips the queue, but `cognition.approval_required` — default
@@ -5004,10 +5020,14 @@ You ask, for example: *"Have OpenCode fix the member discount bug in
 projects/shop, then run the tests."*
 
 1. The agent calls `coding_agent_run` with the task and the folder. A run is
-   a high-risk action, so it waits for approval like any other: an approval
-   card names the folder and the task, and nothing starts until a person
-   approves it. The usual approval settings apply (an agent with approvals
-   switched off, or a chat in *Auto* mode, does not ask); see
+   approved like a shell command. Under the *Supervised* and *Locked-down*
+   modes (the `safe` and `production` profiles), or with *Ask before shell
+   commands* switched on, an approval card names the folder and the task, and
+   nothing starts until a person approves it. Under the default *Trusted* mode
+   it starts at once; set `security.tools.coding_agent_run.approval` to
+   `"always"` to have it ask there too. The setting that approves low-risk
+   commands on its own never starts a run, but an agent with approvals
+   switched off, or a chat in *Auto* mode, does not ask; see
    [Human in the loop](#human-in-the-loop-hitl-and-approvals).
 2. OpenCode starts in the agent's sandbox, in that folder. The first run
    fetches the OpenCode release Olano pins, which takes a little longer; later
@@ -5021,7 +5041,7 @@ projects/shop, then run the tests."*
 | Part of the result | What it holds |
 |---|---|
 | Header | How the run ended, how long it took, the model, the mode, and where it ran |
-| Session | An id the agent passes back to continue the same OpenCode session |
+| Session | A reference to this run, such as `2026-12-10/101224-opencode`, that the agent passes back to continue the same OpenCode session; Olano finds OpenCode's own session id in the run's record |
 | Its reply | OpenCode's own closing answer |
 | What it did | One line per step: `read: pricing.py`, `edit: pricing.py`, `execute: python3 -m pytest -q` |
 | Changes in the folder | The project's changed files and line counts, when the folder is a git repository |
@@ -5030,7 +5050,9 @@ projects/shop, then run the tests."*
 | Full transcript | A file under `.olano/coding-agents/` in the workspace with every event of the run |
 
 To follow up (*"now add a test so it can't come back"*), the agent continues
-the same session, so OpenCode still has the earlier work in front of it.
+the same session, so OpenCode still has the earlier work in front of it. A
+session continues only in the folder it started in; for another folder the
+agent starts a new one.
 
 #### Choosing the folder, model and mode
 
@@ -5061,7 +5083,14 @@ it has nowhere to run instead of falling back to the machine.
 
 The sandbox needs to reach the npm registry (to fetch OpenCode the first time)
 and the model provider. A sandbox whose network rules block either gets a
-clear error naming what failed.
+clear error naming what failed. A sandbox with no network at all is refused
+before the run starts, with the reason, and `coding_agent_list` says so up
+front: that is an agent whose `agent.json5` has a `lionclaw_docker` backend
+block with `network: "none"`, which is also what that block gets when it names
+no network (see [the `backend` block](#agentjson5-reference)). Set
+`network: "bridge"` in that block; the sandbox is rebuilt on the agent's next
+start, and its workspace is kept. The sandboxes Olano creates for agents on
+its own, including every one on a managed deployment, always have a network.
 
 OpenCode also needs **at least 768 MB of sandbox memory**: it holds about
 500 MB once it is running, and with less it does not fail, it stalls until the

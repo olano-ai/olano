@@ -16,9 +16,12 @@ sandbox.
 
 Oversight is deliberate and narrow:
 
-* ``coding_agent_run`` is a mutating, high-risk tool with ``requires_hitl``,
-  exactly like ``node_run``: the person approves the run (task, folder, model)
-  under the agent's normal approval rules.
+* ``coding_agent_run`` is approved like a shell command: it sits in the
+  ``shell`` category of ``security/hitl_policy.CATEGORY_TOOLS`` with
+  ``execute`` and ``node_run``, so it asks under the ``safe`` and
+  ``production`` profiles or with ``hitl_shell``, and the low-risk switch
+  never approves it (``runner._classify_interrupt_action_risk``). The card
+  shows the task, folder and model.
 * Olano never answers the coding agent's own permission prompts on the
   person's behalf. Every ``session/request_permission`` is refused, and the
   result lists what was refused, so the person can decide what to do next.
@@ -271,6 +274,47 @@ def memory_shortfall(spec: CodingAgentSpec, have: int | None) -> str:
         'sandbox: { memory: "2g" } in this agent\'s agent.json5 sets it for this agent '
         "only. 2 GB leaves room for the project's own builds and tests. The sandbox is "
         "rebuilt on the agent's next start; its workspace is kept."
+    )
+
+
+def sandbox_network(lane: Lane) -> str | None:
+    """The network ``lane``'s sandbox was configured with, or ``None`` when unknown.
+
+    Read from the backend's own report (``none``, ``bridge`` or ``host``), so
+    it is the setting the container was started with. ``None`` for the host
+    lane or a backend that does not say, which a check must not refuse on.
+    """
+    if lane.kind != "sandbox":
+        return None
+    report = getattr(lane.backend, "network_report", None)
+    if not callable(report):
+        return None
+    try:
+        value = report().get("network")
+    except Exception:
+        return None
+    return str(value) if value else None
+
+
+def network_shortfall(spec: CodingAgentSpec, network: str | None) -> str:
+    """Why ``spec`` cannot run in a sandbox on ``network``, or ``""``.
+
+    ``none`` comes only from an explicit ``lionclaw_docker`` backend block,
+    which gets it when it names no network (the sandboxes the runtime creates
+    itself, managed or sidecar, are always on a bridge). Every run there
+    fails: the coding agent can reach neither its model provider nor npm to
+    fetch itself, and the error it ends with (a refused connection from npm)
+    never says why. Saying so before starting names the setting to change.
+    """
+    if network != "none":
+        return ""
+    return (
+        "[refused] This agent's sandbox has no network: the backend block in its "
+        'agent.json5 (type lionclaw_docker) runs it with network "none", which is also '
+        f"what that block gets when it names no network. {spec.name} needs the network "
+        "to reach the model provider, and to download itself on first use, so the run "
+        'was not started. Ask the owner to set network: "bridge" in that backend block. '
+        "The sandbox is rebuilt on the agent's next start; its workspace is kept."
     )
 
 
@@ -797,6 +841,12 @@ def save_transcript(
     now = datetime.now(UTC)
     folder = root / WORKSPACE_STATE_DIRNAME / "coding-agents" / now.strftime("%Y-%m-%d")
     path = folder / f"{now.strftime('%H%M%S')}-{spec.id}.json"
+    # Two runs finishing in the same second (parallel tool calls) get two
+    # records: each one is what a later resume_session_id names.
+    n = 2
+    while path.exists():
+        path = folder / f"{now.strftime('%H%M%S')}-{spec.id}-{n}.json"
+        n += 1
     created = missing_parents(path)
     folder.mkdir(parents=True, exist_ok=True)
     record = {
@@ -827,6 +877,83 @@ def save_transcript(
     return str(path)
 
 
+#: A run's place under ``.olano/coding-agents/``: ``2026-12-10/101224-opencode``,
+#: with ``-2``, ``-3`` for runs that finished in the same second.
+_SESSION_HANDLE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}/\d{6}-[a-z][a-z0-9_]*(?:-\d+)?\Z")
+
+
+def session_handle(transcript: str) -> str:
+    """The reference an agent passes back to continue a run's session, or ``""``.
+
+    It is the run record's place under ``.olano/coding-agents/``, for example
+    ``2026-12-10/101224-opencode``, never the coding agent's own session id.
+    That id (``ses_`` and 26 random characters for OpenCode) is a long random
+    token, and Olano's credential scrubber hides every such token in a tool
+    result before the model reads it, so an agent shown the id could only ever
+    pass back ``[REDACTED:high_entropy]``, and every resume failed. The
+    reference has no run of 24 word characters, so the scrubber never touches
+    it, and the record it names holds the id.
+    """
+    if not transcript:
+        return ""
+    path = Path(transcript)
+    if path.suffix != ".json" or path.parent.parent.name != "coding-agents":
+        return ""
+    handle = f"{path.parent.name}/{path.stem}"
+    return handle if _SESSION_HANDLE_RE.match(handle) else ""
+
+
+def resolve_resume_session(
+    root: Path, spec: CodingAgentSpec, value: str, workdir: Path
+) -> tuple[str, str]:
+    """The coding agent's session id for ``value``, or ``("", reason)``.
+
+    ``value`` is the Session line of an earlier result (see
+    :func:`session_handle`), looked up in the workspace's run records. Any
+    other value is passed through as the coding agent's own session id, so a
+    person who has one can still use it.
+    """
+    from olano.config.workspace import WORKSPACE_STATE_DIRNAME
+
+    value = (value or "").strip()
+    if not value:
+        return "", ""
+    if "[REDACTED" in value:
+        return "", (
+            "[refused] That session id was hidden as a secret before it reached you, so it "
+            "cannot be continued. Pass the Session line of the earlier result exactly as it "
+            "appears (it looks like 2026-12-10/101224-opencode), or start a new session."
+        )
+    if not _SESSION_HANDLE_RE.match(value):
+        return value, ""
+    record_path = root / WORKSPACE_STATE_DIRNAME / "coding-agents" / f"{value}.json"
+    try:
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "", (
+            f"[refused] No earlier coding run is recorded as {value} in this workspace. "
+            "Pass the Session line of a previous result, or start a new session."
+        )
+    if record.get("agent") != spec.id:
+        return "", f"[refused] {value} was a {record.get('agent')} run, not {spec.name}."
+    session = str(record.get("session_id") or "").strip()
+    if not session or "[REDACTED" in session:
+        return "", (
+            f"[refused] The run recorded as {value} has no {spec.name} session to continue; "
+            "start a new session."
+        )
+    recorded_dir = str(record.get("workdir") or "")
+    if recorded_dir and recorded_dir != str(workdir):
+        shown = recorded_dir
+        with contextlib.suppress(ValueError):
+            shown = str(Path(recorded_dir).relative_to(root))
+        return "", (
+            f"[refused] The session {value} worked in {shown}; pass that folder as workdir to "
+            "continue it, or start a new session for this folder."
+        )
+    return session, ""
+
+
 def format_outcome(spec: CodingAgentSpec, outcome: RunOutcome) -> str:
     """The tool result the Olano agent reads."""
     rec = outcome.recorder
@@ -840,7 +967,8 @@ def format_outcome(spec: CodingAgentSpec, outcome: RunOutcome) -> str:
         f" · model {outcome.model or 'its default'} · mode {outcome.mode}"
         f" · ran in the {'sandbox' if outcome.lane == 'sandbox' else 'host shell'}"
     )
-    lines = [head, f"Session: {outcome.session_id} (pass it as resume_session_id to continue)"]
+    session = session_handle(outcome.transcript) or outcome.session_id
+    lines = [head, f"Session: {session} (pass it as resume_session_id to continue)"]
     if outcome.stop_reason == "timeout":
         lines.append("It was stopped at the time limit; its work so far is kept in the folder.")
     reply = rec.reply
@@ -885,6 +1013,7 @@ def coding_agent_list() -> str:
     lane, reason = resolve_lane(agent)
     lines = []
     memory: int | None = None
+    network: str | None = None
     if lane is None:
         lines.append(reason)
     else:
@@ -895,12 +1024,15 @@ def coding_agent_list() -> str:
         memory = sandbox_memory_bytes(lane)
         if memory is not None:
             lines.append(f"Sandbox memory: {_size(memory)}.")
+        network = sandbox_network(lane)
+        if network == "none":
+            lines.append("Sandbox network: none.")
     for spec in CODING_AGENTS.values():
         lines.append("")
         lines.append(f"{spec.id}: {spec.name} {spec.version} ({spec.homepage})")
-        short = memory_shortfall(spec, memory)
-        if short:
-            lines.append("  cannot run here: " + short.removeprefix("[refused] "))
+        for short in (memory_shortfall(spec, memory), network_shortfall(spec, network)):
+            if short:
+                lines.append("  cannot run here: " + short.removeprefix("[refused] "))
         if lane is not None:
             installed = False
             try:
@@ -978,12 +1110,17 @@ async def coding_agent_run(
     lane, reason = resolve_lane(name)
     if lane is None:
         return reason
-    reason = memory_shortfall(spec, await asyncio.to_thread(sandbox_memory_bytes, lane))
+    reason = network_shortfall(
+        spec, await asyncio.to_thread(sandbox_network, lane)
+    ) or memory_shortfall(spec, await asyncio.to_thread(sandbox_memory_bytes, lane))
     if reason:
         return reason
     root = _workspace_root(name)
     folder, reason = resolve_workdir(root, workdir)
     if folder is None:
+        return reason
+    resume, reason = resolve_resume_session(root, spec, resume_session_id, folder)
+    if reason:
         return reason
     chosen = (model or "").strip() or default_model(spec, name)
     if not chosen:
@@ -1004,7 +1141,7 @@ async def coding_agent_run(
         mode=mode,
         keys=keys,
         timeout_s=minutes * 60.0,
-        resume_session_id=(resume_session_id or "").strip(),
+        resume_session_id=resume,
     )
     try:
         outcome.transcript = await asyncio.to_thread(

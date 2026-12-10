@@ -319,7 +319,7 @@ export const STR: LocalDict = {
       "Adds approval for writes to outside services — sending email, creating calendar events, posting to Slack/X/LinkedIn, opening GitHub PRs and issues, uploading to Drive, creating Stripe invoices, and any change an admin agent makes to your Olano setup. Already included in Supervised and Locked-down, so this only changes anything in Trusted mode.",
     "ov.askShell": "Ask before shell commands",
     "ov.askShellHint":
-      "Adds approval for anything that executes code on the machine — the shell/execute tools and self-update. Every command shows you its exact text before it runs. Already included in Supervised and Locked-down. Has no effect if the agent's Access is not \"Read, Write & Execute\", since it then has no shell at all.",
+      "Adds approval for anything that runs code: shell commands, Node scripts, page deploys (their build and start commands), coding agent runs and self-update. A shell command's card shows its exact text before it runs; a coding agent run's card shows the task and the folder, since the coding agent chooses its own commands. Already included in Supervised and Locked-down. An agent whose Access is not \"Read, Write & Execute\" has no shell tools, so for it this covers only the others.",
     "ov.approvalOverrides": "Approval overrides (advanced)",
     "ov.approvalOverridesHint":
       "Pin one specific tool on or off, whatever the mode and toggles say — for example require approval for gmail_send only, or exempt one tool you use constantly. This is the highest-precedence rule. Note: while a chat session is in Auto mode, that session approves everything regardless of what is set here.",
@@ -2779,7 +2779,7 @@ export const STR: LocalDict = {
       "为对外部服务的写入增加审批 — 发送邮件、创建日历事件、发布到 Slack/X/LinkedIn、开 GitHub PR 与 issue、上传到 Drive、创建 Stripe 账单，以及管理型智能体对 Olano 配置的任何改动。「受监督」和「锁定」已包含这些，因此本开关只在「信任」模式下才有意义。",
     "ov.askShell": "执行 shell 命令前询问",
     "ov.askShellHint":
-      "为一切在机器上执行代码的操作增加审批 — shell/execute 工具与自我更新。每条命令都会先把原文展示给你。「受监督」和「锁定」已包含这些。若智能体的「访问权限」不是“读取、写入和执行”，它本就没有 shell，本开关不起作用。",
+      "为一切运行代码的操作增加审批：shell 命令、Node 脚本、页面部署（其构建与启动命令）、编程智能体运行以及自我更新。shell 命令的审批卡会先把命令原文展示给你；编程智能体运行的审批卡展示任务和文件夹，因为命令由编程智能体自行决定。「受监督」和「锁定」已包含这些。若智能体的「访问权限」不是“读取、写入和执行”，它没有 shell 工具，本开关只对其余各项起作用。",
     "ov.approvalOverrides": "审批覆盖（高级）",
     "ov.approvalOverridesHint":
       "无视模式与开关，为某一个工具固定开启或关闭审批 — 例如只让 gmail_send 需要审批，或为某个高频工具豁免。这是优先级最高的规则。注意：聊天会话处于自动模式时，该会话仍会批准一切，与此处设置无关。",
@@ -5174,7 +5174,7 @@ export const STR: LocalDict = {
       "Añade aprobación para las escrituras en servicios externos: enviar correos, crear eventos de calendario, publicar en Slack/X/LinkedIn, abrir PRs e issues en GitHub, subir a Drive, crear facturas de Stripe y cualquier cambio que un agente administrador haga en tu instalación de Olano. Ya viene incluido en Supervisado y Bloqueado, así que solo cambia algo en modo Confiable.",
     "ov.askShell": "Preguntar antes de comandos de shell",
     "ov.askShellHint":
-      "Añade aprobación para todo lo que ejecuta código en la máquina: las herramientas de shell/execute y la autoactualización. Cada comando te muestra su texto exacto antes de ejecutarse. Ya viene incluido en Supervisado y Bloqueado. No tiene efecto si el Acceso del agente no es \"Leer, escribir y ejecutar\", porque entonces no tiene shell.",
+      "Añade aprobación para todo lo que ejecuta código: comandos de shell, scripts de Node, despliegues de páginas (sus comandos de compilación e inicio), ejecuciones de agentes de programación y la autoactualización. La tarjeta de un comando de shell muestra su texto exacto antes de ejecutarse; la de una ejecución de un agente de programación muestra la tarea y la carpeta, porque el agente de programación elige sus propios comandos. Ya viene incluido en Supervisado y Bloqueado. Un agente cuyo Acceso no es \"Leer, escribir y ejecutar\" no tiene herramientas de shell, así que para él solo cubre las demás.",
     "ov.approvalOverrides": "Anulaciones de aprobación (avanzado)",
     "ov.approvalOverridesHint":
       "Fija una herramienta concreta en activada o desactivada, digan lo que digan el modo y los interruptores: por ejemplo, exigir aprobación solo para gmail_send, o eximir una que usas constantemente. Es la regla de mayor precedencia. Ojo: mientras una sesión de chat esté en modo Auto, esa sesión aprueba todo sin importar lo que se configure aquí.",
