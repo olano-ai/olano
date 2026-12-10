@@ -34,6 +34,16 @@ _UNKNOWN_KEY_REASON = (
     "'writable' in get_home_config()"
 )
 
+# Blocks get_home_config() reports but no agent may write, each with the reason
+# returned when one tries. The install scan guards what an agent itself runs,
+# so switching it off is an administrator's edit of config.yaml.
+_READ_ONLY_BLOCKS = {
+    "skill_scan": (
+        "the security scan of community skills is set by an administrator in "
+        "config.yaml; an agent cannot turn it off"
+    ),
+}
+
 
 def _unknown_subkeys(section: str, value: dict, allowed: set[str]) -> list[dict[str, str]]:
     return [{"key": f"{section}.{k}", "reason": "unknown field"} for k in value if k not in allowed]
@@ -396,6 +406,7 @@ def _config_blocks() -> dict[str, Any]:
         "issues": ss.load_issues_settings().model_dump(),
         "revisions": ss.load_revisions_settings().model_dump(),
         "heartbeat": ss.load_heartbeat_settings().model_dump(),
+        "skill_scan": ss.load_skill_scan_settings().model_dump(),
     }
 
 
@@ -438,7 +449,7 @@ def update_home_config(updates: dict[str, Any]) -> dict[str, Any]:
             continue
         writer = _SECTION_WRITERS.get(key)
         if writer is None:
-            ignored.append({"key": key, "reason": _UNKNOWN_KEY_REASON})
+            ignored.append({"key": key, "reason": _READ_ONLY_BLOCKS.get(key, _UNKNOWN_KEY_REASON)})
             continue
         if not isinstance(value, dict):
             ignored.append(

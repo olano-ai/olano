@@ -1265,14 +1265,28 @@ def olano_install_skill_from_repo(
         "Install even when the license is missing or not a recognised permissive one. "
         "Only after the administrator has read the terms and said yes.",
     ] = False,
+    accept_risk: Annotated[
+        bool,
+        "Install even though the security scan advised against it or could not run. "
+        "Only after you have told the administrator what the scan found and they "
+        "decided to install anyway; never on your own.",
+    ] = False,
 ) -> str:
     """Install community Agent Skills from a public GitHub repository.
 
     Fetches the repository (GitHub over HTTPS only, nothing kept but the chosen
-    skill folders), checks each skill's license, and installs it for one agent
-    or, with ``agent`` empty, for every agent. A skill whose license is missing
-    or not permissive is refused unless ``accept_license`` is true. The source
-    repository, commit and license are recorded inside the installed skill.
+    skill folders), checks each skill's license, scans it for security problems
+    and installs it for one agent or, with ``agent`` empty, for every agent. A
+    skill whose license is missing or not permissive is refused unless
+    ``accept_license`` is true.
+
+    The scan (SkillSpector, static, in a throwaway container) decides the rest:
+    SAFE installs; CAUTION installs and the findings come back under each
+    skill's ``source.scan``; DO_NOT_INSTALL, or a scan that could not run, is
+    refused with the findings under ``scan``. Then tell the administrator what
+    was found and repeat with ``accept_risk=true`` only if they decide to
+    install anyway. The source repository, commit, license and scan result are
+    recorded inside the installed skill.
 
     A skill is third-party instructions plus scripts that run in an agent's
     sandbox with that agent's credentials, so this needs an administrator in
@@ -1299,9 +1313,16 @@ def olano_install_skill_from_repo(
                 agent=agent or None,
                 overwrite=overwrite,
                 accept_license=accept_license,
+                accept_risk=accept_risk,
             )
         )
     except Exception as exc:
+        from olano.skills.community import SkillScanRefused
+
+        if isinstance(exc, SkillScanRefused):
+            # The findings travel with the refusal so the administrator can be
+            # told what was found before anyone decides to accept the risk.
+            return _ok({"error": f"{type(exc).__name__}: {exc}", "scan": exc.details})
         return _err(exc)
 
 

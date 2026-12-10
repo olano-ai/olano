@@ -29,10 +29,17 @@ code needs:
   then a license file beside it, then the repository's) and anything that is
   not a recognised permissive license is refused unless the caller accepts it
   explicitly.
+* **A security scan** (:mod:`olano.skills.scan`). Every skill about to be copied
+  is scanned with SkillSpector, statically, in a throwaway container on a managed
+  box. A clean result installs; findings that only call for caution install and
+  are reported; a verdict against installing, or no verdict because the scanner
+  could not run, is refused unless the caller accepts the risk explicitly.
+  ``config.yaml → skill_scan.enabled: false`` turns the scan off.
 * **The existing installer does the copy** (:func:`olano.admin.skills.install_skill`):
   symlink refusal, size caps, name normalization, sandbox ownership.
 * **Provenance is recorded** in ``.olano-skill-source.json`` inside the installed
-  skill: where it came from, at which commit, under which license.
+  skill: where it came from, at which commit, under which license, and what the
+  scan concluded.
 
 Fetching code from the internet is an administrator's decision; the agent tool
 on top of this (``olano_install_skill_from_repo``) is gated accordingly.
@@ -53,6 +60,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from olano.skills import scan as skill_scan
 
 PROVENANCE_FILENAME = ".olano-skill-source.json"
 
@@ -165,6 +174,18 @@ _LICENSE_TEXT_MARKERS: tuple[tuple[str, str], ...] = (
 
 class CommunitySkillError(ValueError):
     """A repository skill could not be fetched or may not be installed."""
+
+
+class SkillScanRefused(CommunitySkillError):
+    """The security scan advised against a skill, or could not run.
+
+    ``details`` holds the scan summary of every skill the call chose, so the
+    caller can show the administrator what was found.
+    """
+
+    def __init__(self, message: str, details: list[dict[str, Any]]) -> None:
+        super().__init__(message)
+        self.details = details
 
 
 @dataclass(frozen=True)
@@ -777,6 +798,7 @@ def install_repo_skills(
     agent: str | None = None,
     overwrite: bool = False,
     accept_license: bool = False,
+    accept_risk: bool = False,
 ) -> dict[str, Any]:
     """Fetch a repository and install skills from it.
 
@@ -786,10 +808,14 @@ def install_repo_skills(
     exactly one skill, so a multi-skill repository is never installed wholesale
     by accident. A skill whose license is missing or not permissive is refused
     unless ``accept_license`` is true; the refusal names the license so the
-    operator can decide. Either every requested skill installs or none does:
-    all checks run before the first copy.
+    operator can decide. Every chosen skill is then scanned
+    (:mod:`olano.skills.scan`): a verdict against installing, or no verdict, is
+    refused with :class:`SkillScanRefused` unless ``accept_risk`` is true.
+    Either every requested skill installs or none does: all checks run before
+    the first copy.
     """
-    from olano.admin.skills import install_skill
+    from olano.admin.skills import _validate_skill_source_tree, install_skill
+    from olano.config.system_settings import load_skill_scan_settings
 
     parsed = parse_source(source, ref)
     with tempfile.TemporaryDirectory(prefix="olano-skill-fetch-") as tmp:
@@ -821,10 +847,34 @@ def install_repo_skills(
                     "repeat with accept_license=true."
                 )
 
+        scanning = load_skill_scan_settings().enabled
+        outcomes: dict[str, skill_scan.ScanOutcome] = {}
+        if scanning:
+            for entry in chosen:
+                # The installer's own tree checks (no links, size caps) first,
+                # so a skill it would refuse is never copied out to be scanned.
+                _validate_skill_source_tree(entry["_dir"])
+                outcomes[entry["name"]] = skill_scan.scan_skill(
+                    entry["_dir"], name=entry["name"], agent=agent
+                )
+            refused = [o for o in outcomes.values() if o.refused]
+            if refused and not accept_risk:
+                raise SkillScanRefused(
+                    _scan_refusal_message(refused, list(outcomes.values())),
+                    [o.summary() for o in outcomes.values()],
+                )
+
         installed: list[dict[str, Any]] = []
         try:
             for entry in chosen:
                 result = install_skill(entry["_dir"], agent=agent, overwrite=overwrite)
+                if scanning:
+                    outcome = outcomes[entry["name"]]
+                    scan_record = outcome.summary()
+                    if outcome.refused:
+                        scan_record["accepted_risk"] = True
+                else:
+                    scan_record = skill_scan.disabled_summary(entry["name"])
                 provenance = {
                     "repository": f"https://github.com/{parsed.slug}",
                     "path": entry["path"],
@@ -832,6 +882,7 @@ def install_repo_skills(
                     "commit": commit,
                     "license": entry["license"]["id"],
                     "installed_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "scan": scan_record,
                 }
                 dest = Path(result["path"])
                 (dest / PROVENANCE_FILENAME).write_text(
@@ -851,15 +902,77 @@ def install_repo_skills(
                     shutil.rmtree(done["path"], ignore_errors=True)
             raise
 
+    note = (
+        "No restart is needed: agents read a new skill in their next new conversation, "
+        "and a conversation already open is told about it on a later turn. A skill's "
+        "scripts run in the agent's sandbox with that agent's credentials: read what it "
+        "does before granting it to an agent that holds sensitive access."
+    )
     return {
         "repository": parsed.slug,
         "commit": commit,
         "installed": installed,
-        "note": (
-            "No restart is needed: agents read a new skill in their next new conversation, "
-            "and a conversation already open is told about it on a later turn. "
-            "A skill's scripts "
-            "run in the agent's sandbox with that agent's credentials: read what it does "
-            "before granting it to an agent that holds sensitive access."
-        ),
+        "note": " ".join([note, *_scan_notes(scanning, list(outcomes.values()))]),
     }
+
+
+def _most_serious(outcome: skill_scan.ScanOutcome) -> str:
+    finding = outcome.findings[0] if outcome.findings else None
+    if not finding:
+        return ""
+    where = finding.get("file") or "the skill"
+    if finding.get("line"):
+        where = f"{where} line {finding['line']}"
+    what = finding.get("category") or finding.get("id") or "a finding"
+    return f"; the most serious: {finding.get('severity', 'unrated')} {what} in {where}"
+
+
+def _scan_refusal_message(
+    refused: list[skill_scan.ScanOutcome], outcomes: list[skill_scan.ScanOutcome]
+) -> str:
+    """Why the scan stopped the install, written for the model to relay."""
+    parts: list[str] = []
+    for outcome in refused:
+        if outcome.verdict == skill_scan.UNAVAILABLE:
+            parts.append(f"'{outcome.name}' could not be scanned ({outcome.reason})")
+        else:
+            parts.append(
+                f"the scan advises against '{outcome.name}' (verdict {outcome.verdict}, "
+                f"risk score {outcome.score}/100, {outcome.finding_count} findings"
+                f"{_most_serious(outcome)})"
+            )
+    message = "Not installed: " + "; ".join(parts) + ". Nothing was installed."
+    passed = [o.name for o in outcomes if not o.refused]
+    if passed:
+        message += (
+            f" The others passed the scan ({', '.join(passed)}); to install only "
+            "those, repeat the call naming them in skills."
+        )
+    return message + (
+        " Tell the administrator what the scan found (the findings are listed under "
+        "'scan'). Only if they decide to install it anyway, repeat the call with "
+        "accept_risk=true. Never pass accept_risk on your own."
+    )
+
+
+def _scan_notes(scanning: bool, outcomes: list[skill_scan.ScanOutcome]) -> list[str]:
+    if not scanning:
+        return [
+            "The security scan is turned off on this deployment "
+            "(skill_scan.enabled is false in config.yaml), so nothing was scanned."
+        ]
+    notes: list[str] = []
+    caution = [o.name for o in outcomes if o.verdict == skill_scan.CAUTION]
+    if caution:
+        notes.append(
+            f"The security scan advised caution for {', '.join(caution)} (its findings "
+            "are under source.scan for each skill): tell the administrator what it found."
+        )
+    accepted = [o.name for o in outcomes if o.refused]
+    if accepted:
+        notes.append(
+            f"Installed although the security scan did not pass {', '.join(accepted)}, "
+            "because the administrator accepted the risk; this is recorded in the "
+            "skill's .olano-skill-source.json."
+        )
+    return notes

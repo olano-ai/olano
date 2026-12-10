@@ -100,6 +100,32 @@ repository, commit and license it came from. No restart is needed: agents
 pick it up in their next new conversation, and a conversation already open is
 told about it on a later turn.
 
+**The security scan.** Before anything is copied, every skill is scanned for
+security problems with SkillSpector, an open-source scanner for agent skills.
+The scan reads the skill's files without running them and calls no AI model, so
+nothing about the skill leaves your deployment; on a managed deployment it runs
+in a throwaway container with no network access. Its verdict decides what
+happens:
+
+- **Safe**: the skill installs.
+- **Caution**: the skill installs, and AgentFather tells you what the scan found.
+- **Do not install**: nothing is installed. AgentFather tells you what the scan
+  found (each finding's severity, kind and file) and installs the skill only if
+  you then say you accept the risk.
+- **No verdict**, because the scanner could not run (for example on a
+  deployment that cannot start containers): treated like *Do not install*.
+  AgentFather tells you why, and an unscanned skill installs only if you accept
+  the risk.
+
+When several skills are requested and one is refused, none of them is
+installed; you can then install the others on their own. The verdict, the
+findings and whether you accepted the risk are recorded with the installed
+skill. The first scan on a deployment downloads the scanner, which takes a
+minute or two and about 320 MB of disk. An administrator can turn the scan off
+in `config.yaml` (see
+[`skill_scan:`](../config-yaml.md#skill_scan-checking-community-skills-before-they-install));
+agents cannot.
+
 ## Switching a skill on or off
 
 Every row also carries an **on/off switch**. It decides whether *this* agent
