@@ -69,6 +69,21 @@ def _resolve_inside(root: Path, rel: str) -> Path:
     return resolved
 
 
+def _root_hint(root: Path, rel: str) -> str | None:
+    """The path a caller meant when it started ``rel`` at the workspace folder itself.
+
+    Every path here is already inside the workspace, so ``workspace/MEMORY.md``
+    names a folder called ``workspace`` inside it. Callers that copy a staged
+    tree's layout write it that way. Returns what they meant (``""`` for the
+    top level), or None when ``rel`` does not start that way or the workspace
+    really has a ``workspace/`` folder, which is never second-guessed.
+    """
+    first, _, rest = rel.strip().lstrip("/").partition("/")
+    if first == "workspace" and not (root / "workspace").exists():
+        return rest
+    return None
+
+
 def list_agent_workspace(agent: str, path: str = "") -> dict[str, Any]:
     """List a directory inside another agent's workspace (read-only).
 
@@ -79,7 +94,18 @@ def list_agent_workspace(agent: str, path: str = "") -> dict[str, Any]:
     root = _workspace_root(agent)
     target = _resolve_inside(root, path)
     if not target.exists():
-        return {"agent": agent, "path": path or ".", "exists": False, "entries": []}
+        missing: dict[str, Any] = {
+            "agent": agent,
+            "path": path or ".",
+            "exists": False,
+            "entries": [],
+        }
+        meant = _root_hint(root, path) if root.is_dir() else None
+        if meant is not None:
+            missing["hint"] = "Paths start inside the workspace: " + (
+                f"try '{meant}'." if meant else "leave path empty for its top level."
+            )
+        return missing
     if not target.is_dir():
         raise NotADirectoryError(f"'{path}' is a file — use olano_read_agent_file.")
     entries: list[dict[str, Any]] = []
@@ -108,7 +134,9 @@ def read_agent_workspace_file(agent: str, path: str) -> dict[str, Any]:
     root = _workspace_root(agent)
     target = _resolve_inside(root, path)
     if not target.is_file():
-        raise FileNotFoundError(f"'{path}' does not exist in agent '{agent}''s workspace.")
+        meant = _root_hint(root, path)
+        hint = f" Paths start inside the workspace: try '{meant}'." if meant else ""
+        raise FileNotFoundError(f"'{path}' does not exist in agent '{agent}''s workspace.{hint}")
     size = target.stat().st_size
     if size > _READ_MAX_BYTES:
         raise ValueError(

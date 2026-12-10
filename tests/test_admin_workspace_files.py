@@ -62,6 +62,36 @@ def test_read_returns_content(home, target):
     assert result["content"] == "# memory\n"
 
 
+def test_a_path_started_at_the_workspace_folder_says_what_was_meant(home, target):
+    """Paths are relative to the workspace: `workspace/MEMORY.md` is a folder
+    called workspace inside it. A caller copying a staged tree's layout writes
+    it that way, and the answer names the path it meant."""
+    with pytest.raises(FileNotFoundError, match="try 'MEMORY.md'"):
+        read_agent_workspace_file("subs-mate", "workspace/MEMORY.md")
+
+    listed = list_agent_workspace("subs-mate", "workspace")
+    assert listed["exists"] is False
+    assert listed["hint"] == "Paths start inside the workspace: leave path empty for its top level."
+    assert list_agent_workspace("subs-mate", "workspace/memories")["hint"].endswith(
+        "try 'memories'."
+    )
+
+    # Any other missing path is just missing, with no hint.
+    assert "hint" not in list_agent_workspace("subs-mate", "notes")
+    with pytest.raises(FileNotFoundError) as missing:
+        read_agent_workspace_file("subs-mate", "notes/today.md")
+    assert "try" not in str(missing.value)
+
+
+def test_a_real_workspace_folder_is_not_second_guessed(home, target):
+    (target / "workspace").mkdir()
+
+    with pytest.raises(FileNotFoundError) as missing:
+        read_agent_workspace_file("subs-mate", "workspace/MEMORY.md")
+    assert "try" not in str(missing.value)
+    assert "hint" not in list_agent_workspace("subs-mate", "workspace/memories")
+
+
 def test_write_creates_parents_and_hands_ownership(home, monkeypatch):
     """Seeding an agent that exists only as config: the workspace chain is
     created (mkdir -p) and every new level chowned to the sandbox user."""
