@@ -856,7 +856,9 @@ def install_repo_skills(
         "commit": commit,
         "installed": installed,
         "note": (
-            "Agents discover a new skill on their next restart or build. A skill's scripts "
+            "No restart is needed: agents read a new skill in their next new conversation, "
+            "and a conversation already open is told about it on a later turn. "
+            "A skill's scripts "
             "run in the agent's sandbox with that agent's credentials: read what it does "
             "before granting it to an agent that holds sensitive access."
         ),

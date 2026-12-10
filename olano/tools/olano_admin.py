@@ -1190,7 +1190,8 @@ def olano_install_skill(
     creates any missing directories (including the workspace of an agent that
     has never booted), copies the whole skill folder, and hands ownership to the
     target agent. Leave ``agent`` empty to install into the managed skills dir
-    every agent sees. The target picks the skill up on its next restart/build.
+    every agent sees. No restart is needed: the target reads the skill in its next
+    new conversation.
     """
     try:
         return _ok(
@@ -1276,7 +1277,8 @@ def olano_install_skill_from_repo(
     A skill is third-party instructions plus scripts that run in an agent's
     sandbox with that agent's credentials, so this needs an administrator in
     the conversation and an approval. Tell them which repository and which
-    skills before you call it; agents pick the skill up on their next restart.
+    skills before you call it. No restart is needed: agents read a new skill in
+    their next new conversation.
     """
     from olano.tools._human_gate import admin_human_denial
 

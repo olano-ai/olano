@@ -490,8 +490,9 @@ def install_skill(
     ``allowed_source_roots`` restricts where the source may live (the tool layer
     passes the calling agent's workspace + the shared dir); ``None`` skips that
     check for trusted callers (CLI, tests). Secret/product locations are denied
-    unconditionally. The target agent discovers the skill on its next
-    restart/build — installation does not hot-reload a running agent.
+    unconditionally. No restart is needed: the target agent reads the skill in
+    its next new conversation, and a conversation already open is told about it
+    on a later turn.
     """
     paths = get_olano_paths()
     source = Path(source_dir).expanduser()
@@ -581,8 +582,9 @@ def install_skill(
         chown_for_sandbox(ws_root / "skills")
 
     note = (
-        "The target agent discovers this skill on its next restart/build; "
-        "a running agent does not hot-reload skills."
+        "No restart needed: the target agent reads this skill in its next new "
+        "conversation (a conversation already open is told about it on a later "
+        "turn)."
     )
     if renamed_from:
         note += (
