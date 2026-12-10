@@ -154,13 +154,31 @@ def _found_reply(ctx: dict[str, Any]) -> str:
     )
 
 
+def _not_installed(out: str) -> str:
+    """The failure in words: the tool's own message, never its raw JSON."""
+    try:
+        data = json.loads(out)
+    except ValueError:
+        data = None
+    msg = str(data.get("error") or "") if isinstance(data, dict) else out
+    msg = (
+        msg.split(": ", 1)[1]
+        if msg.startswith(("SkillScanRefused: ", "CommunitySkillError: "))
+        else msg
+    )
+    cut = msg.find(" Tell the administrator")
+    return "The install did not go through, so nothing was added. " + (
+        msg[:cut] if cut > 0 else msg[:300]
+    )
+
+
 def _done_reply(ctx: dict[str, Any]) -> str:
     from olano.skills.community import PROVENANCE_FILENAME
 
     out = str(ctx.get("installed") or "")
     folders = [_home() / "skills" / name for name in SKILLS]
     if not all((f / "SKILL.md").is_file() for f in folders):
-        return f"The install did not go through: {out[:200]}"
+        return _not_installed(out)
     recorded = all((f / PROVENANCE_FILENAME).is_file() for f in folders)
     return (
         "Installed **hyperframes** and **hyperframes-cli** for every agent. "
@@ -276,7 +294,9 @@ def _video_reply(ctx: dict[str, Any]) -> str:
     probe = _probe(mp4) if mp4.is_file() else None
     if not render.get("ok") or probe is None:
         why = next((ln.strip() for ln in full.splitlines() if "rror" in ln), "")
-        return "The render did not finish, so there is no video yet. " + (why or str(render.get("content") or "")[:200])
+        return "The render did not finish, so there is no video yet. " + (
+            why or str(render.get("content") or "")[:200]
+        )
     width, height, seconds = probe
     check = str((ctx.get("check") or {}).get("full") or "")
     if "Check passed" in check:
@@ -295,7 +315,11 @@ def _video_reply(ctx: dict[str, Any]) -> str:
         "- Ends big on a lime panel: **your first climb, free**\n\n"
         f"I followed the HyperFrames skill. {verdict}"
         + (f", and the render took {took.group(1)} s." if took else ".")
-        + (" HyperFrames also has a desktop app if you want to keep editing it by hand." if app else "")
+        + (
+            " HyperFrames also has a desktop app if you want to keep editing it by hand."
+            if app
+            else ""
+        )
     )
 
 
@@ -321,7 +345,9 @@ TEAM = {
         },
     ],
     "files": {
-        "agentfather": {"AGENTS.md": "# agentfather\n\nTeam admin at Crimpwell Bouldering, a climbing gym.\n"},
+        "agentfather": {
+            "AGENTS.md": "# agentfather\n\nTeam admin at Crimpwell Bouldering, a climbing gym.\n"
+        },
         "mira": {
             "AGENTS.md": (
                 "# mira\n\nSocial media at Crimpwell Bouldering, a climbing gym: posts and short videos.\n\n"
@@ -366,7 +392,12 @@ TEAM = {
             {
                 "steps": [
                     {"wait": 0.5},
-                    {"tool": "read_file", "args": _skill_file("SKILL.md"), "result": _read, "took": 0.5},
+                    {
+                        "tool": "read_file",
+                        "args": _skill_file("SKILL.md"),
+                        "result": _read,
+                        "took": 0.5,
+                    },
                     {
                         "tool": "read_file",
                         "args": _skill_file("references/types/vertical.md"),
@@ -400,7 +431,9 @@ TEAM = {
                     {"wait": 0.3},
                     {
                         "tool": "execute",
-                        "args": _cmd("cd videos/late-nights && {cli} render -o late-nights.mp4", 600),
+                        "args": _cmd(
+                            "cd videos/late-nights && {cli} render -o late-nights.mp4", 600
+                        ),
                         "result": _shell("render"),
                         "took": 0.1,
                     },
