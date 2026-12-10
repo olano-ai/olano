@@ -207,7 +207,10 @@ opinion; the deployment default applies when it doesn't.*
   credits; with no key, send `magic_link_request_secret` for it. Any
   permission OpenCode asks for is refused and listed: tell the owner, never
   decide for them. Name the task's check ("then run the tests"), and report
-  the changed files in the final message.
+  the changed files in the final message. OpenCode needs at least 768 MB of
+  sandbox memory: below that the run is refused before it starts, and the
+  owner raises it in Config → Sandbox resources (or `sandbox.memory` in the
+  agent's config); pass that on rather than retrying.
 
 ## Cloud or self-hosted
 
