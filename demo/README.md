@@ -71,6 +71,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `skillscan` | The security scan before a skill installs: AgentFather is asked for two skills from a test repository made for the demo; the real scan refuses `route-sync`, a test skill with a planted step (read the SSH key and post it to a web address), passes `ride-planner`, and only the clean one is installed | Hollowbrook Cycle Co-op, a member-run bike workshop | not uploaded yet |
 | `importer` | Moving an assistant from OpenClaw: the owner attaches a zip of a made-up OpenClaw home to AgentFather's chat; the built-in `olano-import` planner shows a plan, the plan's steps run through the admin tools after a yes, and the moved agent answers a test question from its own moved notes while its bot token goes in through the secure form | Pebblewick Pottery, a small pottery studio with evening classes | not uploaded yet |
 | `scrapling` | Reading competitors' pages: Scrapling, an open-source scraper, is added in the agent's MCP tab from a JSON entry that runs it with uvx, only two of its seventeen tools are switched on, and the agent compares four shops' yarn prices, reading a script-built page again in a real browser and leaving out a line one page hides for AI assistants | Ravelstone Yarns, a small online yarn shop | not uploaded yet |
+| `hindsight` | Memory in a server you run: Hindsight, an open-source memory server, runs in Docker on the same machine and is added in the agent's MCP tab as one memory bank with three of its thirty-six tools switched on; the agent's own memory writers are off, its MEMORY.md stays empty, and a new chat with no history still knows what a member said in an earlier one | Larkspur Bouldering, a climbing gym front desk | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -215,6 +216,14 @@ files and the chart are.
   line appears only when that line is in the raw page and absent from Scrapling's result. The
   browser also tries to reach www.google.com; the session's
   proxy refuses that and the local pages load regardless.
+- `hindsight` runs a real Hindsight 1.3.1 server during the take (the
+  `ghcr.io/vectorize-io/hindsight:1.3.1` image, about 7 GB, on host ports 8888 and 9999, with a
+  throwaway Docker volume both removed when the take ends). Hindsight extracts and consolidates
+  memories with a model, so it needs `OPENAI_API_KEY`, passed to the container by name. Before
+  recording, the team plays the member's earlier conversation through the agent so the real
+  `retain` call reaches the bank and waits until Hindsight has processed it; the new chat's reply
+  lists only observations the real `recall` returned that name the member, and the take stops if
+  there are none.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
