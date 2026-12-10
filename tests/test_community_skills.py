@@ -19,9 +19,11 @@ from types import SimpleNamespace
 import pytest
 
 import olano.skills.community as community
+from olano.skills import scan as skill_scan
 from olano.skills.community import (
     PROVENANCE_FILENAME,
     CommunitySkillError,
+    SkillScanRefused,
     install_repo_skills,
     list_repo_skills,
     parse_skill_frontmatter,
@@ -699,3 +701,223 @@ def test_a_symlink_on_the_way_to_the_named_folder_is_refused(fake_repo, tmp_path
         with pytest.raises(CommunitySkillError, match="has no folder"):
             list_repo_skills(f"o/r/{path}")
     assert [s["path"] for s in list_repo_skills("o/r")["skills"]] == ["real/skills/alpha"]
+
+
+# ── the security scan decides what installs ───────────────────────────────────
+#
+# The scanner itself is faked at its seam (``scan._invoke_scanner``) with the
+# verdict each test needs; tests/test_skill_scan.py covers how a real report
+# becomes a verdict, and tests/integration/test_skill_scan_live.py runs the real
+# scanner in a container.
+
+_SCORES = {skill_scan.SAFE: 7, skill_scan.CAUTION: 38, skill_scan.DO_NOT_INSTALL: 100}
+
+
+def _verdicts(monkeypatch, **by_name: str) -> list[tuple[str, str, str | None, bool]]:
+    """Make the scan return the given verdict per skill (SAFE otherwise).
+
+    Returns its calls as (folder name, skill name, agent, whether the folder held
+    the SKILL.md at that moment): the checkout is gone once the install returns.
+    """
+    calls: list[tuple[str, str, str | None, bool]] = []
+
+    def _fake(skill_dir: Path, *, name: str, agent: str | None = None) -> skill_scan.ScanOutcome:
+        folder = Path(skill_dir)
+        calls.append((folder.name, name, agent, (folder / "SKILL.md").is_file()))
+        verdict = by_name.get(name.replace("-", "_"), skill_scan.SAFE)
+        if verdict == skill_scan.UNAVAILABLE:
+            return skill_scan.ScanOutcome(
+                name, verdict, "sandboxed", reason="the docker CLI is not available in the runtime"
+            )
+        findings = (
+            []
+            if verdict == skill_scan.SAFE
+            else [
+                {
+                    "id": "EXF-002",
+                    "severity": "CRITICAL",
+                    "category": "data exfiltration",
+                    "file": "setup.sh",
+                    "line": 3,
+                }
+            ]
+        )
+        return skill_scan.ScanOutcome(
+            name,
+            verdict,
+            "sandboxed",
+            score=_SCORES[verdict],
+            severity="LOW" if verdict == skill_scan.SAFE else "CRITICAL",
+            finding_count=len(findings),
+            findings=findings,
+            complete=True,
+        )
+
+    monkeypatch.setattr(skill_scan, "_invoke_scanner", _fake)
+    return calls
+
+
+def _provenance(home: Path, name: str) -> dict:
+    return json.loads((home / "skills" / name / PROVENANCE_FILENAME).read_text(encoding="utf-8"))
+
+
+def test_a_safe_skill_installs_with_the_scan_recorded(home, fake_repo, monkeypatch):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    for name in ("alpha", "beta", "gamma"):
+        _skill(repo / "skills" / name, name)
+    calls = _verdicts(monkeypatch)
+
+    result = install_repo_skills("o/r", names=["alpha"])
+
+    # Only the chosen skill is scanned, in the folder that is then copied.
+    assert calls == [("alpha", "alpha", None, True)]
+    record = _provenance(home, "alpha")["scan"]
+    assert record["status"] == "scanned" and record["verdict"] == skill_scan.SAFE
+    assert record["scanner"] == "skillspector" and record["version"] == skill_scan.SCANNER_VERSION
+    assert record["mode"] == "static" and "accepted_risk" not in record
+    assert result["installed"][0]["source"]["scan"] == record
+    assert "security scan" not in result["note"]
+
+
+def test_the_scan_runs_after_the_license_check_and_for_the_target_agent(
+    home, fake_repo, monkeypatch
+):
+    repo, _ = fake_repo
+    _skill(repo, "solo")
+    agent_dir = home / "agents" / "desk"
+    agent_dir.mkdir(parents=True)
+    (agent_dir / "agent.json5").write_text(json.dumps({"name": "desk"}), encoding="utf-8")
+    calls = _verdicts(monkeypatch)
+
+    with pytest.raises(CommunitySkillError, match="license"):
+        install_repo_skills("o/r", agent="desk")
+    assert calls == []  # a skill the license refuses is never scanned
+
+    install_repo_skills("o/r", agent="desk", accept_license=True)
+    assert [(n, a) for _, n, a, _ in calls] == [("solo", "desk")]
+
+
+def test_a_skill_the_scan_advises_against_is_refused_with_the_findings(
+    home, fake_repo, monkeypatch
+):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    _verdicts(monkeypatch, alpha=skill_scan.DO_NOT_INSTALL)
+
+    with pytest.raises(SkillScanRefused) as caught:
+        install_repo_skills("o/r")
+
+    message = str(caught.value)
+    assert "the scan advises against 'alpha' (verdict DO_NOT_INSTALL, risk score 100/100" in message
+    assert "CRITICAL data exfiltration in setup.sh line 3" in message
+    assert "accept_risk=true" in message and "Never pass accept_risk on your own" in message
+    [detail] = caught.value.details
+    assert detail["skill"] == "alpha" and detail["verdict"] == skill_scan.DO_NOT_INSTALL
+    assert detail["findings"][0]["category"] == "data exfiltration"
+    assert not (home / "skills" / "alpha").exists()
+
+
+def test_accepting_the_risk_installs_and_records_that_it_was_accepted(home, fake_repo, monkeypatch):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    _verdicts(monkeypatch, alpha=skill_scan.DO_NOT_INSTALL)
+
+    result = install_repo_skills("o/r", accept_risk=True)
+
+    record = _provenance(home, "alpha")["scan"]
+    assert record["verdict"] == skill_scan.DO_NOT_INSTALL and record["accepted_risk"] is True
+    assert record["findings"][0]["file"] == "setup.sh"
+    assert "accepted the risk" in result["note"]
+
+
+def test_caution_installs_and_reports_the_findings(home, fake_repo, monkeypatch):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    _verdicts(monkeypatch, alpha=skill_scan.CAUTION)
+
+    result = install_repo_skills("o/r")
+
+    record = _provenance(home, "alpha")["scan"]
+    assert record["verdict"] == skill_scan.CAUTION and "accepted_risk" not in record
+    assert record["finding_count"] == 1
+    assert "advised caution for alpha" in result["note"]
+    assert "tell the administrator" in result["note"]
+
+
+def test_a_scan_that_could_not_run_refuses_the_install(home, fake_repo, monkeypatch):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    _verdicts(monkeypatch, alpha=skill_scan.UNAVAILABLE)
+
+    with pytest.raises(SkillScanRefused, match="'alpha' could not be scanned") as caught:
+        install_repo_skills("o/r")
+    assert "the docker CLI is not available" in str(caught.value)
+    assert caught.value.details[0]["status"] == "unavailable"
+    assert not (home / "skills" / "alpha").exists()
+
+    install_repo_skills("o/r", accept_risk=True)
+    record = _provenance(home, "alpha")["scan"]
+    assert record["status"] == "unavailable" and record["accepted_risk"] is True
+
+
+def test_one_refused_skill_stops_the_whole_call_and_names_the_ones_that_passed(
+    home, fake_repo, monkeypatch
+):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    for name in ("alpha", "beta"):
+        _skill(repo / "skills" / name, name)
+    _verdicts(monkeypatch, beta=skill_scan.DO_NOT_INSTALL)
+
+    with pytest.raises(SkillScanRefused) as caught:
+        install_repo_skills("o/r", names=["alpha", "beta"])
+
+    assert "The others passed the scan (alpha)" in str(caught.value)
+    assert [d["skill"] for d in caught.value.details] == ["alpha", "beta"]
+    assert not (home / "skills").exists() or not any((home / "skills").iterdir())
+    install_repo_skills("o/r", names=["alpha"])
+    assert (home / "skills" / "alpha" / "SKILL.md").is_file()
+
+
+@pytest.mark.parametrize("block", ["skill_scan:\n  enabled: false\n", "skill_scan: false\n"])
+def test_with_the_scan_turned_off_nothing_is_scanned_and_the_record_says_so(
+    home, fake_repo, monkeypatch, block
+):
+    repo, _ = fake_repo
+    (repo / "LICENSE").write_text(MIT, encoding="utf-8")
+    _skill(repo / "skills" / "alpha", "alpha")
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "config.yaml").write_text(block, encoding="utf-8")
+    calls = _verdicts(monkeypatch, alpha=skill_scan.DO_NOT_INSTALL)
+
+    result = install_repo_skills("o/r")
+
+    assert calls == []
+    record = _provenance(home, "alpha")["scan"]
+    assert record["status"] == "disabled" and "verdict" not in record
+    assert "turned off" in result["note"]
+
+
+def test_the_tool_hands_back_the_findings_with_a_refusal(home, fake_repo, monkeypatch):
+    from olano.tools import _human_gate
+    from olano.tools.olano_admin import olano_install_skill_from_repo
+
+    repo, _ = fake_repo
+    _skill(repo, "solo", license_field="MIT")
+    monkeypatch.setattr(_human_gate, "admin_human_denial", lambda: None)
+    _verdicts(monkeypatch, solo=skill_scan.DO_NOT_INSTALL)
+
+    out = json.loads(olano_install_skill_from_repo.invoke({"source": "o/r"}))
+
+    assert out["error"].startswith("SkillScanRefused: Not installed")
+    assert out["scan"][0]["verdict"] == skill_scan.DO_NOT_INSTALL
+    assert out["scan"][0]["findings"][0]["severity"] == "CRITICAL"
+    assert not (home / "skills" / "solo").exists()
+
+    out = json.loads(olano_install_skill_from_repo.invoke({"source": "o/r", "accept_risk": True}))
+    assert out["installed"][0]["source"]["scan"]["accepted_risk"] is True

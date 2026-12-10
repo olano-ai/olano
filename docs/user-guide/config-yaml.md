@@ -442,8 +442,10 @@ it, with timings, token counts and credits, grouped by conversation. Off by
 default. Langfuse runs outside this deployment (Langfuse Cloud or your own
 server); nothing extra is installed here.
 
-This block is the one exception to the AgentFather rule above: an agent cannot
-change it, because it decides whether conversations leave this deployment. An
+This block is one of two exceptions to the AgentFather rule above (the other
+is [`skill_scan:`](#skill_scan-checking-community-skills-before-they-install)):
+an agent cannot change it, because it decides whether conversations leave this
+deployment. An
 admin changes it in the dashboard. The Langfuse keys never go in this file:
 they are kept in the vault, hidden from agents and from the Vault page, and
 saved through the Observability settings. If no keys are saved there, the
@@ -478,6 +480,30 @@ Thumbs up and down on a traced reply in the chat are sent as a `user_feedback`
 score on that reply's trace (see [Chat → Rating a reply](dashboard/chat.md#rating-a-reply));
 the comment only when `capture` is `full`. The votes themselves are kept on the
 deployment whether or not tracing is on.
+
+## `skill_scan:`, checking community skills before they install
+
+Whether a skill installed from a public GitHub repository (see
+[Agents → Reading a skill](dashboard/agents.md#reading-a-skill)) is scanned for
+security problems before it is copied. On by default. The scan reads the
+skill's files without running them and calls no AI model; on a managed
+deployment it runs in a throwaway container with no network access. Read at
+every install, so a change applies to the next one. There is no dashboard form:
+edit the file.
+
+This block is the other exception to the AgentFather rule above: an agent
+cannot change it, because the scan guards what agents themselves will run.
+AgentFather shows the current value and reports a request to change it as
+ignored.
+
+```yaml
+skill_scan:
+  enabled: false
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Scan every community skill before it installs. `false` installs them unscanned, and each one records that it was not scanned. `skill_scan: false` on its own also turns the scan off. A value that cannot be read as true or false keeps it on. |
 
 ## `context_window:` — compaction and oversized tool results
 
