@@ -72,6 +72,7 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `importer` | Moving an assistant from OpenClaw: the owner attaches a zip of a made-up OpenClaw home to AgentFather's chat; the built-in `olano-import` planner shows a plan, the plan's steps run through the admin tools after a yes, and the moved agent answers a test question from its own moved notes while its bot token goes in through the secure form | Pebblewick Pottery, a small pottery studio with evening classes | not uploaded yet |
 | `scrapling` | Reading competitors' pages: Scrapling, an open-source scraper, is added in the agent's MCP tab from a JSON entry that runs it with uvx, only two of its seventeen tools are switched on, and the agent compares four shops' yarn prices, reading a script-built page again in a real browser and leaving out a line one page hides for AI assistants | Ravelstone Yarns, a small online yarn shop | not uploaded yet |
 | `hindsight` | Memory in a server you run: Hindsight, an open-source memory server, runs in Docker on the same machine and is added in the agent's MCP tab as one memory bank with three of its thirty-six tools switched on; the agent's own memory writers are off, its MEMORY.md stays empty, and a new chat with no history still knows what a member said in an earlier one | Larkspur Bouldering, a climbing gym front desk | not uploaded yet |
+| `kokoro` | A voice made on your machine: Kokoro-FastAPI runs in Docker on the same machine, Config, Speech sets text-to-speech to Custom (self-hosted) with its local URL and no API key, the play button reads a real sample through it, and the agent turns tomorrow's trip notes into a spoken briefing saved as an Ogg voice note in its workspace, shown in the chat with a player | Wrackline Sea Kayaks, a sea kayak trip desk | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -224,6 +225,14 @@ files and the chart are.
   `retain` call reaches the bank and waits until Hindsight has processed it; the new chat's reply
   lists only observations the real `recall` returned that name the member, and the take stops if
   there are none.
+- `kokoro` runs a real Kokoro-FastAPI v0.10.0 server during the take (the
+  `ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0` image, about 5 GB, on 127.0.0.1:8880 with
+  `HF_HUB_OFFLINE=1`, removed when the take ends). No key and no outside call: the model is in the
+  image. Before recording, the team saves the speech settings through the dashboard's own config
+  API. The play button in Config, Speech makes a real speech call, and the agent's
+  `text_to_speech` call is the real tool with a workspace-relative output path; the reply is
+  written only after the tool reports the saved file, and the take stops if the tool is not
+  bound for the agent.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.
