@@ -17,6 +17,8 @@ fields in [`agent.json5`](../agent-json5.md) and [`config.yaml`](../config-yaml.
   for access to an agent.
 - [MCP servers](mcp-servers.md): giving an agent external tools, with or
   without a sign-in.
+- [Coding agents](coding-agents.md): handing a programming job to OpenCode,
+  which works on a project folder inside the agent's sandbox.
 - [Webhooks](webhooks.md): letting outside systems trigger an agent.
 - [Pages, sites and web apps](pages.md): publishing reports, npm-built apps and
   small web apps with their own server, behind a password you set.

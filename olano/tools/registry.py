@@ -177,6 +177,8 @@ _TOOLKITS: dict[str, str] = {
     # Integration platforms / sandboxed code execution
     "composio": "olano.tools.composio_tools",
     "e2b": "olano.tools.e2b_tools",
+    # Coding agents over ACP (OpenCode) in the agent's own sandbox
+    "coding_agents": "olano.tools.coding_agent_tools",
     # Olano self-management (AgentFather) — manage agents, tools, MCP,
     # skills, config, and logs from inside an agent.
     "olano_admin": "olano.tools.olano_admin",

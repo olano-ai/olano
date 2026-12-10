@@ -1,0 +1,941 @@
+"""Coding agents over ACP: hand a coding task to OpenCode inside the agent's sandbox.
+
+Olano has always been an ACP *server* (editors drive Olano agents). This
+toolkit is the client side: an Olano agent starts a coding agent that speaks
+the Agent Client Protocol (https://agentclientprotocol.com), gives it a task
+and a folder, and reads back what it did. One call is one ACP session:
+``initialize`` → ``session/new`` (or ``session/load`` to continue) →
+``session/prompt``, then the process ends.
+
+Where it runs follows the same rule as every other command an agent starts
+(``tools/_sandbox_exec``): inside the agent's live sandbox when it has one
+(``docker exec -i`` through ``OlanoDockerBackend.exec_argv``, so the coding
+agent sees the workspace at the same host paths the Olano agent does), on the
+host only under the open posture, and nowhere on a managed box with no live
+sandbox.
+
+Oversight is deliberate and narrow:
+
+* ``coding_agent_run`` is a mutating, high-risk tool with ``requires_hitl``,
+  exactly like ``node_run``: the person approves the run (task, folder, model)
+  under the agent's normal approval rules.
+* Olano never answers the coding agent's own permission prompts on the
+  person's behalf. Every ``session/request_permission`` is refused, and the
+  result lists what was refused, so the person can decide what to do next.
+  What the coding agent may do *without* asking is its own default, inside the
+  sandbox and the folder it was given.
+
+Credentials: only the provider key the chosen model needs is passed to the
+coding agent (resolved per agent with ``get_credential``), under the name the
+coding agent reads. The managed gateway key is never passed: it is a reserved
+runtime secret and a coding agent outside the runtime would spend credits with
+no metering (the same reason ``shell_guard`` strips it from agent shells).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any, cast
+
+from langchain_core.tools import tool
+
+from olano.security.tool_metadata import tool_metadata
+from olano.tools._toolkit import make_toolkit_api
+
+logger = logging.getLogger(__name__)
+
+#: Longest task text sent to a coding agent.
+MAX_TASK_CHARS = 20_000
+#: Longest reply quoted back to the model; the transcript keeps everything.
+MAX_REPLY_CHARS = 6_000
+#: Most steps listed in the result.
+MAX_STEPS_LISTED = 40
+#: Most events kept in the saved transcript.
+MAX_EVENTS_SAVED = 4_000
+#: How long starting the agent (download, initialize, new session) may take.
+STARTUP_TIMEOUT_S = 180.0
+#: Largest single protocol line accepted from the agent (a file read can be big).
+STREAM_LIMIT = 16 * 1024 * 1024
+#: File headers in an apply_patch style patch (OpenCode's edit tool).
+_PATCH_FILE = re.compile(r"^\*\*\* (?:Update|Add|Delete) File: (.+)$", re.MULTILINE)
+#: Environment the docker CLI itself needs on the host (never forwarded inward).
+_DOCKER_CLI_ENV = (
+    "DOCKER_HOST",
+    "DOCKER_CONFIG",
+    "DOCKER_CONTEXT",
+    "DOCKER_CERT_PATH",
+    "DOCKER_TLS_VERIFY",
+)
+#: The agent's own to-do list tools: bookkeeping, not work, so not listed as steps.
+_PLANNING_TOOLS = frozenset({"todowrite", "todoread"})
+#: Environment variable every process of one sandbox run inherits, so the run
+#: can be found and stopped afterwards (see ``_reap_sandbox_run``).
+_RUN_MARKER = "OLANO_CODING_RUN"
+
+
+@dataclass(frozen=True)
+class ProviderKey:
+    """How a model provider's key reaches the coding agent.
+
+    ``target`` is the variable the coding agent reads; ``sources`` are the
+    names Olano looks the value up under (agent env, then vault, then the
+    process environment), first hit wins.
+    """
+
+    target: str
+    sources: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CodingAgentSpec:
+    """One ACP coding agent Olano knows how to start."""
+
+    id: str
+    name: str
+    binary: str
+    args: tuple[str, ...]
+    npm_package: str
+    version: str
+    homepage: str
+    #: ACP session config option that selects the model, if the agent has one.
+    model_option: str | None = None
+    #: ACP session config option that selects the mode, and Olano's two modes
+    #: mapped onto the agent's own mode ids.
+    mode_option: str | None = None
+    modes: dict[str, str] = field(default_factory=dict)
+    #: provider prefix of a ``provider/model`` id → where its key comes from.
+    providers: dict[str, ProviderKey] = field(default_factory=dict)
+    #: Olano provider id (``provider:model``) → this agent's provider prefix.
+    olano_providers: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def npx_args(self) -> tuple[str, ...]:
+        """``npx`` arguments that run the pinned release without a global install."""
+        return ("-y", f"{self.npm_package}@{self.version}", *self.args)
+
+
+OPENCODE = CodingAgentSpec(
+    id="opencode",
+    name="OpenCode",
+    binary="opencode",
+    args=("acp",),
+    npm_package="opencode-ai",
+    version="1.19.6",
+    homepage="https://opencode.ai",
+    model_option="model",
+    mode_option="mode",
+    modes={"build": "build", "plan": "plan"},
+    providers={
+        "openai": ProviderKey("OPENAI_API_KEY", ("OPENAI_API_KEY",)),
+        "anthropic": ProviderKey("ANTHROPIC_API_KEY", ("ANTHROPIC_API_KEY",)),
+        "google": ProviderKey(
+            "GOOGLE_GENERATIVE_AI_API_KEY",
+            ("GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        ),
+        "openrouter": ProviderKey("OPENROUTER_API_KEY", ("OPENROUTER_API_KEY",)),
+        "xai": ProviderKey("XAI_API_KEY", ("XAI_API_KEY",)),
+        "mistral": ProviderKey("MISTRAL_API_KEY", ("MISTRAL_API_KEY",)),
+        "groq": ProviderKey("GROQ_API_KEY", ("GROQ_API_KEY",)),
+        "deepseek": ProviderKey("DEEPSEEK_API_KEY", ("DEEPSEEK_API_KEY",)),
+    },
+    olano_providers={
+        "openai": "openai",
+        "anthropic": "anthropic",
+        "google_genai": "google",
+        "openrouter": "openrouter",
+        "xai": "xai",
+        "mistralai": "mistral",
+        "groq": "groq",
+        "deepseek": "deepseek",
+    },
+)
+
+CODING_AGENTS: dict[str, CodingAgentSpec] = {OPENCODE.id: OPENCODE}
+
+
+# ── where the run happens ────────────────────────────────────────────────────
+
+
+def _agent_name() -> str:
+    from olano.tools.talk_to import current_agent
+
+    return current_agent.get() or "agent"
+
+
+def _workspace_root(agent: str) -> Path:
+    from olano.core.mcp_setup import _agent_workspace_root
+
+    return Path(_agent_workspace_root(agent))
+
+
+@dataclass
+class Lane:
+    """Where the coding agent process runs: ``sandbox`` or ``host``."""
+
+    kind: str
+    backend: Any = None
+
+
+def resolve_lane(agent: str) -> tuple[Lane | None, str]:
+    """The lane for ``agent``'s coding runs, or ``(None, reason)`` when there is none."""
+    from olano.tools import _sandbox_exec
+
+    backend = _sandbox_exec._live_sandbox_for(agent)
+    if backend is not None:
+        if not callable(getattr(backend, "exec_argv", None)):
+            return None, (
+                "[refused] This agent's sandbox type cannot host a coding agent "
+                "(it needs Olano's Docker sandbox)."
+            )
+        return Lane("sandbox", backend), ""
+    if _sandbox_exec._host_execution_forbidden():
+        return None, "[refused] " + _sandbox_exec.HOST_EXECUTION_REFUSED
+    return Lane("host"), ""
+
+
+def _host_env() -> dict[str, str]:
+    """The host-lane child environment: platform secrets stripped, shims on PATH."""
+    from olano.backends.interpreter_shims import with_interpreter_shims
+    from olano.security.shell_guard import sanitized_shell_env
+
+    return dict(with_interpreter_shims(sanitized_shell_env()))
+
+
+def _resolve_inside(root: Path, raw: str) -> Path | None:
+    """Resolve ``raw`` against ``root`` and require it to stay inside."""
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    try:
+        resolved = candidate.resolve()
+        root_resolved = root.resolve()
+    except OSError:
+        return None
+    if resolved != root_resolved and root_resolved not in resolved.parents:
+        return None
+    return resolved
+
+
+def resolve_workdir(root: Path, raw: str) -> tuple[Path | None, str]:
+    """The folder a run works in, or ``(None, reason)``.
+
+    It must exist, be a directory inside the workspace, and not be the
+    workspace root or the workspace's own state folder: the root holds the
+    agent's memory and identity files, which a coding agent has no business
+    rewriting.
+    """
+    from olano.config.workspace import WORKSPACE_STATE_DIRNAME
+
+    if not raw or not raw.strip():
+        return None, "[refused] Give a folder to work in, for example projects/my-site."
+    path = _resolve_inside(root, raw.strip())
+    if path is None:
+        return None, f"[refused] {raw!r} is outside this agent's workspace."
+    root_resolved = root.resolve()
+    if path == root_resolved:
+        return None, (
+            "[refused] Pick a project folder inside the workspace (for example "
+            "projects/my-site). The workspace root holds the agent's own memory "
+            "and configuration."
+        )
+    state = (root_resolved / WORKSPACE_STATE_DIRNAME).resolve()
+    if path == state or state in path.parents:
+        return None, "[refused] The workspace's internal state folder is not a project."
+    if not path.is_dir():
+        return None, f"[refused] {raw!r} is not a folder in the workspace. Create it first."
+    return path, ""
+
+
+# ── model and credentials ────────────────────────────────────────────────────
+
+
+def default_model(spec: CodingAgentSpec, agent: str) -> str:
+    """The Olano agent's own model in the coding agent's spelling, or ``""``.
+
+    ``openai:gpt-6-luna`` becomes ``openai/gpt-6-luna``. Managed ``olano:*``
+    tiers have no equivalent: the coding agent cannot use the managed gateway.
+    """
+    try:
+        from olano.config.loader import load_agent_config
+
+        model = str(load_agent_config(agent).model or "")
+    except Exception:
+        return ""
+    provider, _, name = model.partition(":")
+    mapped = spec.olano_providers.get(provider)
+    if not mapped or not name:
+        return ""
+    return f"{mapped}/{name}"
+
+
+def provider_env(spec: CodingAgentSpec, model: str) -> tuple[dict[str, str], str]:
+    """The one key the chosen model needs, as ``{target_name: value}``.
+
+    Returns ``({}, reason)`` when the provider is unknown to this coding agent
+    or no key is set for it.
+    """
+    from olano.tools._credentials import get_credential
+
+    provider = model.partition("/")[0]
+    key = spec.providers.get(provider)
+    if key is None:
+        known = ", ".join(sorted(spec.providers))
+        return {}, (
+            f"[refused] {spec.name} through Olano supports these model providers: "
+            f"{known}. {model!r} is not one of them."
+        )
+    for source in key.sources:
+        value = get_credential(source)
+        if value:
+            return {key.target: str(value)}, ""
+    return {}, (
+        f"[missing-credentials] {model} needs {key.sources[0]} in this agent's "
+        "variables or the vault. Ask the owner to add it (a magic link can collect it)."
+    )
+
+
+# ── the ACP client ───────────────────────────────────────────────────────────
+
+
+@dataclass
+class Step:
+    """One tool call the coding agent made."""
+
+    title: str = ""
+    kind: str = ""
+    status: str = ""
+    paths: list[str] = field(default_factory=list)
+    detail: str = ""
+
+
+class RunRecorder:
+    """The ACP ``Client`` side: records updates and refuses every permission prompt."""
+
+    def __init__(self, workdir: Path) -> None:
+        self.workdir = workdir
+        self.events: list[dict[str, Any]] = []
+        self.dropped_events = 0
+        self.segments: list[str] = [""]
+        self.steps: dict[str, Step] = {}
+        self.order: list[str] = []
+        self.refused: list[str] = []
+        self.plan: list[dict[str, Any]] = []
+        self.usage: dict[str, Any] = {}
+
+    def reset(self) -> None:
+        """Forget everything recorded so far (a loaded session replays its history)."""
+        self.events = []
+        self.dropped_events = 0
+        self.segments = [""]
+        self.steps = {}
+        self.order = []
+        self.refused = []
+        self.plan = []
+        self.usage = {}
+
+    def _keep(self, record: dict[str, Any]) -> None:
+        if len(self.events) < MAX_EVENTS_SAVED:
+            self.events.append(record)
+        else:
+            self.dropped_events += 1
+
+    def _rel(self, raw: str) -> str:
+        """``raw`` relative to the project folder (a relative path is already from it)."""
+        path = Path(raw)
+        if not path.is_absolute():
+            path = self.workdir / path
+        try:
+            return str(path.resolve().relative_to(self.workdir.resolve()))
+        except (OSError, ValueError):
+            return raw
+
+    async def request_permission(
+        self, session_id: str, tool_call: Any, options: list[Any], **kwargs: Any
+    ) -> Any:
+        from acp.schema import AllowedOutcome, DeniedOutcome, RequestPermissionResponse
+
+        title = str(getattr(tool_call, "title", "") or "an action")
+        self.refused.append(title)
+        self._keep({"permissionRequest": title, "refused": True})
+        reject = next(
+            (o for o in options if str(getattr(o, "kind", "")).startswith("reject")), None
+        )
+        if reject is None:
+            return RequestPermissionResponse(outcome=DeniedOutcome())
+        return RequestPermissionResponse(outcome=AllowedOutcome(option_id=reject.option_id))
+
+    async def session_update(self, session_id: str, update: Any, **kwargs: Any) -> None:
+        data = update.model_dump(mode="json", exclude_none=True, by_alias=True)
+        self._keep(data)
+        kind = data.get("sessionUpdate")
+        if kind == "agent_message_chunk":
+            content = data.get("content") or {}
+            if content.get("type") == "text":
+                self.segments[-1] += str(content.get("text") or "")
+        elif kind in ("tool_call", "tool_call_update"):
+            self._on_tool(data, started=kind == "tool_call")
+        elif kind == "plan":
+            self.plan = list(data.get("entries") or [])
+        elif kind == "usage_update":
+            self.usage = {k: v for k, v in data.items() if k != "sessionUpdate"}
+
+    def _on_tool(self, data: dict[str, Any], *, started: bool) -> None:
+        call_id = str(data.get("toolCallId") or "")
+        if not call_id:
+            return
+        step = self.steps.get(call_id)
+        if step is None:
+            step = Step()
+            self.steps[call_id] = step
+            self.order.append(call_id)
+            if self.segments[-1].strip():
+                self.segments.append("")
+        if data.get("title") and not step.title:
+            # Keep the first title (the tool's own name): agents overwrite it
+            # with the step's result text once it completes.
+            lines = str(data["title"]).strip().splitlines()
+            step.title = lines[0][:80] if lines else ""
+        if data.get("kind"):
+            step.kind = str(data["kind"])
+        if data.get("status"):
+            step.status = str(data["status"])
+        for loc in data.get("locations") or []:
+            path = loc.get("path") if isinstance(loc, dict) else None
+            if path:
+                rel = self._rel(str(path))
+                if rel not in step.paths:
+                    step.paths.append(rel)
+        raw = data.get("rawInput")
+        if isinstance(raw, dict):
+            detail = self._input_detail(raw)
+            if detail:
+                step.detail = detail
+
+    def _input_detail(self, raw: dict[str, Any]) -> str:
+        """The most telling part of a step's input: its command, files or query."""
+        command = raw.get("command") or raw.get("cmd")
+        if command:
+            return str(command if isinstance(command, str) else shlex.join(command))
+        files = _PATCH_FILE.findall(str(raw.get("patchText") or raw.get("patch") or ""))
+        for key in ("filePath", "file_path"):
+            if raw.get(key):
+                files.append(str(raw[key]))
+        if files:
+            return ", ".join(dict.fromkeys(self._rel(f.strip()) for f in files))
+        for key in ("pattern", "query", "url"):
+            if raw.get(key):
+                return str(raw[key])
+        if raw.get("path"):  # a folder listing: the least telling input, so last
+            folder = self._rel(str(raw["path"]).strip())
+            return "the project folder" if folder in (".", "./", "") else folder
+        return ""
+
+    @property
+    def reply(self) -> str:
+        """What the coding agent said last (its answer after its final step)."""
+        for segment in reversed(self.segments):
+            if segment.strip():
+                return segment.strip()
+        return ""
+
+    def step_lines(self) -> list[str]:
+        lines = []
+        for call_id in self.order:
+            step = self.steps[call_id]
+            if step.title.strip().lower() in _PLANNING_TOOLS:
+                continue
+            label = step.kind or "step"
+            what = step.detail or (", ".join(step.paths) if step.paths else step.title)
+            line = f"{label}: {what}" if what else label
+            if step.status and step.status != "completed":
+                line += f" ({step.status})"
+            lines.append(line)
+        return lines
+
+
+@dataclass
+class RunOutcome:
+    """Everything a finished run reports."""
+
+    stop_reason: str
+    session_id: str
+    elapsed_s: float
+    recorder: RunRecorder
+    model: str
+    mode: str
+    lane: str
+    changes: str = ""
+    error: str = ""
+    stderr_tail: str = ""
+    transcript: str = ""
+
+
+def _launch_argv(
+    spec: CodingAgentSpec, lane: Lane, workdir: Path, env_names: list[str], marker: str = ""
+) -> list[str]:
+    """argv that starts ``spec`` in ``workdir`` on ``lane``.
+
+    In the sandbox, ``marker`` is exported into the agent's environment so every
+    process of the run inherits it and ``_reap_sandbox_run`` can find them.
+    """
+    if lane.kind == "sandbox":
+        probe = lane.backend.run(f"command -v {shlex.quote(spec.binary)}", timeout=20)
+        if int(getattr(probe, "returncode", 1)) == 0:
+            inner = shlex.join([spec.binary, *spec.args])
+        else:
+            inner = shlex.join(["npx", *spec.npx_args])
+        tag = f"export {_RUN_MARKER}={shlex.quote(marker)} && " if marker else ""
+        argv = list(
+            lane.backend.exec_argv(
+                f"cd {shlex.quote(str(workdir))} && {tag}exec {inner}", interactive=True
+            )
+        )
+        # `-e NAME` (no value) makes the docker CLI copy NAME from its own
+        # environment into the exec: the key never appears on a command line.
+        for name in env_names:
+            argv[2:2] = ["-e", name]
+        return argv
+    env_path = _host_env().get("PATH")
+    found = shutil.which(spec.binary, path=env_path)
+    if found:
+        return [found, *spec.args]
+    npx = shutil.which("npx", path=env_path)
+    if not npx:
+        raise FileNotFoundError(
+            f"{spec.name} is not installed and npx is not available to fetch it. "
+            f"Install Node.js, then npm install -g {spec.npm_package}@{spec.version}."
+        )
+    return [npx, *spec.npx_args]
+
+
+def _child_env(lane: Lane, keys: dict[str, str]) -> dict[str, str]:
+    if lane.kind == "sandbox":
+        env = {k: os.environ[k] for k in _DOCKER_CLI_ENV if os.environ.get(k)}
+        env.update(keys)
+        return env
+    env = _host_env()
+    env.update(keys)
+    return env
+
+
+def _reap_sandbox_run(lane: Lane, marker: str) -> None:
+    """Stop every process one sandbox run left behind.
+
+    ``docker exec`` forwards no signal: when the exec's client on the host goes
+    away, the process it started keeps running in the persistent sandbox, and
+    an idle coding agent with its language servers holds hundreds of megabytes.
+    Every process of the run (the agent, the shells and servers it started)
+    inherits ``_RUN_MARKER``, so this finds them by their environment, asks
+    them to stop, and kills whatever is still there a second later.
+    """
+    needle = shlex.quote(f"{_RUN_MARKER}={marker}")
+    find = (
+        "for p in /proc/[0-9]*; do "
+        f"tr '\\000' '\\n' < \"$p/environ\" 2>/dev/null | grep -qx {needle} "
+        '&& echo "${p#/proc/}"; done'
+    )
+    script = (
+        f'pids=$({find}); [ -n "$pids" ] || exit 0; kill -TERM $pids 2>/dev/null; sleep 1; '
+        f'pids=$({find}); [ -n "$pids" ] && kill -KILL $pids 2>/dev/null; exit 0'
+    )
+    try:
+        lane.backend.run(script, timeout=30)
+    except Exception:  # never fail a finished run over the clean-up
+        logger.warning("coding agent: could not stop the run's processes", exc_info=True)
+
+
+def _git_changes(lane: Lane, workdir: Path) -> str:
+    """``git status --short`` and ``git diff --stat`` for a git folder, else ``""``."""
+    script = (
+        "git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 3; "
+        "git status --short; echo ---; git diff --stat"
+    )
+    try:
+        if lane.kind == "sandbox":
+            res = lane.backend.run(f"cd {shlex.quote(str(workdir))} && {script}", timeout=30)
+            out, rc = str(res.stdout), int(res.returncode)
+        else:
+            proc = subprocess.run(
+                ["sh", "-c", script],
+                cwd=str(workdir),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=_host_env(),
+            )
+            out, rc = proc.stdout, proc.returncode
+    except Exception:
+        return ""
+    if rc != 0:
+        return ""
+    status, _, stat = out.partition("---")
+    status, stat = status.strip(), stat.strip()
+    if not status:
+        return "No uncommitted changes in the folder."
+    return (status + ("\n" + stat if stat else ""))[:3000]
+
+
+async def run_coding_agent(
+    spec: CodingAgentSpec,
+    *,
+    lane: Lane,
+    workdir: Path,
+    task: str,
+    model: str,
+    mode: str,
+    keys: dict[str, str],
+    timeout_s: float,
+    resume_session_id: str = "",
+    argv: list[str] | None = None,
+) -> RunOutcome:
+    """Run one ACP session to its end and return what happened.
+
+    ``argv`` overrides the launch command (tests run a local fake agent).
+    """
+    from acp import spawn_agent_process
+    from acp.schema import (
+        ClientCapabilities,
+        FileSystemCapabilities,
+        Implementation,
+        TextContentBlock,
+    )
+
+    recorder = RunRecorder(workdir)
+    started = time.monotonic()
+    session_id = resume_session_id
+    stop_reason = ""
+    error = ""
+    stderr_tail = ""
+    env = _child_env(lane, keys)
+    marker = uuid.uuid4().hex if lane.kind == "sandbox" and not argv else ""
+    with tempfile.TemporaryFile(mode="w+b") as errlog:
+        try:
+            command: list[str] = (
+                argv
+                if argv
+                else await asyncio.to_thread(
+                    _launch_argv, spec, lane, workdir, sorted(keys), marker
+                )
+            )
+            async with spawn_agent_process(
+                cast(Any, recorder),
+                command[0],
+                *command[1:],
+                env=env,
+                cwd=str(workdir) if lane.kind == "host" else None,
+                transport_kwargs={"stderr": errlog.fileno(), "limit": STREAM_LIMIT},
+            ) as (conn, _process):
+
+                async def _start() -> str:
+                    await conn.initialize(
+                        protocol_version=1,
+                        client_capabilities=ClientCapabilities(
+                            fs=FileSystemCapabilities(read_text_file=False, write_text_file=False),
+                            terminal=False,
+                        ),
+                        client_info=Implementation(name="olano", version=_olano_version()),
+                    )
+                    if resume_session_id:
+                        await conn.load_session(
+                            cwd=str(workdir), session_id=resume_session_id, mcp_servers=[]
+                        )
+                        recorder.reset()
+                        return resume_session_id
+                    session = await conn.new_session(cwd=str(workdir), mcp_servers=[])
+                    return str(session.session_id)
+
+                session_id = await asyncio.wait_for(_start(), timeout=STARTUP_TIMEOUT_S)
+                if model and spec.model_option:
+                    await asyncio.wait_for(
+                        conn.set_config_option(
+                            config_id=spec.model_option, session_id=session_id, value=model
+                        ),
+                        timeout=30,
+                    )
+                agent_mode = spec.modes.get(mode)
+                if agent_mode and spec.mode_option:
+                    await asyncio.wait_for(
+                        conn.set_config_option(
+                            config_id=spec.mode_option, session_id=session_id, value=agent_mode
+                        ),
+                        timeout=30,
+                    )
+                try:
+                    response = await asyncio.wait_for(
+                        conn.prompt(session_id=session_id, prompt=[TextContentBlock(text=task)]),
+                        timeout=timeout_s,
+                    )
+                    stop_reason = str(response.stop_reason)
+                except TimeoutError:
+                    stop_reason = "timeout"
+                    with contextlib.suppress(Exception):
+                        await asyncio.wait_for(conn.cancel(session_id=session_id), timeout=5)
+        except TimeoutError:
+            error = "The coding agent did not start in time."
+        except FileNotFoundError as exc:
+            error = str(exc)
+        except Exception as exc:  # protocol or process failure
+            error = f"{type(exc).__name__}: {exc}"[:600]
+        finally:
+            if marker:
+                await asyncio.to_thread(_reap_sandbox_run, lane, marker)
+        if error or stop_reason in ("", "refusal"):
+            errlog.seek(0)
+            stderr_tail = errlog.read()[-2000:].decode("utf-8", errors="replace").strip()
+    changes = await asyncio.to_thread(_git_changes, lane, workdir) if not error else ""
+    return RunOutcome(
+        stop_reason=stop_reason or ("error" if error else "unknown"),
+        session_id=session_id,
+        elapsed_s=time.monotonic() - started,
+        recorder=recorder,
+        model=model,
+        mode=mode,
+        lane=lane.kind,
+        changes=changes,
+        error=error,
+        stderr_tail=stderr_tail,
+    )
+
+
+def _olano_version() -> str:
+    try:
+        from importlib.metadata import version
+
+        return version("olano")
+    except Exception:
+        return "dev"
+
+
+def save_transcript(
+    root: Path, agent: str, spec: CodingAgentSpec, task: str, workdir: Path, outcome: RunOutcome
+) -> str:
+    """Write the run's full record under the workspace state folder; return its path."""
+    from olano.config.workspace import WORKSPACE_STATE_DIRNAME
+    from olano.tools._sandbox_exec import handoff_to_sandbox, missing_parents
+
+    now = datetime.now(UTC)
+    folder = root / WORKSPACE_STATE_DIRNAME / "coding-agents" / now.strftime("%Y-%m-%d")
+    path = folder / f"{now.strftime('%H%M%S')}-{spec.id}.json"
+    created = missing_parents(path)
+    folder.mkdir(parents=True, exist_ok=True)
+    record = {
+        "agent": spec.id,
+        "agent_version": spec.version,
+        "model": outcome.model,
+        "mode": outcome.mode,
+        "lane": outcome.lane,
+        "task": task,
+        "workdir": str(workdir),
+        "finished_at": now.isoformat(),
+        "elapsed_s": round(outcome.elapsed_s, 1),
+        "stop_reason": outcome.stop_reason,
+        "session_id": outcome.session_id,
+        "error": outcome.error,
+        "refused_permission_requests": outcome.recorder.refused,
+        "usage": outcome.recorder.usage,
+        "plan": outcome.recorder.plan,
+        "reply": outcome.recorder.reply,
+        "steps": outcome.recorder.step_lines(),
+        "changes": outcome.changes,
+        "events": outcome.recorder.events,
+        "events_dropped": outcome.recorder.dropped_events,
+    }
+    path.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
+    with contextlib.suppress(Exception):
+        handoff_to_sandbox(path, created=created, agent=agent)
+    return str(path)
+
+
+def format_outcome(spec: CodingAgentSpec, outcome: RunOutcome) -> str:
+    """The tool result the Olano agent reads."""
+    rec = outcome.recorder
+    if outcome.error:
+        lines = [f"[tool-error] {spec.name} did not finish: {outcome.error}"]
+        if outcome.stderr_tail:
+            lines += ["", "Its last output:", outcome.stderr_tail]
+        return "\n".join(lines)
+    head = (
+        f"{spec.name} finished ({outcome.stop_reason}) in {outcome.elapsed_s:.0f}s"
+        f" · model {outcome.model or 'its default'} · mode {outcome.mode}"
+        f" · ran in the {'sandbox' if outcome.lane == 'sandbox' else 'host shell'}"
+    )
+    lines = [head, f"Session: {outcome.session_id} (pass it as resume_session_id to continue)"]
+    if outcome.stop_reason == "timeout":
+        lines.append("It was stopped at the time limit; its work so far is kept in the folder.")
+    reply = rec.reply
+    if len(reply) > MAX_REPLY_CHARS:
+        reply = reply[:MAX_REPLY_CHARS] + "\n[... reply truncated; the transcript has all of it]"
+    lines += ["", "Its reply:", reply or "(no reply text)"]
+    steps = rec.step_lines()
+    if steps:
+        shown = steps[:MAX_STEPS_LISTED]
+        lines += ["", f"What it did ({len(steps)} steps):", *[f"- {s}" for s in shown]]
+        if len(steps) > len(shown):
+            lines.append(f"- ... and {len(steps) - len(shown)} more")
+    if outcome.changes:
+        lines += ["", "Changes in the folder (git):", outcome.changes]
+    if rec.refused:
+        lines += [
+            "",
+            "It asked for permission and Olano refused (Olano never approves on the owner's behalf):",
+            *[f"- {t}" for t in rec.refused],
+        ]
+    if rec.usage:
+        lines += ["", f"Usage: {json.dumps(rec.usage, ensure_ascii=False)[:300]}"]
+    if outcome.transcript:
+        lines += ["", f"Full transcript: {outcome.transcript}"]
+    return "\n".join(lines)
+
+
+# ── tools ────────────────────────────────────────────────────────────────────
+
+
+@tool_metadata(capability="read_only", risk="low", requires_hitl=False)
+@tool
+def coding_agent_list() -> str:
+    """List the coding agents this agent can hand work to, and what each needs.
+
+    Shows where they would run (this agent's sandbox or the host shell), whether
+    each is already installed there (otherwise it is fetched with npx on first
+    use), the model it would use by default and which provider key that needs.
+    Never shows key values.
+    """
+    agent = _agent_name()
+    lane, reason = resolve_lane(agent)
+    lines = []
+    if lane is None:
+        lines.append(reason)
+    else:
+        where = (
+            "this agent's sandbox" if lane.kind == "sandbox" else "the host shell (open posture)"
+        )
+        lines.append(f"Coding agents run in {where}.")
+    for spec in CODING_AGENTS.values():
+        lines.append("")
+        lines.append(f"{spec.id}: {spec.name} {spec.version} ({spec.homepage})")
+        if lane is not None:
+            installed = False
+            try:
+                if lane.kind == "sandbox":
+                    res = lane.backend.run(f"command -v {shlex.quote(spec.binary)}", timeout=20)
+                    installed = int(getattr(res, "returncode", 1)) == 0
+                else:
+                    installed = bool(shutil.which(spec.binary, path=_host_env().get("PATH")))
+            except Exception:
+                installed = False
+            lines.append(
+                "  installed"
+                if installed
+                else f"  not installed: fetched with npx ({spec.npm_package}@{spec.version}) on first use"
+            )
+        model = default_model(spec, agent)
+        if model:
+            _keys, missing = provider_env(spec, model)
+            lines.append(f"  default model: {model} (your own model)")
+            lines.append("  key: available" if not missing else f"  key: {missing}")
+        else:
+            lines.append(
+                "  default model: none. Your model has no direct equivalent, so pass model "
+                "as provider/model (for example openai/gpt-6-luna) with that provider's key set."
+            )
+        lines.append(f"  model providers: {', '.join(sorted(spec.providers))}")
+        lines.append("  modes: build (edits files, runs commands in the folder), plan (read-only)")
+    return "\n".join(lines)
+
+
+@tool_metadata(capability="mutating", risk="high", requires_hitl=True)
+@tool
+async def coding_agent_run(
+    task: Annotated[
+        str,
+        "The coding task in plain words. Say how to check the work, e.g. 'then run the tests'.",
+    ],
+    workdir: Annotated[
+        str,
+        "Project folder inside your workspace to work in, e.g. 'projects/shop' (absolute or relative).",
+    ],
+    agent: Annotated[str, "Which coding agent. 'opencode' is the one available now."] = "opencode",
+    model: Annotated[
+        str,
+        "Model as provider/model, e.g. 'openai/gpt-6-luna'. Empty = your own model when its provider is supported.",
+    ] = "",
+    mode: Annotated[
+        str, "'build' lets it edit files and run commands in the folder; 'plan' is read-only."
+    ] = "build",
+    timeout_minutes: Annotated[int, "Stop the run after this many minutes (1 to 60)."] = 20,
+    resume_session_id: Annotated[
+        str, "Continue an earlier session (the Session line of a previous result)."
+    ] = "",
+) -> str:
+    """Hand a coding task to a coding agent (OpenCode) working on a folder in your workspace.
+
+    It runs in your sandbox, does the task with its own tools (read, edit, run
+    commands, run tests), and returns its reply, the steps it took, the files it
+    changed (when the folder is a git repository) and a transcript path. Any
+    permission it asks for is refused and listed: tell the owner, never decide
+    for them. Use mode='plan' for questions and reviews that must not change
+    files. Continue a conversation with resume_session_id.
+    """
+    spec = CODING_AGENTS.get((agent or "opencode").strip().lower())
+    if spec is None:
+        return f"[refused] Unknown coding agent {agent!r}. Available: {', '.join(CODING_AGENTS)}."
+    if mode not in ("build", "plan"):
+        return "[refused] mode must be 'build' or 'plan'."
+    task = (task or "").strip()
+    if not task:
+        return "[refused] Give the coding agent a task."
+    if len(task) > MAX_TASK_CHARS:
+        return f"[refused] The task is longer than {MAX_TASK_CHARS} characters; shorten it."
+    name = _agent_name()
+    lane, reason = resolve_lane(name)
+    if lane is None:
+        return reason
+    root = _workspace_root(name)
+    folder, reason = resolve_workdir(root, workdir)
+    if folder is None:
+        return reason
+    chosen = (model or "").strip() or default_model(spec, name)
+    if not chosen:
+        return (
+            "[refused] Pass model as provider/model (for example openai/gpt-6-luna). This "
+            f"agent's own model has no direct {spec.name} equivalent."
+        )
+    keys, reason = provider_env(spec, chosen)
+    if reason:
+        return reason
+    minutes = max(1, min(int(timeout_minutes or 20), 60))
+    outcome = await run_coding_agent(
+        spec,
+        lane=lane,
+        workdir=folder,
+        task=task,
+        model=chosen,
+        mode=mode,
+        keys=keys,
+        timeout_s=minutes * 60.0,
+        resume_session_id=(resume_session_id or "").strip(),
+    )
+    try:
+        outcome.transcript = await asyncio.to_thread(
+            save_transcript, root, name, spec, task, folder, outcome
+        )
+    except Exception:
+        logger.warning("coding_agent_run: could not save the transcript", exc_info=True)
+    return format_outcome(spec, outcome)
+
+
+get_tools, get_tool = make_toolkit_api(globals())

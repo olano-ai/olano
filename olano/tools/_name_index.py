@@ -174,6 +174,8 @@ NAME_INDEX: dict[str, str] = {
     "chats_find": "olano.tools.chat_directory_tools",
     "chats_find_user": "olano.tools.chat_directory_tools",
     "chats_list": "olano.tools.chat_directory_tools",
+    "coding_agent_list": "olano.tools.coding_agent_tools",
+    "coding_agent_run": "olano.tools.coding_agent_tools",
     "coinbase_cancel_order": "olano.tools.coinbase_tools",
     "coinbase_get_candles": "olano.tools.coinbase_tools",
     "coinbase_get_price": "olano.tools.coinbase_tools",

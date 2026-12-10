@@ -1125,6 +1125,43 @@ BUNDLE_REQUIREMENTS: dict[str, Requirements] = {
         "env_vars": [_ev("E2B_API_KEY", doc_url="https://e2b.dev/dashboard")],
         "packages": ["e2b-code-interpreter"],
     },
+    "coding_agents": {
+        # OpenCode runs on the key of the provider its model belongs to, so each
+        # key is optional on its own: one matching the chosen model is enough.
+        # Olano credits never pay for it (the gateway key is never handed over).
+        "env_vars": [
+            _ev(
+                "OPENAI_API_KEY",
+                optional=True,
+                doc_url="https://platform.openai.com/api-keys",
+                guidance="For openai/* models in OpenCode.",
+            ),
+            _ev(
+                "ANTHROPIC_API_KEY",
+                optional=True,
+                doc_url="https://console.anthropic.com/settings/keys",
+                guidance="For anthropic/* models in OpenCode.",
+            ),
+            _ev(
+                "GEMINI_API_KEY",
+                optional=True,
+                doc_url="https://aistudio.google.com/apikey",
+                guidance="For google/* models in OpenCode (GOOGLE_API_KEY works too).",
+            ),
+            _ev(
+                "OPENROUTER_API_KEY",
+                optional=True,
+                doc_url="https://openrouter.ai/keys",
+                guidance="For openrouter/* models in OpenCode.",
+            ),
+        ],
+        "guidance": (
+            "OpenCode needs the API key of the provider its model runs on, set in "
+            "the vault; Olano credits do not cover it. It runs in the agent's "
+            "sandbox and is fetched there with npx on first use, so the sandbox "
+            "needs to reach the npm registry and the model provider."
+        ),
+    },
     "composio": {
         "env_vars": [_ev("COMPOSIO_API_KEY", doc_url="https://app.composio.dev/settings")],
     },

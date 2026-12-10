@@ -155,6 +155,7 @@ nav:
       - Multi-user: feature-guides/multi-user.md
       - Subscriptions and monetization: feature-guides/subscriptions-and-monetization.md
       - MCP servers: feature-guides/mcp-servers.md
+      - Coding agents: feature-guides/coding-agents.md
       - Browser control: feature-guides/browser.md
       - Webhooks: feature-guides/webhooks.md
       - Pages, sites and web apps: feature-guides/pages.md
