@@ -1,6 +1,7 @@
 // The opencode video: the coding_agents toolkit. An Olano agent hands a programming job to
 // OpenCode (anomalyco/opencode, MIT, third-party, not part of Olano) over the Agent Client
-// Protocol, inside the agent's own sandbox, after the owner approves the run. Both runs are the
+// Protocol, inside the agent's own sandbox, after the owner approves the run (Folio is Supervised,
+// where a coding run asks first, as a shell command does). Both runs are the
 // product's own coding_agent_run, executed for real during the take in a real Olano Docker
 // sandbox with the real OpenCode release and a real model; Folio's replies are built from what
 // came back (teams/opencode.py). Team: Quillfeather Books. Needs Docker, network and a key.
@@ -11,7 +12,7 @@ export const keyboardWords = ['Members', 'Now'];
 export const captions = [
   { eyebrow: 'OpenCode', h1: 'A coding agent<br>for your agent', p: 'Open source, in your Olano sandbox.' },
   { eyebrow: 'Ask', h1: 'Say what is<br>broken', p: 'Plain words, one folder.' },
-  { eyebrow: 'Approve', h1: 'Nothing runs<br>until you say so', p: 'Task, folder and model, up front.' },
+  { eyebrow: 'Supervised', h1: 'Nothing runs<br>until you say so', p: 'Task, folder and model, up front.' },
   { eyebrow: 'Result', h1: 'What it read,<br>changed and ran', p: 'Every step, and the tests.' },
   { eyebrow: 'Follow up', h1: 'Same session,<br>next job', p: 'It still knows the fix.' },
   { eyebrow: 'Files', h1: 'Real files in<br>your workspace', p: 'Open them, review them.' },
@@ -19,7 +20,7 @@ export const captions = [
 export const voice = [
   'Your Olano agent can now hand a programming job to OpenCode, the open source coding agent. It runs inside the agent\'s own sandbox.',
   'Tell your agent what is wrong, in plain words. Members lose their discount at exactly thirty.',
-  'Every run waits for you. You see the task, the folder and the model before anything starts.',
+  'Folio is in Supervised mode, so every run waits for you. You see the task, the folder and the model first.',
   'OpenCode finds the cause, fixes it and runs the tests. Your agent reports every step and every file it changed.',
   'Ask for more in the same session. It adds a test, so the bug cannot come back.',
   'The changes are real files in the workspace, ready for you to review.',

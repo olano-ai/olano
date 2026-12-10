@@ -18,6 +18,11 @@ What is real in the take:
   network behind the recording machine's outbound proxy, because the published sandbox image is
   private there. The proxy settings reach the sandbox's commands the way the product gives a
   sandbox its egress proxy (``_recording_proxy_env``).
+- **The approval.** Folio runs under *Supervised* (``security: {profile: "safe"}``), where a
+  coding run asks like a shell command does. The card is raised only when the product's own
+  policy, read from Folio's agent.json5, says the call waits for a person (``_ask``); under the
+  default *Trusted* profile a run starts at once, and the take stops instead of showing a card
+  the product would not show.
 - **The runs.** Both ``coding_agent_run`` calls are the product's own tool, run for real after
   the approval card is accepted: OpenCode is fetched with npx inside the container (pinned
   release), works on the folder with the ``openai/gpt-6-luna`` model on the recording machine's
@@ -185,9 +190,22 @@ def _test_args(ctx: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ask(ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    """The approval the runtime raises for this call (``coding_agent_run`` needs approval)."""
-    from olano.core.runner import _classify_interrupt_action_risk
+    """The approval the runtime raises for this call, when Folio's settings make it ask.
 
+    ``coding_agent_run`` is approved like a shell command: it waits for a person under the
+    Supervised and Locked-down profiles, with "Ask before shell commands", or when set to always
+    ask. Folio is Supervised (see TEAM). If the product's policy, read from the agent.json5 the
+    take seeded, would not ask, the take stops here rather than show a card that would not appear.
+    """
+    from olano.config.loader import load_agent_config
+    from olano.core.runner import _classify_interrupt_action_risk
+    from olano.security.hitl_policy import resolve_approval_set
+
+    if "coding_agent_run" not in resolve_approval_set(load_agent_config(ctx["agent"])):
+        raise RuntimeError(
+            f"{ctx['agent']}'s settings do not make coding_agent_run ask for approval, so the "
+            "product would not show this card. Give the agent a security profile that asks."
+        )
     _ensure_project(ctx["agent"])
     _ensure_sandbox(ctx["agent"])
     action: dict[str, Any] = {"name": "coding_agent_run", "args": dict(ctx["args"])}
@@ -267,6 +285,8 @@ TEAM = {
             "description": "Runs the web shop: orders, stock and the shop's code.",
             "title": "Web shop",
             "manager": None,
+            # Supervised: a coding run waits for the owner's approval (see _ask).
+            "security": {"profile": "safe"},
         },
     ],
     "files": {

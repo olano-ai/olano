@@ -278,10 +278,14 @@ def build_gateway(team: dict[str, Any]) -> Any:
 
     runners: dict[str, Any] = {}
     for spec in team["agents"]:
+        # A team may give an agent a security block (its approval profile), so a scripted
+        # step can ask the product's own policy whether the call would wait for a person.
+        security = {"security": spec["security"]} if spec.get("security") else {}
         cfg = AgentConfig(
             name=spec["name"],
             model=spec.get("model", "olano:pro"),
             backend=FilesystemBackendConfig(root_dir="workspace"),
+            **security,
         )
         cfg.emoji = spec.get("emoji")
         cfg.description = spec.get("description", "")
@@ -344,6 +348,8 @@ def seed_home(team: dict[str, Any], gateway: Any, home: Path, runtime_url: str) 
         }
         if spec.get("display_name"):
             entry["display_name"] = spec["display_name"]
+        if spec.get("security"):
+            entry["security"] = spec["security"]
         cfg_path = home / "agents" / name / "agent.json5"
         cfg_path.parent.mkdir(parents=True, exist_ok=True)
         cfg_path.write_text(json.dumps(entry, indent=2, ensure_ascii=False), encoding="utf-8")
