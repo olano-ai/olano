@@ -452,10 +452,10 @@ def test_openclaw_channels_mcp_and_secrets(openclaw_home, tmp_path):
     assert servers["clock"]["transport"] == "stdio"
     assert "https://old.example/mcp" not in servers
 
-    names = {s["name"] for s in plan["secrets"]}
+    names = {s["name"] for s in plan["credentials_to_enter"]}
     assert {"TELEGRAM_BOT_TOKEN", "AIRTABLE_TOKEN", "STRIPE_API_KEY", "OPENAI_API_KEY"} <= names
     # A value both agents use is asked for once, for all of them.
-    stripe = [s for s in plan["secrets"] if s["name"] == "STRIPE_API_KEY"]
+    stripe = [s for s in plan["credentials_to_enter"] if s["name"] == "STRIPE_API_KEY"]
     assert len(stripe) == 1 and "agent" not in stripe[0]
     # anthropic is connected here, so its key is not asked for again.
     assert not any(a["args"].get("provider") == "anthropic" for a in plan["after"] if a["args"])
@@ -1061,7 +1061,7 @@ def test_hermes_channels_mcp_and_secrets(hermes_home, tmp_path):
     }
     assert any("/home/user" in w for w in plan["warnings"])
 
-    names = {s["name"] for s in plan["secrets"]}
+    names = {s["name"] for s in plan["credentials_to_enter"]}
     assert {"TELEGRAM_BOT_TOKEN", "WEATHER_API_KEY", "GITHUB_PERSONAL_ACCESS_TOKEN"} <= names
     # The OpenRouter key is not asked for again: that provider is connected.
     assert "OPENROUTER_API_KEY" not in names

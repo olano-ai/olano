@@ -1516,7 +1516,7 @@ class Planner:
         self.only = {s.strip() for s in (args.only or "").split(",") if s.strip()}
         self.warnings: list[str] = []
         self.not_imported: list[str] = []
-        self.secrets: list[dict[str, Any]] = []
+        self.credential_names: list[dict[str, Any]] = []
         self.redactions: list[dict[str, Any]] = []
         self.agents: list[dict[str, Any]] = []
         self.after: list[dict[str, Any]] = []
@@ -1536,10 +1536,10 @@ class Planner:
 
     # ----------------------------------------------------------- helpers
 
-    def secret(self, name: str, why: str, *, agent: str = "", provider: str = "") -> None:
+    def need_credential(self, name: str, why: str, *, agent: str = "", provider: str = "") -> None:
         if provider and provider in self.connected:
             return  # that provider is already set up here: nothing to enter again
-        for s in self.secrets:
+        for s in self.credential_names:
             if s["name"] == name and s.get("agent", "") == agent:
                 if why not in s["why"]:
                     s["why"] += f"; {why}"
@@ -1549,7 +1549,7 @@ class Planner:
             entry["agent"] = agent
         if provider:
             entry["provider"] = provider
-        self.secrets.append(entry)
+        self.credential_names.append(entry)
 
     def choose_name(self, source_id: str, desired: str, fallback: str) -> str:
         if source_id in self.renames:
@@ -1616,9 +1616,9 @@ class Planner:
                 with contextlib.suppress(ImportProblem):
                     names = sorted(k for k, v in read_env_names(tree, rel).items() if v is None)
             for name in names:
-                self.secret(name, f"set in '{rel}' (not copied)", agent=agent["name"])
+                self.need_credential(name, f"set in '{rel}' (not copied)", agent=agent["name"])
             if not names:
-                self.secret(
+                self.need_credential(
                     _base(rel), f"credential file '{rel}' (not copied)", agent=agent["name"]
                 )
             return
@@ -1642,7 +1642,9 @@ class Planner:
         for rel in tree.walk(skill_dir):
             sub = rel[len(skill_dir) + 1 :] if skill_dir else rel
             if SECRET_FILE_RE.search(sub):
-                self.secret(_base(sub), f"credential file in skill '{folder}'", agent=agent["name"])
+                self.need_credential(
+                    _base(sub), f"credential file in skill '{folder}'", agent=agent["name"]
+                )
                 continue
             if tree.files[rel] > MAX_READ:
                 self.not_imported.append(f"{rel}: too large to carry with the skill")
@@ -1817,7 +1819,7 @@ class Planner:
         for name_, _ in sorted(env_names.items()):
             if SECRET_KEY_RE.search(name_) or name_.endswith("_KEY"):
                 provider = ENV_PROVIDER_HINTS.get(name_)
-                self.secret(
+                self.need_credential(
                     name_,
                     "model provider key" if provider else "set in the OpenClaw environment",
                     agent="" if provider else target,
@@ -1832,7 +1834,7 @@ class Planner:
             if provider == "openai-codex" or (provider == "openai" and "oauth" in mode):
                 self._codex_after()
             elif provider in PROVIDER_KEYS:
-                self.secret(
+                self.need_credential(
                     PROVIDER_KEYS[provider],
                     f"model provider ({profile}, {mode or 'api key'})",
                     provider=provider,
@@ -1846,7 +1848,9 @@ class Planner:
                     "pick one of the connected models on the Providers page"
                 )
             if meta.get("apiKey") and olano in PROVIDER_KEYS:
-                self.secret(PROVIDER_KEYS[olano], f"model provider '{pid}'", provider=olano)
+                self.need_credential(
+                    PROVIDER_KEYS[olano], f"model provider '{pid}'", provider=olano
+                )
         creds = tree.walk(_join(home, "credentials"))
         if creds:
             self.not_imported.append(
@@ -2040,9 +2044,11 @@ class Planner:
                 continue
             self.stage_skill(tree, agent, skill_dir, _base(skill_dir), "OpenClaw")
             for env_name in _dict(cfg.get("env")):
-                self.secret(env_name, f"used by the skill '{skill_name}'", agent=agent["name"])
+                self.need_credential(
+                    env_name, f"used by the skill '{skill_name}'", agent=agent["name"]
+                )
             if cfg.get("apiKey"):
-                self.secret(
+                self.need_credential(
                     f"{slugify(skill_name).upper().replace('-', '_')}_API_KEY",
                     f"API key of the skill '{skill_name}'",
                     agent=agent["name"],
@@ -2255,7 +2261,9 @@ class Planner:
             self.not_imported.append(f"MCP server '{name}': neither a command nor a URL")
             return
         for vault_name in needs:
-            self.secret(vault_name, f"used by the MCP server '{name}'", agent=agent["name"])
+            self.need_credential(
+                vault_name, f"used by the MCP server '{name}'", agent=agent["name"]
+            )
         for what in needs_by_hand:
             self.warnings.append(
                 f"MCP server '{name}' had {what}; it was removed. Enter the key again after "
@@ -2273,25 +2281,27 @@ class Planner:
         for cid, cfg in (channels or {}).items() if isinstance(channels, dict) else []:
             if not isinstance(cfg, dict) or cfg.get("enabled") is False:
                 continue
-            secrets = sorted(
+            secret_key_names = sorted(
                 k for k, v in cfg.items() if SECRET_KEY_RE.search(k) and isinstance(v, str) and v
             )
             allow = _list(cfg.get("allowFrom"))
-            self._add_channel(agent, str(cid).lower(), [str(a) for a in allow], secrets, cfg)
+            self._add_channel(
+                agent, str(cid).lower(), [str(a) for a in allow], secret_key_names, cfg
+            )
 
     def _add_channel(
         self,
         agent: dict[str, Any],
         cid: str,
         allow: list[str],
-        secret_keys: list[str],
+        secret_key_names: list[str],
         cfg: dict[str, Any] | None = None,
     ) -> None:
         mapping = CHANNELS.get(cid)
         if mapping is None:
             self.not_imported.append(f"Channel '{cid}': Olano has no connector for it")
             return
-        olano_type, how, tokens = mapping
+        olano_type, how, token_names = mapping
         allow = [a for a in allow if a and a != "*"]
         item: dict[str, Any] = {"type": olano_type, "source": cid, "how": how, "allow": allow}
         if how == "token":
@@ -2299,13 +2309,15 @@ class Planner:
             if allow and olano_type in ALLOW_LIST_CHANNELS:
                 entry["allowed_users"] = [int(a) if a.isdigit() else a for a in allow]
             agent["channels"].append(entry)
-            for token in tokens:
-                self.secret(token, f"{cid} bot for {agent['name']}", agent=agent["name"])
+            for token_name in token_names:
+                self.need_credential(
+                    token_name, f"{cid} bot for {agent['name']}", agent=agent["name"]
+                )
                 self.after.append(
                     {
                         "tool": "magic_link_request_secret",
                         "args": {
-                            "name": token,
+                            "name": token_name,
                             "agent": agent["name"],
                             "reason": f"Connects {agent['name']} to {cid.title()}.",
                         },
@@ -2320,7 +2332,7 @@ class Planner:
                     "why": f"pair {cid.title()} again by QR code",
                 }
             )
-        item["secret_keys"] = secret_keys
+        item["secret_key_names"] = secret_key_names
         agent["channel_notes"].append(item)
 
     def _codex_after(self) -> None:
@@ -2475,7 +2487,7 @@ class Planner:
             platform = HERMES_ENV_PLATFORMS.get(prefix)
             if not platform or "_" not in key:
                 continue
-            plat = platforms.setdefault(platform, {"allow": [], "keys": [], "on": False})
+            plat = platforms.setdefault(platform, {"allow": [], "key_names": [], "on": False})
             if key.endswith("_ALLOWED_USERS"):
                 plat["allow"] = [v.strip() for v in (value or "").split(",") if v.strip()]
             elif key.endswith("_HOME_CHANNEL"):
@@ -2483,7 +2495,7 @@ class Planner:
             elif key.endswith("_ENABLED"):
                 plat["on"] = plat["on"] or str(value).lower() in ("1", "true", "yes", "on")
             else:
-                plat["keys"].append(key)
+                plat["key_names"].append(key)
                 plat["on"] = True
         shared_allow = [
             v.strip() for v in (env.get("GATEWAY_ALLOWED_USERS") or "").split(",") if v.strip()
@@ -2491,13 +2503,13 @@ class Planner:
         for platform, plat in sorted(platforms.items()):
             if plat["on"]:
                 allow = plat["allow"] or shared_allow
-                self._add_channel(agent, platform, allow, sorted(plat["keys"]))
+                self._add_channel(agent, platform, allow, sorted(plat["key_names"]))
         for key in sorted(env):
             provider_hint = ENV_PROVIDER_HINTS.get(key)
             if provider_hint:
-                self.secret(key, "model provider key", provider=provider_hint)
+                self.need_credential(key, "model provider key", provider=provider_hint)
             elif SECRET_KEY_RE.search(key) and key.split("_", 1)[0] not in HERMES_ENV_PLATFORMS:
-                self.secret(key, f"set in the Hermes environment ({profile})", agent=name)
+                self.need_credential(key, f"set in the Hermes environment ({profile})", agent=name)
         if tree.is_file(_join(home, "auth.json")):
             self.not_imported.append(
                 f"auth.json ({profile}): saved sign-ins are never copied; sign in again"
@@ -2671,20 +2683,20 @@ class Planner:
             add("olano_start_agent", {"name": name}, f"start {name} with everything in place")
         return steps
 
-    def _merge_shared_secrets(self) -> None:
+    def _merge_shared_credential_names(self) -> None:
         """Ask once for a value several agents use: it goes in for all of them.
 
         Channel tokens stay per agent, since two agents on Telegram are two
         bots with two tokens. Provider keys are already deployment-wide.
         """
-        tokens = {t for _, _, names in CHANNELS.values() for t in names}
+        token_names = {t for _, _, names in CHANNELS.values() for t in names}
         groups: dict[str, list[dict[str, Any]]] = {}
-        for entry in self.secrets:
-            if not entry.get("provider") and entry["name"] not in tokens:
+        for entry in self.credential_names:
+            if not entry.get("provider") and entry["name"] not in token_names:
                 groups.setdefault(entry["name"], []).append(entry)
         merged: list[dict[str, Any]] = []
         done: set[str] = set()
-        for entry in self.secrets:
+        for entry in self.credential_names:
             group = groups.get(entry["name"])
             if not group or len(group) == 1:
                 merged.append(entry)
@@ -2694,7 +2706,7 @@ class Planner:
             done.add(entry["name"])
             whys = _dedupe([w for e in group for w in e["why"].split("; ")])
             merged.append({"name": entry["name"], "why": "; ".join(whys) + "; one value for all"})
-        self.secrets = merged
+        self.credential_names = merged
 
     def finish(self, export: Path, kind: str, tree: Tree) -> dict[str, Any]:
         source = "OpenClaw" if kind == "openclaw" else "Hermes Agent"
@@ -2712,8 +2724,8 @@ class Planner:
                             "why": f"sign in to the MCP server {item['name']}",
                         }
                     )
-        self._merge_shared_secrets()
-        for s in self.secrets:
+        self._merge_shared_credential_names()
+        for s in self.credential_names:
             if s.get("provider") and s["provider"] in self.connected:
                 continue
             if s.get("provider"):
@@ -2759,7 +2771,7 @@ class Planner:
             "steps": self.steps(),
             "after": self.after,
             "finish": self.closing(export),
-            "secrets": self.secrets,
+            "credentials_to_enter": self.credential_names,
             "not_imported": _dedupe(self.not_imported),
             "warnings": _dedupe(self.warnings),
             "redactions": self.redactions,
@@ -3082,12 +3094,12 @@ def render_markdown(plan: dict[str, Any], export_name: str) -> str:
                 "dashboard": "connect it again on the agent's Connectors tab",
             }[ch["how"]]
             needs = ""
-            if ch["how"] == "dashboard" and ch.get("secret_keys"):
-                needs = f", it used {', '.join(ch['secret_keys'])}"
+            if ch["how"] == "dashboard" and ch.get("secret_key_names"):
+                needs = f", it used {', '.join(ch['secret_key_names'])}"
             out.append(f"- Channel: {ch['source']} ({how}{allow}{needs})")
-    if plan["secrets"]:
+    if plan["credentials_to_enter"]:
         out += ["", "## Secrets to enter again (never copied)", ""]
-        for s in plan["secrets"]:
+        for s in plan["credentials_to_enter"]:
             who = f" for {s['agent']}" if s.get("agent") else ""
             out.append(f"- {s['name']}{who}: {s['why']}")
     if plan["not_imported"]:
