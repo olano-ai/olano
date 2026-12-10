@@ -375,8 +375,8 @@ def register_pages_routes(app: Any) -> None:
         if not pages_registry.page_auth_configured(agent):
             return PlainTextResponse(
                 "This page is locked: the owner has not set a viewer password "
-                f"for agent '{agent}' yet (dashboard Agent → Pages, or "
-                "olano pages set-password --agent " + agent + ").",
+                f"for agent '{agent}' yet (in the dashboard: the agent's Pages "
+                "tab, Viewer password).",
                 status_code=503,
             )
         authorization = request.headers.get("Authorization", "")

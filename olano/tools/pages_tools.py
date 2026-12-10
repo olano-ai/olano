@@ -89,9 +89,9 @@ def _auth_note(agent: str) -> str:
         return "Viewer access: HTTP Basic Auth (password set by the owner for this agent)."
     return (
         "NOT SERVING YET: no viewer password is set for this agent, so the page "
-        "answers 503. Ask the human owner to set one in the dashboard (Agent → "
-        f"Pages) or run `olano pages set-password --agent {agent}` — agents "
-        "cannot set or see that password."
+        "answers 503. Ask the human owner to set one in the dashboard: this "
+        "agent's Pages tab, Viewer password. Agents cannot set or see that "
+        "password."
     )
 
 
