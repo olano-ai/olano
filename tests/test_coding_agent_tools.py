@@ -516,9 +516,16 @@ def test_install_script_puts_the_release_in_place_once(tmp_path):
     root = tmp_path / "tool layer" / "coding-agents"  # a space proves the quoting
     script = cat.sandbox_install_script(cat.OPENCODE, root=str(root))
     env = _install_env(tmp_path)
-    done = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True)
+    # Under umask 0, as docker exec runs it.
+    done = subprocess.run(
+        ["sh", "-c", f"umask 000\n{script}"], env=env, capture_output=True, text=True
+    )
     assert done.returncode == 0, done.stderr
     binary = Path(cat.sandbox_install_binary(cat.OPENCODE, root=str(root)))
+    writable_by_others = [
+        str(p) for p in (root, *root.rglob("*")) if not p.is_symlink() and p.stat().st_mode & 0o022
+    ]
+    assert writable_by_others == []
     assert binary == root / "opencode@1.19.6" / "bin" / "opencode"
     assert subprocess.run([str(binary), "acp"], capture_output=True, text=True).stdout == (
         "fake-opencode acp\n"

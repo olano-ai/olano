@@ -639,6 +639,9 @@ def sandbox_install_script(spec: CodingAgentSpec, root: str = SANDBOX_INSTALL_RO
         [
             f"[ -x {q(binary)} ] && exit 0",
             "set -e",
+            # docker exec runs commands under umask 0; every agent on the
+            # deployment runs this binary, so only its owner may change it.
+            "umask 022",
             f"mkdir -p {q(root)}",
             f"find {q(root)} -maxdepth 1 -name {q('.' + spec.id + '@*')}"
             f" -mmin +{_STALE_INSTALL_MINUTES} -exec rm -rf {{}} + 2>/dev/null || true",
