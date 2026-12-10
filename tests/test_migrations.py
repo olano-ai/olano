@@ -108,6 +108,25 @@ def test_visibility_migration_leaves_agent_files_alone(tmp_path: Path):
     assert AgentConfig.model_validate({"name": "worker"}).agent_visibility.mode == "none"
 
 
+def test_visibility_migration_records_its_id_and_touches_nothing(tmp_path: Path):
+    """What retiring means at boot: the ID stays registered, so a home that never
+    ran 0002 records it without touching a file, and a home that ran it never
+    calls it again."""
+    from olano.migrations import pending_migration_ids
+
+    mig = importlib.import_module("olano.migrations.0002_agent_visibility_default")
+    home = tmp_path / "home"
+    hand = home / "agents" / "worker" / "agent.json5"
+    hand.parent.mkdir(parents=True)
+    hand.write_text('{\n  // hand-written\n  name: "worker",\n}\n', encoding="utf-8")
+    before = hand.read_bytes()
+    others = [mid for mid in pending_migration_ids([]) if mid != mig.ID]
+
+    assert run_pending_migrations(home, others) == [mig.ID]  # never ran it: recorded
+    assert hand.read_bytes() == before
+    assert run_pending_migrations(home, [*others, mig.ID]) == []  # ran it: not called
+
+
 def test_visibility_migration_no_agents_dir_is_noop(tmp_path: Path):
     import importlib
 
