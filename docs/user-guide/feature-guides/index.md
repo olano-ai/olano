@@ -39,5 +39,8 @@ fields in [`agent.json5`](../agent-json5.md) and [`config.yaml`](../config-yaml.
 - [Budgets](budgets.md): token ceilings and spending warnings.
 - [Ask the agent](ask-the-agent.md): self-configuration, magic links and the
   AgentFather admin tools.
+- [Moving from OpenClaw or Hermes Agent](moving-from-openclaw-or-hermes.md):
+  bringing your assistants, their memory, skills and scheduled jobs over in one
+  conversation with AgentFather.
 - [Beyond the deployment, A2A and MCP](a2a-and-mcp.md): talking to outside
   agents, and letting outside platforms reach yours.

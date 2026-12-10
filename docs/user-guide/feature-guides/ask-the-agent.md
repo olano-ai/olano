@@ -123,7 +123,8 @@ card, and it narrates what you are approving. Ask it to:
 | Teammates and access | `olano_list_users`, `olano_get_user`, `olano_create_user` (an invite link, never a password), `olano_reset_user_password`, `olano_set_user_role`, `olano_update_user`, `olano_delete_user`, `olano_grant_agent_access`, `olano_revoke_agent_access`, `olano_access_overview` |
 | Diagnose | `olano_diagnose_agent`, `olano_runtime_status`, `olano_agent_status`, `olano_agent_activity`, `olano_agent_errors`, `olano_recent_errors`, `olano_tail_log`, `olano_list_sessions`, `olano_read_session`, `olano_mcp_status`, `olano_doctor` |
 | Deployment settings, disk, memory, updates | `olano_get_home_config`, `olano_update_home_config` (every `config.yaml` block); `olano_disk_report`, `olano_disk_monitor`, `olano_memory_report`, `olano_memory_monitor`; `olano_update` |
-| Another agent's files | `olano_list_agent_workspace`, `olano_read_agent_file`, `olano_write_agent_file`, `olano_run_agent_command` |
+| Another agent's files | `olano_list_agent_workspace`, `olano_read_agent_file`, `olano_write_agent_file` (writes text, or copies a file or folder from AgentFather's own workspace), `olano_run_agent_command` |
+| Move from OpenClaw or Hermes Agent | the `olano-import` skill reads an export you upload, shows the plan, and applies it with the tools above once you say yes (see [Moving from OpenClaw or Hermes Agent](moving-from-openclaw-or-hermes.md)) |
 | Try an agent out | `olano_test_agent` (send it a test message and see its reply and every tool it used; see below) |
 | Review any agent's Cortex | `olano_cortex_list`, `olano_cortex_view`, `olano_cortex_discard`, `olano_cortex_restore`, `olano_cortex_promote` (see below) |
 

@@ -120,6 +120,7 @@ from olano.admin.users import (
     update_user,
 )
 from olano.admin.workspace_files import (
+    copy_into_agent_workspace,
     list_agent_workspace,
     read_agent_workspace_file,
     write_agent_workspace_file,
@@ -135,6 +136,7 @@ __all__ = [
     "agent_status",
     "authorize_mcp_server",
     "cheapest_model",
+    "copy_into_agent_workspace",
     "cortex",
     "create_agent",
     "create_skill",
