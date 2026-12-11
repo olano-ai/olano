@@ -37,7 +37,7 @@ def _interpolate_env(value: Any) -> Any:
     """Replace ${VAR} placeholders with environment variable values."""
     if isinstance(value, str):
         return re.sub(
-            r"\$\{([^}]+)\}",
+            r"\$\{([^${}]+)\}",
             lambda m: os.environ.get(m.group(1), m.group(0)),
             value,
         )

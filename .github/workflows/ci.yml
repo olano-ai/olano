@@ -84,6 +84,11 @@ concurrency:
 env:
   UV_SYSTEM_PYTHON: 1
 
+# Least privilege for every job that does not ask for more: none of them write
+# to the repository. Jobs that read pull-request files declare their own block.
+permissions:
+  contents: read
+
 jobs:
   # Is this a pull request that changes nothing the jobs below read? The rule
   # is the push trigger's paths-ignore list, spelled as shell patterns: `*.md`

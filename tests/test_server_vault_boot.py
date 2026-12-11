@@ -225,7 +225,7 @@ def test_flag_unresolved_secrets_returns_paths() -> None:
 async def test_reboot_unresolved_restarts_booted_agents(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("LIONCLAW_HOME", str(tmp_path / "home"))
     server = RuntimeServer(agent_names=["kevin"])
-    server._agents_with_unresolved_secrets = {"kevin"}
+    server._agents_awaiting_vault_unlock = {"kevin"}
     server._runners = {"kevin": object()}  # booted
     seq: list[tuple[str, str]] = []
 
@@ -247,7 +247,7 @@ async def test_reboot_unresolved_restarts_booted_agents(monkeypatch, tmp_path: P
 async def test_reboot_skips_and_discards_unbooted_agents(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("LIONCLAW_HOME", str(tmp_path / "home"))
     server = RuntimeServer(agent_names=["ghost"])
-    server._agents_with_unresolved_secrets = {"ghost"}
+    server._agents_awaiting_vault_unlock = {"ghost"}
     server._runners = {}  # not booted
     called: list[str] = []
 
@@ -260,4 +260,4 @@ async def test_reboot_skips_and_discards_unbooted_agents(monkeypatch, tmp_path: 
 
     assert rebooted == []
     assert called == []
-    assert "ghost" not in server._agents_with_unresolved_secrets
+    assert "ghost" not in server._agents_awaiting_vault_unlock

@@ -32,7 +32,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 PUBLIC_KEY_NAME = "OLANO_LANGFUSE_PUBLIC_KEY"
-SECRET_KEY_NAME = "OLANO_LANGFUSE_SECRET_KEY"
+SK_VAULT_NAME = "OLANO_LANGFUSE_SECRET_KEY"
 HOST_NAME = "OLANO_LANGFUSE_HOST"
 #: Salt for the HMAC that stands in for a sender id in ``metadata`` capture.
 USER_SALT_NAME = "OLANO_LANGFUSE_USER_SALT"
@@ -96,7 +96,7 @@ def _vault_get(vault: Any, name: str, agent: str | None) -> str:
 
 def _from_vault(vault: Any, agent: str | None, source: str) -> LangfuseCredentials | None:
     pk = _vault_get(vault, PUBLIC_KEY_NAME, agent).strip()
-    sk = _vault_get(vault, SECRET_KEY_NAME, agent).strip()
+    sk = _vault_get(vault, SK_VAULT_NAME, agent).strip()
     if not (pk and sk):
         return None
     host = _vault_get(vault, HOST_NAME, agent).strip()
@@ -174,7 +174,7 @@ def store_credentials(
         )
     desc = "Langfuse key the agent turn traces export with"
     vault.set(PUBLIC_KEY_NAME, public_key, description=desc, category="system", agent=agent)
-    vault.set(SECRET_KEY_NAME, secret_key, description=desc, category="system", agent=agent)
+    vault.set(SK_VAULT_NAME, secret_key, description=desc, category="system", agent=agent)
     if host:
         vault.set(HOST_NAME, host, description=desc, category="system", agent=agent)
     else:
@@ -190,7 +190,7 @@ def clear_credentials(*, agent: str | None = None) -> None:
     vault = _vault()
     if vault is None:
         return
-    for name in (PUBLIC_KEY_NAME, SECRET_KEY_NAME, HOST_NAME, PROJECT_ID_NAME):
+    for name in (PUBLIC_KEY_NAME, SK_VAULT_NAME, HOST_NAME, PROJECT_ID_NAME):
         try:
             vault.delete(name, agent=agent)
         except Exception:

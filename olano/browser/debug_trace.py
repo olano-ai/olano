@@ -120,10 +120,19 @@ def set_cookies(header: str) -> list[dict[str, Any]]:
     return out
 
 
+def _is_challenge_url(url: str) -> bool:
+    """A Cloudflare challenge request: its own host, or a site's /cdn-cgi/ path."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.hostname == "challenges.cloudflare.com" or "/cdn-cgi/" in parts.path
+
+
 def _interesting(url: str, resource_type: str) -> bool:
     if resource_type == "document":
         return True
-    return "/cdn-cgi/" in url or "challenges.cloudflare.com" in url
+    return _is_challenge_url(url)
 
 
 class Trace:
@@ -494,7 +503,7 @@ def analyze(trace: dict[str, Any]) -> dict[str, Any]:
         e
         for e in events
         if e["kind"] == "request_failed"
-        and ("/cdn-cgi/" in e.get("url", "") or "challenges.cloudflare.com" in e.get("url", ""))
+        and _is_challenge_url(e.get("url", ""))
         and not _expected_failure(e)
     ]
     if failed:

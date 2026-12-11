@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import http.server
 import threading
+import urllib.parse
 import urllib.request
 
 import pytest
@@ -147,13 +148,24 @@ def _proxy_server(user: str, password: str):
                 self.end_headers()
                 return
             relayed.append(self.path)
+            # Relay to the loopback test site only, on a URL rebuilt from known parts.
+            target = urllib.parse.urlsplit(self.path)
+            hosts = {"127.0.0.1": "127.0.0.1", "localhost": "localhost"}
+            host = hosts.get(target.hostname or "")
+            if target.scheme != "http" or host is None:
+                self.send_response(502)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            query = f"?{target.query}" if target.query else ""
+            upstream = f"http://{host}:{int(target.port or 80)}{target.path or '/'}{query}"
             headers = {
                 k: v
                 for k, v in self.headers.items()
                 if k.lower() not in ("proxy-authorization", "proxy-connection", "host")
             }
             try:
-                with direct.open(urllib.request.Request(self.path, headers=headers)) as up:
+                with direct.open(urllib.request.Request(upstream, headers=headers)) as up:
                     status, data, ctype = up.status, up.read(), up.headers.get("Content-Type", "")
             except urllib.error.HTTPError as err:
                 status, data, ctype = err.code, err.read(), err.headers.get("Content-Type", "")

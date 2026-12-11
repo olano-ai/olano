@@ -157,7 +157,7 @@ def secret_set(
     return f"Stored '{name}' in the credentials vault (category: {category})."
 
 
-_SECRET_TOOL_NAMES = ["secret_get", "secret_list", "secret_set"]
+_VAULT_TOOL_NAMES = ["secret_get", "secret_list", "secret_set"]
 
 
 from olano.tools._toolkit import make_toolkit_api

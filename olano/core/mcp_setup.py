@@ -717,7 +717,9 @@ def _agent_slug(agent: str) -> str:
 
 def token_store_path(agent: str, url: str) -> Path:
     """Per-(agent, server) token file under ``<HOME>/mcp_oauth/``."""
-    return oauth_dir() / f"{_agent_slug(agent)}__{_url_slug(url)}.json"
+    from olano.security.safe_paths import contained_path
+
+    return contained_path(oauth_dir(), f"{_agent_slug(agent)}__{_url_slug(url)}.json")
 
 
 def has_oauth_tokens(agent: str, url: str) -> bool:
@@ -1519,7 +1521,7 @@ def make_oauth_provider(
 # ── Connection params (runtime build path) ─────────────────────────────────
 
 
-_VAULT_REF = re.compile(r"\$\{vault:([^}]+)\}")
+_VAULT_REF = re.compile(r"\$\{vault:([^${}]+)\}")
 
 
 def _resolve_agent_ref(value: str, agent: str, vault: Any) -> str:
@@ -1685,10 +1687,8 @@ def resolve_client_credentials(entry: Any, agent_name: str) -> tuple[str | None,
             vault = None
         if vault is None:
             logger.warning(
-                "MCP: vault locked — the client secret for agent %s stays an unresolved "
-                "reference (%s)",
+                "MCP: vault locked — the client secret for agent %s stays an unresolved reference",
                 agent_name or "<none>",
-                secret,
             )
         else:
             secret = _resolve_agent_ref(secret, agent_name, vault)

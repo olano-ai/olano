@@ -20,6 +20,7 @@ the autouse tmp home, with the broker's token-endpoint seam stubbed.
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
@@ -407,7 +408,7 @@ async def test_mcp_refusal_marks_the_server_and_names_the_sign_in_routes(monkeyp
         builder._MCP_SUMMARY.pop("iris", None)
 
     assert out.startswith(ca.CONNECTOR_AUTH_MARKER)
-    assert "mcp.example.com" in out and "refused the saved authorization" in out
+    assert re.search(r"\bmcp\.example\.com\b", out) and "refused the saved authorization" in out
     assert f'magic_link_connect_service("{MCP_URL}")' in out
     assert f'self_authorize_mcp_server("{MCP_URL}")' in out
     assert "MCP tab" in out and "Authorize" in out

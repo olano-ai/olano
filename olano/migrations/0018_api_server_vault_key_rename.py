@@ -4,7 +4,7 @@ The connector mints this key for clients calling the agent; every other entry
 in ``CHANNEL_SECRET_KEYS`` is named for the remote service that issued it, so
 this one reached for a product prefix and got the retired one.
 
-The runtime does not need this migration to keep working — ``LEGACY_SECRET_KEYS``
+The runtime does not need this migration to keep working — ``LEGACY_VAULT_KEYS``
 makes ``hydrate_channel_credentials`` fall back to the old row, so a connector
 whose key never moves still authenticates. What the fallback cannot fix is the
 *dashboard*: ``VaultSecretField`` looks the key up by exact name, so until the

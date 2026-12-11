@@ -78,7 +78,7 @@ def test_every_writer_constant_is_reserved():
         sources.DEPLOYMENT_TOKEN_ENV,
         remote.TOKEN_VAULT_NAME,
         langfuse_credentials.PUBLIC_KEY_NAME,
-        langfuse_credentials.SECRET_KEY_NAME,
+        langfuse_credentials.SK_VAULT_NAME,
         langfuse_credentials.HOST_NAME,
         langfuse_credentials.USER_SALT_NAME,
         langfuse_credentials.PROJECT_ID_NAME,

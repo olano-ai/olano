@@ -58,6 +58,11 @@ env:
   # missing" skips would be a broken runner reporting green. Make them fail.
   LIONCLAW_E2E_STRICT: "1"
 
+# Least privilege for every job that does not ask for more: none of them write
+# to the repository. Jobs that read pull-request files declare their own block.
+permissions:
+  contents: read
+
 jobs:
   # A push to main re-ran the whole suite on a tree its PR had usually already
   # passed (76 of 107 merges in October 2026, about 2,700 billed minutes). This

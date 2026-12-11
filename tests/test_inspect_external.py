@@ -6,6 +6,7 @@ through the sanitising `web_fetch` reader (stubbed here); a failure is a
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -128,7 +129,7 @@ def test_bare_name_tries_npm_then_pypi(fetch):
         "https://pypi.org/project/acme-cli/",
     ]
     assert out["kind"] == "cli"
-    assert any("npmjs.com" in e and "404" in e for e in out["evidence"])
+    assert any(re.search(r"\bnpmjs\.com\b", e) and "404" in e for e in out["evidence"])
 
 
 def test_remote_hit_extracts_url_and_oauth(fetch):

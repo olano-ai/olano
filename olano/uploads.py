@@ -194,7 +194,9 @@ def dedup_path(uploads_dir: Path, filename: str, data: bytes) -> tuple[Path, boo
         stem, ext = filename, ""
     else:
         ext = "." + ext
-    candidate = uploads_dir / filename
+    from olano.security.safe_paths import contained_path
+
+    candidate = contained_path(uploads_dir, filename)
     for n in range(2, 51):
         if not candidate.exists():
             return candidate, False
@@ -203,8 +205,8 @@ def dedup_path(uploads_dir: Path, filename: str, data: bytes) -> tuple[Path, boo
                 return candidate, True
         except OSError:  # unreadable existing file — fall through to next name
             pass
-        candidate = uploads_dir / f"{stem}-{n}{ext}"
-    return uploads_dir / f"{stem}-{uuid.uuid4().hex[:8]}{ext}", False
+        candidate = contained_path(uploads_dir, f"{stem}-{n}{ext}")
+    return contained_path(uploads_dir, f"{stem}-{uuid.uuid4().hex[:8]}{ext}"), False
 
 
 def save_media_bytes(
@@ -232,7 +234,10 @@ def save_media_bytes(
     dir_existed = uploads_dir.exists()
     uploads_dir.mkdir(parents=True, exist_ok=True)
     filename = sanitize_filename(name, mime, kind)
-    path, reused = dedup_path(uploads_dir, filename, data)
+    try:
+        path, reused = dedup_path(uploads_dir, filename, data)
+    except ValueError as exc:  # UnsafePathError: the name would leave uploads/
+        raise OSError(f"upload path escaped {UPLOADS_DIRNAME}/: {filename}") from exc
     # sanitize_filename yields a single component, but keep the containment
     # invariant explicit (mirrors the document cache).
     if path.resolve().parent != uploads_dir.resolve():

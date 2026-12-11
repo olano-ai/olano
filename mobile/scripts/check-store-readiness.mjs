@@ -70,7 +70,7 @@ const allowed = [
 ];
 need(JSON.stringify(asked) === JSON.stringify(allowed), `AndroidManifest asks for ${asked.join(", ")}; update the Data safety answers (mobile/store/PRIVACY.md) and this list together`);
 for (const removed of ["com.google.android.gms.permission.AD_ID", "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE"]) {
-  need(new RegExp(`android:name="${removed.replace(/\./g, "\\.")}" tools:node="remove"`).test(manifest), `AndroidManifest must remove ${removed}`);
+  need(new RegExp(`android:name="${removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" tools:node="remove"`).test(manifest), `AndroidManifest must remove ${removed}`);
 }
 const variables = read("android/variables.gradle");
 const targetSdk = Number(/targetSdkVersion\s*=\s*(\d+)/.exec(variables)?.[1]);

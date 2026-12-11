@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlparse
 
 
 def test_gmail_read_no_credentials():
@@ -421,7 +422,8 @@ def test_start_google_auth_flow_returns_link_without_browser(monkeypatch, tmp_pa
     )
 
     assert session.status == "awaiting_authorization"
-    assert session.authorization_url.startswith("https://accounts.google.com")
+    auth_url = urlparse(session.authorization_url)
+    assert (auth_url.scheme, auth_url.hostname) == ("https", "accounts.google.com")
     assert session.state == "xyz"
     # The redirect URI is threaded into the OAuth client, not localhost.
     assert _FakeFlow.captured["redirect_uri"] == "https://host.example/api/auth/google/callback"

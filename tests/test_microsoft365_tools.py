@@ -374,7 +374,7 @@ def test_send_mail_with_a_large_attachment_drafts_uploads_and_sends(
         r"/me/messages/D1/attachments/createUploadSession$",
         {"uploadUrl": "https://outlook.office.com/upload/abc"},
     )
-    graph.on("PUT", r"outlook.office.com/upload/abc$", None, status=201)
+    graph.on("PUT", r"outlook\.office\.com/upload/abc$", None, status=201)
     graph.on("POST", r"/me/messages/D1/send$", None, status=202)
 
     out = _call(m.ms365_send_mail, to="ana@x.com", subject="s", body="b", attachments=str(big))
@@ -878,7 +878,9 @@ def test_download_drive_file_fetches_the_preauthenticated_url_without_the_token(
         },
     )
     graph.on(
-        "GET", r"tenant.sharepoint.com/download/q3$", lambda r: httpx.Response(200, content=b"XLSX")
+        "GET",
+        r"tenant\.sharepoint\.com/download/q3$",
+        lambda r: httpx.Response(200, content=b"XLSX"),
     )
     out = _call(m.ms365_download_drive_file, item="I1")
     fetch = graph.sent("GET", r"sharepoint.com/download/q3$")[0]

@@ -48,7 +48,10 @@ def per_agent_dir(base_dir: Path, agent_name: str, fallback: str = "_default") -
     Used to give each agent its own session/auth/state directory so two
     agents on the same platform don't corrupt each other's credentials.
     """
-    return Path(base_dir) / (agent_name or fallback)
+    from olano.security.safe_paths import contained_path
+
+    # Raises UnsafePathError (a ValueError) for a name that would leave base_dir.
+    return contained_path(base_dir, agent_name or fallback)
 
 
 if TYPE_CHECKING:

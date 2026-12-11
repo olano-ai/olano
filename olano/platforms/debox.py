@@ -726,7 +726,7 @@ class DeBoxAdapter(BasePlatformAdapter):
         # Digest computed up-front so the drop branch below can skip
         # re-recording webhook retries; the processed path keeps its dedupe
         # check exactly where it was.
-        digest = hashlib.sha1(raw).hexdigest()
+        digest = hashlib.sha256(raw).hexdigest()
 
         if is_group:
             from olano.platforms.group_modes import should_respond

@@ -9,6 +9,7 @@ without any network access.
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 
@@ -84,7 +85,7 @@ def test_openai_provider_via_config(speech_home, monkeypatch) -> None:
     set_speech_settings(stt={"provider": "openai"})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     r = resolve_stt()
-    assert "api.openai.com" in r.url
+    assert urlparse(r.url).hostname == "api.openai.com"
     assert r.model == "gpt-4o-mini-transcribe"
     assert r.api_key == "sk-test"
     assert stt_available()
@@ -94,7 +95,7 @@ def test_groq_provider_with_model_override(speech_home, monkeypatch) -> None:
     set_speech_settings(stt={"provider": "groq", "model": "whisper-large-v3"})
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     r = resolve_stt()
-    assert "api.groq.com" in r.url
+    assert urlparse(r.url).hostname == "api.groq.com"
     assert r.model == "whisper-large-v3"
     assert r.api_key == "gsk-test"
 
@@ -157,7 +158,7 @@ def test_env_provider_override(speech_home, monkeypatch) -> None:
     monkeypatch.setenv("LIONCLAW_STT_PROVIDER", "groq")
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     r = resolve_stt()  # config says disabled; env says groq
-    assert "api.groq.com" in r.url
+    assert urlparse(r.url).hostname == "api.groq.com"
 
 
 def test_env_override_can_disable(speech_home, monkeypatch) -> None:
@@ -209,7 +210,7 @@ def test_qwen_tts_provider_defaults(speech_home, monkeypatch) -> None:
     monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-dash")
     r = resolve_tts()
     assert r.provider == "qwen"
-    assert "dashscope-intl.aliyuncs.com" in r.url
+    assert urlparse(r.url).hostname == "dashscope-intl.aliyuncs.com"
     assert r.url.endswith("/multimodal-generation/generation")
     assert r.model == "qwen3-tts-flash"
     assert r.voice == "Cherry"
@@ -301,7 +302,7 @@ def test_synthesize_speech_qwen_uses_dashscope_shape(speech_home, monkeypatch, t
 
     assert result == str(out)
     assert out.read_bytes() == b"WAVBYTES"
-    assert "dashscope-intl.aliyuncs.com" in calls["post_url"]
+    assert urlparse(calls["post_url"]).hostname == "dashscope-intl.aliyuncs.com"
     assert calls["post_url"].endswith("/multimodal-generation/generation")
     # Nested input.{text,voice} — the DashScope shape, not OpenAI's flat payload.
     assert calls["post_json"] == {
@@ -348,7 +349,7 @@ def test_synthesize_speech_openai_keeps_flat_shape(speech_home, monkeypatch, tmp
     out = tmp_path / "o.mp3"
     synthesize_speech("Hello", str(out))
     assert out.read_bytes() == b"MP3BYTES"
-    assert "api.openai.com" in calls["url"]
+    assert urlparse(calls["url"]).hostname == "api.openai.com"
     # OpenAI: input is the raw string, voice is top-level.
     assert calls["json"]["input"] == "Hello"
     assert calls["json"]["voice"] == "shimmer"

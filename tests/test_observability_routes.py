@@ -11,6 +11,7 @@ one route and never come back out.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -155,7 +156,7 @@ def test_save_status_and_clear_credentials(admin, vault):
         json={"public_key": PK, "secret_key": SK, "host": "https://jp.cloud.langfuse.com/"},
     )
     assert r.status_code == 200, r.text
-    assert vault.get(credentials.SECRET_KEY_NAME, touch=False) == SK
+    assert vault.get(credentials.SK_VAULT_NAME, touch=False) == SK
     assert vault.get(credentials.HOST_NAME, touch=False) == "https://jp.cloud.langfuse.com"
     status = admin.get("/api/observability/langfuse/status").json()
     assert status["credential_source"] == "vault"
@@ -164,7 +165,7 @@ def test_save_status_and_clear_credentials(admin, vault):
     assert PK not in json.dumps(status)  # only a prefix is shown
     # The Vault page never lists them.
     names = {row["name"] for row in admin.get("/api/vault/secrets").json()}
-    assert credentials.SECRET_KEY_NAME not in names
+    assert credentials.SK_VAULT_NAME not in names
     assert admin.delete("/api/observability/langfuse/credentials").status_code == 200
     assert admin.get("/api/observability/langfuse/status").json()["credential_source"] == "none"
 
@@ -175,7 +176,7 @@ def test_per_agent_credentials(admin, vault):
         json={"public_key": PK, "secret_key": SK},
     )
     assert r.status_code == 200
-    assert vault.get_override(credentials.SECRET_KEY_NAME, "merli") == SK
+    assert vault.get_override(credentials.SK_VAULT_NAME, "merli") == SK
     assert (
         admin.put(
             "/api/observability/langfuse/credentials?agent=ghost",
@@ -246,7 +247,7 @@ def test_connection_test_names_the_region_on_401(admin, monkeypatch):
         json={"public_key": PK, "secret_key": SK, "host": "https://cloud.langfuse.com"},
     ).json()
     assert body["ok"] is False and body["reason"] == "unauthorized"
-    assert "https://jp.cloud.langfuse.com" in body["message"]
+    assert re.search(r"https://jp\.cloud\.langfuse\.com\b", body["message"])
 
 
 def test_connection_test_unreachable(admin, monkeypatch):

@@ -69,7 +69,9 @@ _MESSAGE_EVENTS = {"new-message", "message", "updated-message"}
 
 # Log redaction patterns
 _PHONE_RE = re.compile(r"\+?\d{7,15}")
-_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# Bounded repeats: an unbounded local part backtracks quadratically on a long
+# run of word characters with no "@", and this runs over message text.
+_EMAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,255}\.[\w.]{1,255}")
 
 
 def _redact(text: str) -> str:

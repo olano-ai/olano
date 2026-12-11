@@ -17,7 +17,7 @@ import pytest
 from olano.config.mcp_secrets import (
     MAX_KEY_LENGTH,
     absorb_mcp_client_secrets,
-    client_secret_key,
+    client_vault_key_name,
     reference_for,
 )
 
@@ -63,14 +63,14 @@ SECRET = "hs-secret-1234"
     ],
 )
 def test_key_is_derived_from_host_and_path(url, expected):
-    assert client_secret_key(url) == expected
+    assert client_vault_key_name(url) == expected
     assert reference_for(url) == f"${{vault:{expected}}}"
 
 
 def test_key_is_capped_and_still_unique():
     long_a = "https://mcp.example.com/" + "a" * 80 + "/one"
     long_b = "https://mcp.example.com/" + "a" * 80 + "/two"
-    key_a, key_b = client_secret_key(long_a), client_secret_key(long_b)
+    key_a, key_b = client_vault_key_name(long_a), client_vault_key_name(long_b)
     assert len(key_a) <= MAX_KEY_LENGTH and len(key_b) <= MAX_KEY_LENGTH
     assert key_a != key_b
     assert key_a.startswith("MCP_OAUTH_CLIENT_SECRET_MCP_EXAMPLE_COM")

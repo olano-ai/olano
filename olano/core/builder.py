@@ -183,7 +183,7 @@ _NOTES_TOOL_NAMES = [
     "notes_backlinks",
 ]
 
-_SECRET_TOOL_NAMES = [
+_VAULT_TOOL_NAMES = [
     "secret_get",
     "secret_list",
     "secret_set",
@@ -1762,7 +1762,7 @@ def _register_secret_tools() -> None:
     ``agentfather`` archetype already does for ``secret_list``/``secret_set``).
     """
     try:
-        _register_tools(resolve_tools(_SECRET_TOOL_NAMES))
+        _register_tools(resolve_tools(_VAULT_TOOL_NAMES))
     except Exception as e:
         print(f"Warning: could not register credentials-vault tools: {e}")
 

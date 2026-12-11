@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Request
 
 from olano.runtime import api as _api
 from olano.runtime import avatar_media
+from olano.security.safe_paths import UnsafePathError, contained_path
 
 
 def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -> None:
@@ -372,7 +373,10 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
         if pose == "sheet":
             candidates = ["motion", "stance", "sheet"]
         for candidate in candidates:
-            path = d / f"{candidate}.png"
+            try:
+                path = contained_path(d, f"{candidate}.png")
+            except UnsafePathError:
+                continue
             if path.is_file():
                 return _media_response(path, request)
         raise HTTPException(status_code=404, detail=f"Sprite '{pose}' not generated")

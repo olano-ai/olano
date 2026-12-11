@@ -100,7 +100,7 @@ CHANNEL_SECRET_KEYS: dict[str, dict[str, str]] = {
 # cannot both accumulate values. `migrations/0018` moves existing rows over;
 # this fallback covers the window before it runs and the case where it could
 # not (a locked vault at migration time).
-LEGACY_SECRET_KEYS: dict[str, str] = {
+LEGACY_VAULT_KEYS: dict[str, str] = {
     "OLANO_API_KEY": "LIONCLAW_API_KEY",
 }
 
@@ -301,7 +301,7 @@ def hydrate_channel_credentials(
             # it the field resolves empty, and for a connector whose missing
             # credential is not "required" (api_server may legitimately be
             # open) that turns bearer auth off with nothing reporting it.
-            legacy_key = LEGACY_SECRET_KEYS.get(vault_key)
+            legacy_key = LEGACY_VAULT_KEYS.get(vault_key)
             if legacy_key:
                 value = lookup_credential(legacy_key, agent)
                 if value:

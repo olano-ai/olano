@@ -169,6 +169,8 @@ class _ProxyServer(threading.Thread):
         # Bind to the bridge gateway only. Binding 0.0.0.0 would expose an open
         # forward proxy on whatever else the host is attached to, which on a
         # cloud box is the public internet.
+        if not bind_host or bind_host in ("0.0.0.0", "::"):
+            raise ValueError("the egress proxy must bind to one specific address")
         self._sock.bind((bind_host, 0))
         self._sock.listen(64)
         self.host, self.port = self._sock.getsockname()
@@ -357,8 +359,9 @@ def bridge_gateway(network: str) -> str | None:
     except Exception as exc:  # pragma: no cover - docker absent
         logger.debug("could not inspect docker network %r: %s", network, exc)
         return None
-    gateway = (proc.stdout or "").strip()
-    return gateway or None
+    if not proc.stdout or not proc.stdout.strip():
+        return None
+    return proc.stdout.strip()
 
 
 def proxy_env_for_agent(agent: str, network: str, policy_resolver) -> dict[str, str]:
