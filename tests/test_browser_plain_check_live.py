@@ -320,4 +320,4 @@ def test_the_page_drives_it(display, client, site):
     page = client.get("/api/agents/scout/browser/plain-check/view")
     assert page.status_code == 200
     assert "Plain browser test: scout" in page.text
-    assert 'const AGENT = "scout";' in page.text
+    assert '<body data-agent="scout">' in page.text
