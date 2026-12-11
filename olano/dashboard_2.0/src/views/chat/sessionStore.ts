@@ -34,6 +34,7 @@ import type { ApprovalAction, ChatFrame, ErrorRemediation, MediaRef } from "../.
 import {
   appendText,
   applyToolResult,
+  markTurnPosition,
   mergeMedia,
   subagentPath,
   upsertToolCall,
@@ -100,8 +101,9 @@ export interface Msg {
   // the pre-segment layout. Rendered through turnBlocks.ts.
   segments?: TurnSegment[];
   // Live-stream bookkeeping only: the id of the latest tool_call frame, so the
-  // next text chunk opens a new span after it. Never persisted.
-  pendingAfter?: string;
+  // next text chunk opens a new span after it (`null`: a span behind no new
+  // tool, opened by an approval card). Never persisted.
+  pendingAfter?: string | null;
   approvals?: ApprovalState[];
   todos?: TodoItem[];
   // Set on a /context system message to render the rich usage card (see ContextCard).
@@ -817,11 +819,16 @@ function applyFrame(s: Session, f: ChatFrame, errorLabel: string): void {
       if (!m) break;
       // "Accept all" never covers a browser submit/purchase/send: those are
       // asked every time (views/browser/approval.ts).
+      // Where in the turn the card belongs: after the tools and text that came
+      // before it, before what the agent does once it is answered. Without it
+      // the card is drawn under the whole reply, below the very text the
+      // approved call produced.
+      const at = markTurnPosition(m, m.tools.length);
       if (s.autoApprove && !needsPersonEveryTime(actions)) {
-        (m.approvals ||= []).push({ actions, resolved: true, choice: "all", auto: true });
+        (m.approvals ||= []).push({ actions, resolved: true, choice: "all", auto: true, at });
         if (s.threadId) void postDecisions(s.threadId, actions.map(() => ({ type: "approve" })));
       } else {
-        (m.approvals ||= []).push({ actions, resolved: false });
+        (m.approvals ||= []).push({ actions, resolved: false, at });
       }
       break;
     }

@@ -797,6 +797,16 @@ export function SimpleChatView({
                       renderTools={(tools) => (
                         <ToolTrail tools={tools} subs={EMPTY_SUBS} detail={detail} />
                       )}
+                      approvals={m.approvals}
+                      renderApproval={(idx) =>
+                        m.approvals?.[idx] && (
+                          <ApprovalCard
+                            state={m.approvals[idx]}
+                            plain
+                            onDecide={(c) => resolveApproval(m.id, idx, c)}
+                          />
+                        )
+                      }
                     />
                   )}
 
@@ -827,9 +837,12 @@ export function SimpleChatView({
                     </div>
                   )}
 
-                  {m.approvals?.map((ap, idx) => (
-                    <ApprovalCard key={idx} state={ap} plain onDecide={(c) => resolveApproval(m.id, idx, c)} />
-                  ))}
+                  {/* A reply's approval cards are drawn by TurnBlocks above,
+                      where each arrived in the turn. */}
+                  {mine &&
+                    m.approvals?.map((ap, idx) => (
+                      <ApprovalCard key={idx} state={ap} plain onDecide={(c) => resolveApproval(m.id, idx, c)} />
+                    ))}
 
                   {mine ? (
                     <>
