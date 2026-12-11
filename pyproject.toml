@@ -66,7 +66,7 @@ dependencies = [
     # Raise these together with the deepagents pin, never separately.
     "deepagents==0.7.23",
     "langchain>=1.5.2",
-    "langchain-core>=1.9.1",
+    "langchain-core>=1.9.2",
     "langchain-community>=0.4.2",
     "langgraph>=1.2.25",
     "langgraph-checkpoint>=4.3.2",
@@ -78,7 +78,7 @@ dependencies = [
     # [project.optional-dependencies] would therefore be missing on every cloud
     # deployment — so it lives here, not there. The per-provider extras below are
     # kept only as back-compat aliases.
-    "langchain-openai>=1.8.7",
+    "langchain-openai>=1.8.8",
     "langchain-anthropic>=1.9.0",
     "langchain-ollama>=1.2.0",
     "langchain-google-genai>=4.4.0",
@@ -90,7 +90,7 @@ dependencies = [
     "langchain-cohere>=0.6.0",
     "langchain-fireworks>=1.8.0",
     "langchain-together>=0.2.0",
-    "langchain-aws>=1.10.0",
+    "langchain-aws>=1.10.2",
     "langchain-nvidia-ai-endpoints>=1.5.0",
     "langchain-perplexity>=1.5.0",
     # Moved out of optional-dependencies so cloud (DO) deploys get them too —
@@ -220,7 +220,7 @@ openrouter = ["langchain-openrouter>=0.3.0"]
 cohere = ["langchain-cohere>=0.6.0"]
 fireworks = ["langchain-fireworks>=1.8.0"]
 together = ["langchain-together>=0.2.0"]
-aws = ["langchain-aws>=1.10.0"]
+aws = ["langchain-aws>=1.10.2"]
 nvidia = ["langchain-nvidia-ai-endpoints>=1.5.0"]
 perplexity = ["langchain-perplexity>=1.5.0"]
 litellm = ["langchain-litellm>=0.11.0"]
