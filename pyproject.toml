@@ -169,7 +169,7 @@ dependencies = [
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
     # deployment-settings Ed25519 verification all import it directly.
-    "cryptography>=50.0.2",
+    "cryptography>=51.0.1",
     "httpx>=0.27.0",
     "tenacity>=8.3.0",
     "watchdog>=7.1.1",
