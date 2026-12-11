@@ -18,6 +18,7 @@ CLAUDE.md.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -136,7 +137,7 @@ def test_the_guide_walks_through_the_twilio_console(page) -> None:
     guide.wait_for(state="visible", timeout=15_000)
     text = guide.inner_text()
     assert "WhatsApp via Twilio" in text
-    assert "console.twilio.com" in text
+    assert re.search(r"\bconsole\.twilio\.com\b", text)
     assert "Account Info" in text
     assert "join code" in text
     assert "When a message comes in" in text

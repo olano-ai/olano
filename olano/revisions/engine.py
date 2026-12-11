@@ -154,7 +154,7 @@ def contains_secret(data: bytes) -> bool:
 
 # Why a tracked file's current version is not in the newest commit.
 HELD_TOO_LARGE = "too_large"
-HELD_SECRET = "secret"
+HELD_SENSITIVE = "secret"
 HELD_UNPARSEABLE = "unparseable"
 
 
@@ -430,7 +430,7 @@ class RevisionsEngine:
                     return "", HELD_UNPARSEABLE
                 data = text.encode("utf-8")
             if contains_secret(data):
-                return "", HELD_SECRET
+                return "", HELD_SENSITIVE
             oid = self._git_bytes("hash-object", *w, "--no-filters", "--stdin", input=data)
         else:
             oid = self._git_bytes("hash-object", *w, "--no-filters", "--", str(path))

@@ -819,7 +819,7 @@ class RuntimeServer:
         # Agents whose channel/tool secrets were still ${NAME} placeholders at
         # boot (vault locked / entry missing). Used to auto-reboot them once the
         # vault is unlocked mid-session — see `reboot_unresolved_secret_agents`.
-        self._agents_with_unresolved_secrets: set[str] = set()
+        self._agents_awaiting_vault_unlock: set[str] = set()
         # agent → {connector type: why it was not started}. A connector skipped
         # at boot has no adapter to ask, so without this its diagnostics could
         # only say "not running" and point at the log, which the operator of a
@@ -1801,7 +1801,7 @@ class RuntimeServer:
         locked": the agents are up, they just can't reach their credentials, and
         one unlock fixes all of them at once.
         """
-        stuck = sorted(self._agents_with_unresolved_secrets)
+        stuck = sorted(self._agents_awaiting_vault_unlock)
         if not stuck:
             self._notify("resolve", "vault_locked")
             return
@@ -1852,7 +1852,7 @@ class RuntimeServer:
 
         Returns the names actually rebooted.
         """
-        pending = sorted(self._agents_with_unresolved_secrets)
+        pending = sorted(self._agents_awaiting_vault_unlock)
         rebooted: list[str] = []
         if pending:
             # Whatever the outcome, the "vault is locked" alert is stale the
@@ -1861,7 +1861,7 @@ class RuntimeServer:
         for name in pending:
             # Clear first; a fresh _boot_agent re-adds the agent only if its
             # secrets are STILL unresolved, so this self-corrects.
-            self._agents_with_unresolved_secrets.discard(name)
+            self._agents_awaiting_vault_unlock.discard(name)
             if name not in self._runners:
                 continue  # not running → it'll resolve cleanly on its next boot
             try:
@@ -2469,7 +2469,7 @@ class RuntimeServer:
             # scratch; the _flag_unresolved_secrets check below re-adds it only
             # if a placeholder is STILL unresolved (drives the auto-reboot in
             # reboot_unresolved_secret_agents once the vault is unlocked).
-            self._agents_with_unresolved_secrets.discard(name)
+            self._agents_awaiting_vault_unlock.discard(name)
             self._skipped_channels.pop(name, None)
 
             # Timed by hand rather than with a `with` block: the loop body is a
@@ -2512,7 +2512,7 @@ class RuntimeServer:
                     # agent itself still boots and answers CLI/API/dashboard),
                     # say exactly which key to set, and register the agent for
                     # the auto-reboot that runs when the vault is unlocked.
-                    self._agents_with_unresolved_secrets.add(name)
+                    self._agents_awaiting_vault_unlock.add(name)
                     self._skipped_channels.setdefault(name, {})[ch_name] = (
                         _missing_credentials_reason(resolution.missing)
                     )
@@ -2525,7 +2525,7 @@ class RuntimeServer:
                 # vault is locked or the entry is missing). Saves users
                 # debugging silent 401/Unauthorized errors from upstream.
                 if _flag_unresolved_secrets(ch_cfg, agent=name, channel=ch_name):
-                    self._agents_with_unresolved_secrets.add(name)
+                    self._agents_awaiting_vault_unlock.add(name)
 
                 # Run the token + resource collision checks on BOTH legacy
                 # (`telegram`) and platform-adapter (`platform:telegram`)

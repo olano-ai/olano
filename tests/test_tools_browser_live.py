@@ -344,7 +344,7 @@ def site():
             data = body.encode()
             self.send_response(status)
             for k, v in (headers or {}).items():
-                self.send_header(k, v)
+                self.send_header(k, v.replace("\r", "").replace("\n", ""))
             self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

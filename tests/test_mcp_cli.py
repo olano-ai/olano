@@ -11,6 +11,8 @@ Two layers:
 from __future__ import annotations
 
 import asyncio
+import re
+from urllib.parse import urlparse
 
 import click
 import pytest
@@ -40,7 +42,7 @@ def test_mcp_add_list_remove_cli() -> None:
 
     listed = runner.invoke(cli, ["mcp", "list", "--agent", "climcp"])
     assert listed.exit_code == 0, listed.output
-    assert "mcp.example.com" in listed.output
+    assert re.search(r"\bmcp\.example\.com\b", listed.output)
 
     removed = runner.invoke(
         cli, ["mcp", "remove", "https://mcp.example.com/sse", "--agent", "climcp"]
@@ -123,7 +125,7 @@ def test_mcp_add_oauth_flags_stored() -> None:
     assert stored == mcp_secrets.reference_for(url)
     vault = _resolve_vault()
     assert vault is not None, "a ${vault:…} reference means the vault took the write"
-    assert vault.get(mcp_secrets.client_secret_key(url), agent="clioauth") == "sekret"
+    assert vault.get(mcp_secrets.client_vault_key_name(url), agent="clioauth") == "sekret"
 
 
 def test_mcp_add_stdio_requires_command() -> None:
@@ -270,7 +272,8 @@ async def test_authorize_via_local_callback_end_to_end(monkeypatch: pytest.Monke
         await asyncio.sleep(0.01)
         if "url" in announced and captured.get("redirect_uri"):
             break
-    assert announced["url"].startswith("https://auth.example.com")
+    auth_url = urlparse(announced["url"])
+    assert (auth_url.scheme, auth_url.hostname) == ("https", "auth.example.com")
     redirect_uri = str(captured["redirect_uri"])
     assert redirect_uri.startswith("http://127.0.0.1:")
 

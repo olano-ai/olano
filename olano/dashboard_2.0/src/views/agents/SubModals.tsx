@@ -1688,8 +1688,8 @@ export function McpModal({
               style={{
                 padding: 12,
                 marginTop: 14,
-                borderColor: accent.replace("%", ".35"),
-                background: accent.replace("%", ".06"),
+                borderColor: accent.replace(/%/g, ".35"),
+                background: accent.replace(/%/g, ".06"),
               }}
             >
               <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>

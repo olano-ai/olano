@@ -21,22 +21,31 @@ function siteName(url: string): string {
   }
 }
 
+/** Drop HTML tags, repeating until none is left ("<scr<b>ipt>" leaves one behind). */
+function stripTags(text: string): string {
+  let out = text;
+  for (;;) {
+    const next = out.replace(/<\/?[a-z][^>]*>/gi, "");
+    if (next === out) return out;
+    out = next;
+  }
+}
+
 function inline(line: string): string {
-  return (
+  return stripTags(
     line
       // Images say nothing; links say their text.
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
       .replace(/\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g, "$1")
       .replace(/<(https?:\/\/[^>\s]+)>/g, (_, url: string) => siteName(url))
       .replace(/\bhttps?:\/\/[^\s)<>]+/g, (url) => siteName(url))
-      .replace(/<br\s*\/?>/gi, " ")
-      .replace(/<\/?[a-z][^>]*>/gi, "")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
-      .replace(/(^|[^\w*])\*(?=\S)(.+?)(?<=\S)\*(?!\w)/g, "$1$2")
-      .replace(/(^|\W)_(?=\S)(.+?)(?<=\S)_(?!\w)/g, "$1$2")
-      .replace(/~~(.+?)~~/g, "$1")
-  );
+      .replace(/<br\s*\/?>/gi, " "),
+  )
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/(^|[^\w*])\*(?=\S)(.+?)(?<=\S)\*(?!\w)/g, "$1$2")
+    .replace(/(^|\W)_(?=\S)(.+?)(?<=\S)_(?!\w)/g, "$1$2")
+    .replace(/~~(.+?)~~/g, "$1");
 }
 
 /** The words of a markdown reply, ready for a voice. "" when there is nothing to say. */

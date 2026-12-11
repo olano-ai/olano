@@ -7,7 +7,6 @@ one question, and it has to work on a box running a released dashboard.
 from __future__ import annotations
 
 import html
-import json
 
 _PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -36,7 +35,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 #screen:focus { border-color: var(--accent); }
 .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 [hidden] { display: none !important; }
-</style></head><body>
+</style></head><body data-agent="__AGENT__">
 <h1>Plain browser test: __AGENT__</h1>
 <p>Opens the page in a separate browser beside this agent's, on the same machine and exit,
 then shows you that browser's screen. Pass the check yourself, then read the verdict.
@@ -84,7 +83,7 @@ On a phone you can pinch to zoom the page in to reach the box.</div>
 </div>
 <div id="status">Not running.</div>
 <script>
-const AGENT = __AGENT_JSON__;
+const AGENT = document.body.dataset.agent;
 const base = "/api/agents/" + encodeURIComponent(AGENT) + "/browser/plain-check";
 const $ = (id) => document.getElementById(id);
 const canvas = $("screen"), ctx = canvas.getContext("2d");
@@ -190,6 +189,4 @@ setInterval(refresh, 3000);
 
 
 def page_html(agent: str) -> str:
-    return _PAGE.replace("__AGENT_JSON__", json.dumps(agent).replace("<", "\\u003c")).replace(
-        "__AGENT__", html.escape(agent)
-    )
+    return _PAGE.replace("__AGENT__", html.escape(agent, quote=True))

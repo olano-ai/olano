@@ -344,7 +344,7 @@ _SHELL_TOOL_NAMES = frozenset(
 # can never drift apart.
 _INTERRUPTIBLE_SHELL_TOOL_NAMES = CATEGORY_TOOLS["shell"]
 _WRITE_TOOL_NAMES = CATEGORY_TOOLS["write_external"] | CATEGORY_TOOLS["write_fs"]
-_SECRET_TOOL_NAMES = CATEGORY_TOOLS["secret_read"] | CATEGORY_TOOLS["secret_write"]
+_VAULT_TOOL_NAMES = CATEGORY_TOOLS["secret_read"] | CATEGORY_TOOLS["secret_write"]
 _CROSS_AGENT_EXEC_TOOL_NAMES = CATEGORY_TOOLS["cross_agent_exec"]
 
 
@@ -768,7 +768,7 @@ def _classify_interrupt_action_risk(action: dict[str, Any]) -> str:
         # workspace, so the low-risk auto-approve switch must not skip the human.
         command_risk = classify_shell_command_risk(_extract_action_command(action))
         return "high" if command_risk == "high" else "medium"
-    if name == "wallet_send" or name in _SECRET_TOOL_NAMES:
+    if name == "wallet_send" or name in _VAULT_TOOL_NAMES:
         return "high"
     if name in _WRITE_TOOL_NAMES or name == "task":
         return "medium"

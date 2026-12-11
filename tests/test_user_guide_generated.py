@@ -36,7 +36,7 @@ def test_the_generated_guide_says_it_is_generated() -> None:
         :600
     ]
     assert "Generated from docs/user-guide/" in head
-    assert "https://docs.olano.ai" in head
+    assert re.search(r"https://docs\.olano\.ai\b", head)
 
 
 def _nav_pages(nav: list) -> set[str]:

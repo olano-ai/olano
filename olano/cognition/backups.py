@@ -170,8 +170,9 @@ def restore(workspace_root: Path, job_id: str) -> tuple[bool, str]:
 
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception as e:
-        return False, f"Corrupt backup manifest for '{job_id}': {e}"
+    except Exception:
+        logger.warning("Corrupt backup manifest for %r", job_id, exc_info=True)
+        return False, f"Corrupt backup manifest for '{job_id}'."
 
     restored, deleted = 0, 0
     for entry in manifest.get("files", []):

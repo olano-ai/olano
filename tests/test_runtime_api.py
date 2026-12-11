@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.parse import urlparse
 
 import pytest
 
@@ -3905,7 +3906,8 @@ def test_google_oauth_start_returns_link_not_browser(api_client, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "awaiting_authorization"
-    assert body["authorization_url"].startswith("https://accounts.google.com")
+    auth_url = urlparse(body["authorization_url"])
+    assert (auth_url.scheme, auth_url.hostname) == ("https", "accounts.google.com")
     assert body["redirect_uri"] == "https://host.example/api/auth/google/callback"
     session_id = body["session_id"]
 
@@ -4514,7 +4516,8 @@ def test_connector_oauth_start_poll_callback_flow(api_client, monkeypatch):
     body = resp.json()
     assert body["status"] == "awaiting_authorization"
     assert body["redirect_uri"] == "https://host.example/api/auth/microsoft365/callback"
-    assert body["authorization_url"].startswith("https://login.microsoftonline.com")
+    auth_url = urlparse(body["authorization_url"])
+    assert (auth_url.scheme, auth_url.hostname) == ("https", "login.microsoftonline.com")
     session_id = body["session_id"]
 
     # Poll returns the pending session.

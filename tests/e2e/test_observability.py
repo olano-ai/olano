@@ -12,6 +12,7 @@ its trace while an untraced one carries none. Both viewports run (the shared
 from __future__ import annotations
 
 import json
+import re
 import uuid
 
 import pytest
@@ -69,7 +70,7 @@ def test_config_section_explains_itself_and_saves(page, dashboard) -> None:
         "Langfuse keys",
     ):
         assert label.lower() in text, label
-    assert "jp.cloud.langfuse.com" in text  # the region list is in the help
+    assert re.search(r"\bjp\.cloud\.langfuse\.com\b", text)  # the region list is in the help
     assert "no keys yet" in text
     assert section.get_by_test_id("observability-full-warning").count() == 0
 

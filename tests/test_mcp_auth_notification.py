@@ -16,6 +16,8 @@ already have.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from olano.runtime.server import _mcp_auth_key, _report_mcp_auth_required
@@ -53,7 +55,7 @@ def test_a_spent_grant_rings_with_the_panel_that_fixes_it(bell) -> None:
     assert row["dedupe_key"] == f"mcp_auth_required:{AGENT}:{URL}"
     # The host, not the whole URL — the title is read at a glance in a panel
     # 360px wide.
-    assert "mcp.stripe.com" in row["title"]
+    assert re.search(r"\bmcp\.stripe\.com\b", row["title"])
     # A row that names a problem and cannot open the fix is a dead end the
     # operator has to resolve by hand; every producer that can name a route
     # passes one.

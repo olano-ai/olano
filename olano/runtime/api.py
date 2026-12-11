@@ -1646,19 +1646,31 @@ def _agent_config_path(name: str, create_dir: bool = False) -> Path:
     is honored (matches loader.list_agents / find_agent_config_path); hardcoding
     ``~/.olano/agents`` desynced reads from enumeration under a custom home."""
     from olano.config.home import get_olano_paths
+    from olano.security.safe_paths import UnsafePathError, contained_path, is_single_segment
 
     local_root = Path("agents").resolve()
     global_root = get_olano_paths().agents_dir
     fname = "agent.json5"
 
+    # The handle comes straight from a URL segment on most callers; a name that
+    # is not one plain path component can never be an agent.
+    if not is_single_segment(name):
+        raise FileNotFoundError(f"agent.json5 not found for {name!r}")
+
     for root in (local_root, global_root):
-        candidate = root / name / fname
+        try:
+            candidate = contained_path(root, name, fname)
+        except UnsafePathError:
+            continue
         if candidate.exists():
             return candidate
 
     if create_dir:
         target_root = local_root if local_root.exists() else global_root
-        target = target_root / name
+        try:
+            target = contained_path(target_root, name)
+        except UnsafePathError:
+            raise FileNotFoundError(f"agent.json5 not found for {name!r}") from None
         target.mkdir(parents=True, exist_ok=True)
         return target / fname
 

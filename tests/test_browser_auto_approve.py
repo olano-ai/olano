@@ -4,6 +4,7 @@ change it (the dashboard API, the agent's own tool, AgentFather's tool)."""
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -147,7 +148,7 @@ def test_a_matching_rule_lets_the_action_through_with_a_visible_note(monkeypatch
     _rules(monkeypatch, {"site": "linkedin.com", "actions": ["send"]})
     hit = auto_approve.match("scout", SEND, "https://www.linkedin.com/messaging/")
     assert hit is not None
-    assert "linkedin.com" in hit.note() and "Approved automatically" in hit.note()
+    assert re.search(r"\blinkedin\.com\b", hit.note()) and "Approved automatically" in hit.note()
 
 
 def test_no_rule_covers_another_site_another_kind_or_a_protected_action(monkeypatch):
@@ -284,14 +285,14 @@ def test_set_tool_writes_once_confirmed_and_get_reads_back(agent, monkeypatch):
             {"rules": [{"site": "https://LinkedIn.com/", "actions": ["send"]}]}
         )
         assert '"changed": true' in out
-        assert "linkedin.com" in browser_get_auto_approvals.invoke({})
+        assert re.search(r"\blinkedin\.com\b", browser_get_auto_approvals.invoke({}))
         # The same rules again is not a change and asks nobody.
         browser_set_auto_approvals.invoke(
             {"rules": [{"site": "linkedin.com", "actions": ["send"]}]}
         )
     finally:
         current_agent.reset(token)
-    assert len(asked) == 1 and "linkedin.com" in asked[0]
+    assert len(asked) == 1 and re.search(r"\blinkedin\.com\b", asked[0])
     assert auto_approve.current_rules(agent)[0]["site"] == "linkedin.com"
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock, patch
 
 
@@ -33,7 +34,7 @@ def test_web_search_returns_results(monkeypatch):
         result = web_search.invoke({"query": "Python", "max_results": 3})
 
     assert "Python docs" in result
-    assert "https://python.org" in result
+    assert re.search(r"https://python\.org\b", result)
 
 
 def test_web_search_no_results(monkeypatch):

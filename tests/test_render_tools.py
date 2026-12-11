@@ -14,6 +14,7 @@ the parts that don't need one.
 
 from __future__ import annotations
 
+import re
 import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -424,7 +425,7 @@ def test_remote_assets_follow_the_agents_egress_lists(ws: Path):
         result = render_html_image.func(html=html, width=400, height=300, scale=1)
     assert "Saved:" in result, result
     assert "[egress] Blocked 2 request(s)" in result
-    assert "127.0.0.1" in result and "fonts.example.net" in result
+    assert "127.0.0.1" in result and re.search(r"\bfonts\.example\.net\b", result)
 
 
 def test_a_save_path_outside_the_workspace_is_refused(ws: Path, tmp_path_factory):

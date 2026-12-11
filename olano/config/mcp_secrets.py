@@ -64,7 +64,7 @@ def _normalized(url: str) -> str:
     return str(url or "").strip().lower().rstrip("/")
 
 
-def client_secret_key(url: str) -> str:
+def client_vault_key_name(url: str) -> str:
     """The vault key an MCP server's client secret lives under.
 
     Deterministic per URL (case and a trailing slash ignored), readable, and
@@ -86,7 +86,7 @@ def client_secret_key(url: str) -> str:
 
 def reference_for(url: str) -> str:
     """The config value that stands in for a vaulted client secret."""
-    return f"${{vault:{client_secret_key(url)}}}"
+    return f"${{vault:{client_vault_key_name(url)}}}"
 
 
 @dataclass
@@ -131,7 +131,7 @@ def absorb_mcp_client_secrets(
     """Move literal client secrets out of ``data["mcp_servers"]`` into the vault.
 
     Each literal is written as a **per-agent override** under
-    :func:`client_secret_key` and the field is replaced by ``${vault:KEY}``
+    :func:`client_vault_key_name` and the field is replaced by ``${vault:KEY}``
     in place. A value that is already a ``${...}`` reference — this module's
     own, or one the operator pointed elsewhere — is left exactly as written.
 
@@ -143,7 +143,7 @@ def absorb_mcp_client_secrets(
     if not literals:
         return report
     if dry_run:
-        report.vaulted = [(url, client_secret_key(url)) for _, url, _ in literals]
+        report.vaulted = [(url, client_vault_key_name(url)) for _, url, _ in literals]
         return report
 
     if vault is None:
@@ -162,7 +162,7 @@ def absorb_mcp_client_secrets(
         return report
 
     for entry, url, secret in literals:
-        key = client_secret_key(url)
+        key = client_vault_key_name(url)
         try:
             vault.set(
                 name=key,

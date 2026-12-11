@@ -56,7 +56,14 @@ interface FileResponse {
 // Strip HTML comments (the seed's inline hints) so the rendered preview stays
 // clean; the raw editor keeps them so the scaffold guides first-time edits.
 function stripComments(text: string): string {
-  return text.replace(/<!--[\s\S]*?-->/g, "");
+  // Repeat until stable: removing one comment can join the halves of another
+  // ("<!-<!-- -->- x -->").
+  let out = text;
+  for (;;) {
+    const next = out.replace(/<!--[\s\S]*?-->/g, "");
+    if (next === out) return out;
+    out = next;
+  }
 }
 
 // True when the comment-stripped text has real content (a bullet or a

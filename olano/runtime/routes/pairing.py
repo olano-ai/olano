@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 
 from olano.runtime import api as _api
 from olano.runtime import auth as auth_layer
+from olano.security.safe_paths import is_single_segment
 
 
 def register_pairing_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -> None:
@@ -495,6 +496,8 @@ def register_pairing_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]
         # Spawns/observes the pairing bridge for a specific agent (or the global
         # session when unscoped) — a connector-management action: admin-or-owner
         # of the agent, admin for the global session.
+        if agent and not is_single_segment(agent):
+            raise HTTPException(status_code=400, detail="Invalid agent name.")
         if agent:
             auth_layer.assert_agent_admin(agent)
         else:

@@ -10,6 +10,7 @@ envelope out of the model's context.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlparse
 
 import pytest
 
@@ -124,12 +125,12 @@ class TestEnvironmentRouting:
         monkeypatch.setenv("QUICKBOOKS_ENVIRONMENT", "sandbox")
         fake = _install(monkeypatch)
         qb.get_tool("quickbooks_list_customers").invoke({"limit": 1})
-        assert "sandbox-quickbooks.api.intuit.com" in fake.calls[0]["url"]
+        assert urlparse(fake.calls[0]["url"]).hostname == "sandbox-quickbooks.api.intuit.com"
 
     def test_default_targets_production_host(self, monkeypatch: pytest.MonkeyPatch, creds):
         fake = _install(monkeypatch)
         qb.get_tool("quickbooks_list_customers").invoke({"limit": 1})
-        assert "//quickbooks.api.intuit.com" in fake.calls[0]["url"]
+        assert urlparse(fake.calls[0]["url"]).hostname == "quickbooks.api.intuit.com"
 
 
 # ── Pure helpers ────────────────────────────────────────────────────────────

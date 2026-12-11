@@ -223,7 +223,7 @@ def test_an_auto_approval_rule_sends_without_asking_and_says_so(site, browser_on
 
     page = _invoke(browser_navigate, {"url": _url(site)})
     out = _invoke(browser_click, {"ref": _ref(page, "button", "Send")})
-    assert "Approved automatically" in out and "shop.example.com" in out
+    assert "Approved automatically" in out and re.search(r"\bshop\.example\.com\b", out)
     assert [p for p, _ in site.posts] == ["/send"]
 
     page = _invoke(browser_navigate, {"url": _url(site)})

@@ -12,6 +12,8 @@ deterministic and never touch api.olano.ai.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from click.testing import CliRunner
 
@@ -139,7 +141,7 @@ def test_bundled_vendor_endpoints_match_vendor_docs(offline) -> None:
     assert by_slug["canva"]["url"] == "https://mcp.canva.com/mcp"
     assert by_slug["canva"]["oauthClient"] == "preregistered"
     assert by_slug["intercom"]["url"] == "https://mcp.intercom.com/mcp"
-    assert "mcp.eu.intercom.com" in by_slug["intercom"]["notes"]
+    assert re.search(r"\bmcp\.eu\.intercom\.com\b", by_slug["intercom"]["notes"])
 
 
 def test_bundled_composio_preset(offline) -> None:

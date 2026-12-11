@@ -17,7 +17,10 @@ import logging
 import socket as _socket
 import time
 from typing import Any, Optional, cast
-from xml.etree import ElementTree as ET
+
+# The callback body is XML from the open internet, parsed before its signature
+# can be checked, so it goes through a parser that refuses entity expansion.
+from defusedxml import ElementTree as ET
 
 try:
     from aiohttp import web

@@ -18,6 +18,7 @@ because there the key IS the configuration.
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 import httpx
@@ -122,7 +123,7 @@ def test_web_search_uses_managed_service_when_keyless(monkeypatch) -> None:
         },
     )
     out = ws._web_search_impl("anything", max_results=3)
-    assert "Answer" in out and "https://a.test" in out
+    assert "Answer" in out and re.search(r"https://a\.test\b", out)
 
 
 def test_web_search_byok_key_wins_over_managed(monkeypatch) -> None:

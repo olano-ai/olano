@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 import pytest
@@ -102,9 +103,9 @@ class TestMcpBlock:
         block = PromptAssembler(config, workspace, mcp_summary=summary)._build_mcp_block()
         assert "MCP servers (live status)" in block
         # Connected server + its tool names are surfaced.
-        assert "hs_contacts" in block and "mcp.hubspot.com" in block
+        assert "hs_contacts" in block and re.search(r"\bmcp\.hubspot\.com\b", block)
         # Down server is flagged as not-connected, not claimed as usable.
-        assert "mcp.stripe.com" in block and "auth_required" in block
+        assert re.search(r"\bmcp\.stripe\.com\b", block) and "auth_required" in block
         assert "not connected" in block
 
 

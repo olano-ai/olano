@@ -268,13 +268,13 @@ def test_keys_are_reserved_and_never_resolve_for_an_agent(lionclaw_home, vault):
     credentials.store_credentials(PK, SK)
     for name in (
         credentials.PUBLIC_KEY_NAME,
-        credentials.SECRET_KEY_NAME,
+        credentials.SK_VAULT_NAME,
         credentials.HOST_NAME,
         credentials.USER_SALT_NAME,
     ):
         assert is_runtime_secret(name)
     with agent_runtime_context("merli", {}):
-        assert get_credential(credentials.SECRET_KEY_NAME) == ""
+        assert get_credential(credentials.SK_VAULT_NAME) == ""
         assert get_credential(credentials.PUBLIC_KEY_NAME) == ""
 
 
