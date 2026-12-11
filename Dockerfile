@@ -12,7 +12,7 @@ RUN git clone --depth 1 --branch ${GOGCLI_REF} https://github.com/steipete/gogcl
     && install -Dm755 ./bin/gog /out/gog
 
 
-FROM python:3.15-slim
+FROM python:3.14-slim
 
 # ── Layer order is the whole point of this file ──────────────────────────────
 # Every managed box pulls this image on first boot and on every console update,

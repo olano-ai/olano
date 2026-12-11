@@ -240,7 +240,7 @@ async def test_full_mcp_handshake_through_planned_launch(tmp_path, monkeypatch):
 # Every npx-launched stdio MCP server runs on the image's `node`. Debian
 # bookworm's `nodejs` is 18, and servers that declare Node 20, 22 or 24 died at
 # startup there while the directory still offered them (2026-11-28: 85 of 117
-# vetted keyless servers). The image now ships Node 24 from the official image.
+# vetted keyless servers). The image now ships Node 26 from the official image.
 
 #: An official reference server whose published package declares Node >=24, so
 #: it starts only on an image that really carries it. Pinned: a moving version

@@ -20,7 +20,9 @@ RUN git clone --depth 1 --branch ${GOGCLI_REF} https://github.com/steipete/gogcl
 # keyless servers failed to start on 18 and started on 24). Copying the binary
 # and npm out of the matching Debian release keeps the glibc the same and needs
 # no third-party apt repository. Bump the tag deliberately; the signature's
-# "schema" moves with it (lionclaw_docker._container_signature).
+# "schema" moves with it (lionclaw_docker._container_signature). Node 26's
+# binary links libatomic.so.1, which bookworm-slim does not carry, so
+# `libatomic1` is in the apt list below; without it `node` cannot start at all.
 FROM node:26.14.0-bookworm-slim AS node-runtime
 
 
@@ -140,6 +142,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rsync \
     make \
     libcap2-bin \
+    libatomic1 \
     && setcap -r /usr/bin/ping \
     && rm -rf /var/lib/apt/lists/*
 
@@ -158,7 +161,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && apt-get update && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Node.js 24 + npm from the node-runtime stage above, at the paths the official
+# Node.js 26 + npm from the node-runtime stage above, at the paths the official
 # image uses. /usr/local/bin is ahead of /usr/bin on PATH, and Debian's nodejs is
 # no longer installed, so there is one `node` in the image.
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
