@@ -314,9 +314,10 @@ and confirm it landed.
 
 ## Step 5 — Prove it works before adding anything
 
-**Restart, then verify.** A running agent does not hot-reload skills or config —
-`olano_restart_agent(name)`, then `olano_diagnose_agent` / `olano_agent_status`,
-and `olano_doctor` if something looks wrong.
+**Restart, then verify.** A running agent does not hot-reload its configuration,
+so `olano_restart_agent(name)`, then `olano_diagnose_agent` / `olano_agent_status`,
+and `olano_doctor` if something looks wrong. A newly installed skill needs no
+restart: the agent reads it in its next new conversation.
 
 **Test it yourself first.** `olano_test_agent(agent, user_message)` runs a
 real turn of the agent on a separate test thread and returns its reply, every

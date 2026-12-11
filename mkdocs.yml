@@ -155,6 +155,7 @@ nav:
       - Multi-user: feature-guides/multi-user.md
       - Subscriptions and monetization: feature-guides/subscriptions-and-monetization.md
       - MCP servers: feature-guides/mcp-servers.md
+      - Coding agents: feature-guides/coding-agents.md
       - Browser control: feature-guides/browser.md
       - Webhooks: feature-guides/webhooks.md
       - Pages, sites and web apps: feature-guides/pages.md
@@ -168,6 +169,7 @@ nav:
       - The mobile app: feature-guides/mobile-app.md
       - Budgets: feature-guides/budgets.md
       - Ask the agent: feature-guides/ask-the-agent.md
+      - Moving from OpenClaw or Hermes Agent: feature-guides/moving-from-openclaw-or-hermes.md
       - Beyond the deployment, A2A and MCP: feature-guides/a2a-and-mcp.md
   - Models and credits: models-and-credits.md
   - Olano Cloud: olano-cloud.md

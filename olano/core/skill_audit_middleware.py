@@ -30,6 +30,17 @@ third set rides along: skills whose ``requires_tools`` frontmatter names tools
 this agent does not have (``skills.loader.compute_gated_skills``) — "not written
 for this agent", which is a third answer again.
 
+All three are computed once, when the agent is built, but a skill installed or
+replaced later reaches the agent's next new conversation without a restart
+(deepagents re-reads the skill folders for every new thread). So the filter
+also checks, at prompt time, every skill the build did not see: the builder
+hands it the fingerprint of each SKILL.md it checked (taken before the checks
+ran), and any entry whose SKILL.md is new or reads differently goes through
+``skills.loader.late_skill_block_reason``, the same three rules applied to that
+one file, memoized by fingerprint. An installed skill therefore never reaches a
+prompt unchecked. A path the host cannot see (a remote sandbox's own files) is
+left to the name list, as before: the build-time checks never saw it either.
+
 ``SkillQuarantineMiddleware`` (below) applies the same idea to DEGRADED learned
 shadows flagged by the preservation gate (``compute_quarantined_shadows``):
 instead of pruning, it swaps the shadow's entry back to the original skill it
@@ -40,6 +51,7 @@ prompt.
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents.middleware import AgentMiddleware
@@ -47,23 +59,76 @@ from langchain.agents.middleware import AgentMiddleware
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from olano.config.agent_config import AgentConfig
+
 logger = logging.getLogger(__name__)
+
+# Bound on the per-agent memo of skills checked after the build.
+_LATE_MEMO_CAP = 2000
 
 
 class SkillAuditFilterMiddleware(AgentMiddleware):
-    """Remove audit-flagged and operator-disabled skills from ``skills_metadata``."""
+    """Remove audit-flagged and operator-disabled skills from ``skills_metadata``.
 
-    def __init__(self, *, blocked_skills: Mapping[str, str]) -> None:
+    With ``config`` it also checks every skill the build did not (see the module
+    docstring); ``checked`` maps the normalized SKILL.md path of each skill the
+    build checked to its fingerprint at that time.
+    """
+
+    def __init__(
+        self,
+        *,
+        blocked_skills: Mapping[str, str],
+        config: AgentConfig | None = None,
+        checked: Mapping[str, tuple[int, ...]] | None = None,
+    ) -> None:
         super().__init__()
         # name -> reason; only the names matter here.
         self._blocked = set(blocked_skills)
+        self._config = config
+        self._checked = dict(checked or {})
+        # normalized SKILL.md path -> (fingerprint, reason or None), for skills
+        # checked here because the build never saw them in this form.
+        self._late: dict[str, tuple[tuple[int, ...], str | None]] = {}
 
     @property
     def name(self) -> str:
         return "SkillAuditFilterMiddleware"
 
+    def _late_reason(self, entry: Any) -> str | None:
+        """Why a skill the build did not check must stay out, or ``None``."""
+        if self._config is None:
+            return None
+        try:
+            raw = str(entry.get("path") or "")
+        except Exception:
+            return None
+        if not raw:
+            return None
+        from olano.skills.loader import late_skill_block_reason, skill_md_fingerprint
+
+        path = os.path.normpath(raw)
+        fingerprint = skill_md_fingerprint(path)
+        if fingerprint is None or self._checked.get(path) == fingerprint:
+            return None
+        memo = self._late.get(path)
+        if memo is not None and memo[0] == fingerprint:
+            return memo[1]
+        reason = late_skill_block_reason(self._config, path)
+        if len(self._late) >= _LATE_MEMO_CAP:
+            self._late.clear()
+        self._late[path] = (fingerprint, reason)
+        if reason:
+            logger.warning(
+                "Skill %r appeared after agent %r was built and is kept out of its prompt: %s",
+                str(entry.get("name")),
+                self._config.name,
+                reason,
+            )
+        return reason
+
     def _pruned(self, state: Any) -> dict[str, Any] | None:
-        if not self._blocked:
+        if not self._blocked and self._config is None:
             return None
         try:
             md = state.get("skills_metadata") if hasattr(state, "get") else None
@@ -71,7 +136,11 @@ class SkillAuditFilterMiddleware(AgentMiddleware):
             return None
         if not md:
             return None
-        kept = [s for s in md if str(s.get("name")) not in self._blocked]
+        kept = [
+            s
+            for s in md
+            if str(s.get("name")) not in self._blocked and self._late_reason(s) is None
+        ]
         if len(kept) == len(md):
             return None
         logger.debug("Pruned %d blocked skill(s) from the prompt", len(md) - len(kept))
@@ -89,12 +158,23 @@ class SkillAuditFilterMiddleware(AgentMiddleware):
 
 
 def build_skill_audit_filter_middleware(
-    *, blocked_skills: Mapping[str, str]
+    *,
+    blocked_skills: Mapping[str, str],
+    config: AgentConfig | None = None,
+    checked: Mapping[str, tuple[int, ...]] | None = None,
 ) -> list[AgentMiddleware]:
-    """Return the filter middleware, or ``[]`` when nothing is blocked."""
-    if not blocked_skills:
+    """Return the filter middleware.
+
+    Always one when ``config`` is given, because a skill installed after the
+    build has to be checked at prompt time even when nothing was blocked at
+    build. Without ``config`` (name list only) it is ``[]`` when nothing is
+    blocked.
+    """
+    if not blocked_skills and config is None:
         return []
-    return [SkillAuditFilterMiddleware(blocked_skills=blocked_skills)]
+    return [
+        SkillAuditFilterMiddleware(blocked_skills=blocked_skills, config=config, checked=checked)
+    ]
 
 
 class SkillQuarantineMiddleware(AgentMiddleware):

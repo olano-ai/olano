@@ -758,6 +758,11 @@ def _classify_interrupt_action_risk(action: dict[str, Any]) -> str:
         return "low"
     if _always_asks_human(action):
         return "high"
+    if name == "coding_agent_run":
+        # A coding agent runs commands of its own choosing. Its card carries a
+        # task, not a command, so there is nothing to grade as low risk, and
+        # the low-risk auto-approve switch must never start one.
+        return "high"
     if name in _CROSS_AGENT_EXEC_TOOL_NAMES:
         # Never "low": even a read-only command runs inside ANOTHER agent's
         # workspace, so the low-risk auto-approve switch must not skip the human.
@@ -3910,7 +3915,17 @@ class AgentRunner:
                 for tid, tc_data in list(pending.items()):
                     if tc_data.get("suppressed") or tid in suppressed_tool_ids:
                         continue
-                    if tc_data.get("name") and not tc_data.get("announced"):
+                    if not tc_data.get("name"):
+                        # A nameless entry is a streaming artifact, not a call:
+                        # a continuation chunk (no id, no name) parsed on its own
+                        # lands under a `None` or index key, and some providers
+                        # end every turn with an empty `{}` chunk. Nothing was
+                        # announced for it, so persisting it only left a
+                        # `tool: {}` row at the end of every transcript. A real
+                        # call always carries its name, either from the stream
+                        # or from its ToolMessage, which pops it above.
+                        continue
+                    if not tc_data.get("announced"):
                         tool_iterations += 1
                         for notice in self._maybe_budget_notice(
                             tool_iterations,

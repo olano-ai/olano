@@ -230,7 +230,7 @@ def test_agentfather_is_not_gated_for_the_admin_playbooks_but_a_plain_agent_is()
 
     built_in = {s["name"]: s for s in discover_skills(_builtin_source_dir())}
     gated = {name for name, s in built_in.items() if s.get("requires_tools")}
-    playbooks = {"olano-admin", "olano-agent-builder"}
+    playbooks = {"olano-admin", "olano-agent-builder", "olano-import"}
     assert playbooks <= gated
 
     father = AgentConfig(**load_archetype_template("agentfather"))

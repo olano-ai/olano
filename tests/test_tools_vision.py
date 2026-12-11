@@ -418,7 +418,9 @@ def test_unrouted_olano_vision_is_not_offered_as_the_retry():
     # And it says whose problem this is, instead of demanding provider keys the
     # customer deliberately does not have.
     assert "Olano-side routing problem" in result
-    assert "olano models gateway --probe" in result
+    # ...and where the operator can look: the dashboard, never a shell command.
+    assert "Config → Olano model gateway" in result
+    assert "olano models gateway" not in result
 
 
 def test_second_call_annotates_the_remembered_failure():

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+import yaml
 
 from olano.security.delegate_guards import DEFAULT_MAX_ITERATIONS, DEFAULT_TIMEOUT_SECONDS
 
@@ -144,6 +148,87 @@ def skill_name_violation(name: str, directory_name: str) -> str | None:
     return None
 
 
+# deepagents' own size cap and frontmatter pattern (``middleware/skills.py``:
+# ``MAX_SKILL_FILE_SIZE`` and ``_FRONTMATTER_PATTERN``), mirrored so the check
+# below accepts exactly the files the agent's skills scan accepts.
+SKILL_FILE_MAX_CHARS = 10 * 1024 * 1024
+_STRICT_FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+
+
+def _yaml_error_reason(exc: yaml.YAMLError, line_offset: int) -> str:
+    """One sentence naming the SKILL.md line and column a YAML error points at."""
+    problem = str(getattr(exc, "problem", "") or "").strip()
+    mark = getattr(exc, "problem_mark", None) or getattr(exc, "context_mark", None)
+    where = ""
+    line_text = ""
+    if mark is not None:
+        line_no = line_offset + int(mark.line) + 1
+        where = f" at line {line_no}, column {int(mark.column) + 1}"
+        buffer = getattr(mark, "buffer", None)
+        if isinstance(buffer, str):
+            lines = buffer.splitlines()
+            if 0 <= mark.line < len(lines):
+                line_text = lines[mark.line].strip()
+    reason = f"the SKILL.md frontmatter is not valid YAML{where}: {problem or exc}"
+    if line_text:
+        reason += f" (in `{line_text[:120]}`)"
+    if "mapping values are not allowed" in problem:
+        reason += (
+            ". A value that contains a colon followed by a space must be quoted:"
+            ' wrap the whole value in double quotes, e.g. description: "Use it: like this"'
+        )
+    return reason
+
+
+def parse_skill_frontmatter_strict(text: str) -> tuple[dict[str, Any] | None, str | None]:
+    """The frontmatter of a SKILL.md exactly as the agent's skills scan reads it.
+
+    Returns ``(fields, None)`` for a SKILL.md deepagents' ``SkillsMiddleware``
+    loads, else ``(None, reason)``. A **mirror** of the skip conditions in
+    deepagents' ``_parse_skill_metadata`` (the size, a ``---`` block that
+    ``yaml.safe_load`` parses to a mapping, a non-empty ``name`` and
+    ``description``), pinned to it by ``tests/test_skill_frontmatter_strict.py``.
+
+    :func:`_read_frontmatter` is deliberately lenient (it falls back to a
+    line parser), which is right for olano's own listings and wrong as a gate:
+    a SKILL.md it reads fine may never reach the agent's prompt, and nothing
+    but a log line says so. The installer refuses on this answer, and
+    :func:`discover_skills` reports it as ``load_error``.
+
+    ``reason`` names the line and column for a YAML error, counted in the
+    SKILL.md file itself, so the author can go straight to it.
+    """
+    if len(text) > SKILL_FILE_MAX_CHARS:
+        return None, "SKILL.md is larger than 10 MB"
+    match = _STRICT_FRONTMATTER_RE.match(text)
+    if match is None:
+        return None, (
+            "SKILL.md has no YAML frontmatter: it must start with a line holding only"
+            " `---`, then `name:` and `description:` lines, then a closing `---` line"
+        )
+    line_offset = text[: match.start(1)].count("\n")
+    try:
+        data = yaml.safe_load(match.group(1))
+    except yaml.YAMLError as exc:
+        return None, _yaml_error_reason(exc, line_offset)
+    if not isinstance(data, dict):
+        return None, "the SKILL.md frontmatter is not a set of fields (`key: value` lines)"
+    # str() as deepagents does it, so the two accept exactly the same files.
+    name = str(data.get("name", "")).strip()
+    description = str(data.get("description", "")).strip()
+    if not name or not description:
+        missing = " and ".join(
+            field for field, value in (("name", name), ("description", description)) if not value
+        )
+        return None, f"the SKILL.md frontmatter has no name or no description (missing: {missing})"
+    return {**{str(k): v for k, v in data.items()}, "name": name, "description": description}, None
+
+
+def skill_load_error(text: str) -> str | None:
+    """Why the agent's skills scan would skip a SKILL.md with *text*, or ``None``."""
+    return parse_skill_frontmatter_strict(text)[1]
+
+
 def discover_skills(skills_dir: Path) -> list[dict[str, Any]]:
     """
     Recursively walk a skills directory and return a list of skill metadata dicts.
@@ -180,6 +265,12 @@ def discover_skills(skills_dir: Path) -> list[dict[str, Any]]:
         naming spec (see :func:`skill_name_violation`), or ``None``. Reported,
         never enforced: deepagents still loads a violating skill, so dropping it
         here would take away a working skill over a naming rule.
+      - ``load_error``: optional str, why the agent's skills scan SKIPS this
+        skill (see :func:`parse_skill_frontmatter_strict`: no frontmatter,
+        invalid YAML, no name or description), or ``None``. Unlike
+        ``spec_error`` this one is fatal upstream: the skill never reaches the
+        agent's prompt. It is still listed here (read leniently) so every
+        surface can say which skill is broken and why, instead of it vanishing.
 
     ``max_iterations`` / ``timeout_seconds`` default to the ``delegate_guards``
     constants for subagent-tier skills. That is a **per-skill** budget declared
@@ -203,7 +294,8 @@ def discover_skills(skills_dir: Path) -> list[dict[str, Any]]:
             continue
         found_dirs.append(skill_dir)
 
-        content = skill_md.read_text(encoding="utf-8").strip()
+        raw = skill_md.read_text(encoding="utf-8")
+        content = raw.strip()
         fm = _read_frontmatter(content)
         if fm:
             name = str(fm.get("name", skill_dir.name)).strip() or skill_dir.name
@@ -267,6 +359,7 @@ def discover_skills(skills_dir: Path) -> list[dict[str, Any]]:
                 # Present only when the skill defines its own recurring tasks.
                 "heartbeat_path": str(heartbeat_md) if heartbeat_md.exists() else None,
                 "spec_error": skill_name_violation(name, skill_dir.name),
+                "load_error": skill_load_error(raw),
             }
         )
     return skills
@@ -481,6 +574,87 @@ def compute_skipped_skills(
             ]
             skipped[result.skill_name] = "; ".join(dict.fromkeys(reasons)) or "flagged by audit"
     return skipped
+
+
+SkillPrint = tuple[int, int, int, int]
+
+
+def skill_md_fingerprint(path: str) -> SkillPrint | None:
+    """What a SKILL.md is on disk right now, or ``None`` when the host cannot see it.
+
+    Every check that decides whether a skill may reach a prompt (the security
+    audit, ``requires_tools``, ``disabled_skills``) reads the SKILL.md and
+    nothing else, so its device, inode, mtime and size tell whether an earlier
+    verdict still holds: a folder replaced by an install, or a SKILL.md edited
+    in place, reads differently.
+    """
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def skill_md_fingerprints(config: AgentConfig, workspace: Workspace) -> dict[str, SkillPrint]:
+    """The fingerprint of every SKILL.md under the agent's skill sources.
+
+    Keyed by normalized path. The builder takes this *before* it runs its
+    checks, so a skill that changes while they run reads as changed at prompt
+    time and is checked again instead of trusted (see
+    ``core.skill_audit_middleware``).
+    """
+    prints: dict[str, SkillPrint] = {}
+    for d in _skill_source_dirs(config, workspace):
+        for skill_md in Path(d).rglob("SKILL.md"):
+            fingerprint = skill_md_fingerprint(str(skill_md))
+            if fingerprint is not None:
+                prints[os.path.normpath(str(skill_md))] = fingerprint
+    return prints
+
+
+def late_skill_block_reason(config: AgentConfig, skill_md: str) -> str | None:
+    """Why a skill the build never checked must stay out of the prompt, or ``None``.
+
+    The builder checks every skill once: the security audit
+    (:func:`compute_skipped_skills`), ``requires_tools``
+    (:func:`compute_gated_skills`) and ``disabled_skills``. A skill installed
+    or replaced after that reaches the agent's next new conversation without a
+    restart, so the prompt gate asks this for it and applies the same three
+    rules to its SKILL.md. A SKILL.md that cannot be read is kept out: nothing
+    unchecked reaches a prompt.
+    """
+    path = Path(skill_md)
+    try:
+        wanted = os.path.normpath(skill_md)
+        skill = next(
+            (
+                s
+                for s in discover_skills(path.parent)
+                if os.path.normpath(str(s.get("location") or "")) == wanted
+            ),
+            None,
+        )
+        name = str((skill or {}).get("name") or path.parent.name)
+        if name.lower() in disabled_skill_names(config):
+            return "switched off in disabled_skills"
+        if skill is not None:
+            gated = gated_skill_reason(skill, effective_tool_names(config))
+            if gated:
+                return gated
+        if getattr(config.security, "skill_audit", False):
+            from olano.security.skill_audit import audit_skill
+
+            level = getattr(config.security, "skill_audit_level", "strict")
+            result = audit_skill(path, level=level)
+            if not result.approved:
+                reasons = [
+                    str(f.get("description", "")) for f in result.findings if f.get("description")
+                ]
+                return "; ".join(dict.fromkeys(reasons)) or "flagged by audit"
+    except Exception as exc:  # unreadable or malformed: never let it through unchecked
+        logger.debug("late skill check failed for %s", skill_md, exc_info=True)
+        return f"could not be checked ({type(exc).__name__})"
+    return None
 
 
 def load_subagent_registry(config: AgentConfig, workspace: Workspace) -> dict[str, dict[str, Any]]:

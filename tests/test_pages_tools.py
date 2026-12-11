@@ -34,6 +34,14 @@ def test_page_start_publishes_and_reports_locked_state(ctx):
     assert get_page("my-report")["agent"] == "alice"
 
 
+def test_locked_note_points_at_the_dashboard_never_the_cli(ctx):
+    """The agent relays this note to a person, who may have no shell at all."""
+    out = pages_tools.pages_start.func(slug="report", directory="site")
+    assert "Pages tab, Viewer password" in out
+    assert "olano " not in out
+    assert "\u2014" not in out  # an em dash
+
+
 def test_page_start_reports_configured_auth(ctx):
     # The bound agent is 'alice'; its own credential is what unlocks its pages.
     set_page_auth("alice", "owner", "long-enough-pw")

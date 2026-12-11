@@ -275,6 +275,14 @@ export function SimpleChatView({
     if (pinnedRef.current) scrollToLatest();
   }, [session?.rev, scrollToLatest]);
 
+  // Inline media grows after it mounts, with no store change to mark it (an
+  // image when it loads, a video when its metadata arrives). Those events do
+  // not bubble, so the log listens in the capture phase and follows by the
+  // same rule: only while pinned.
+  const followGrowth = useCallback(() => {
+    if (pinnedRef.current) scrollToLatest();
+  }, [scrollToLatest]);
+
   // The user's own turns, oldest → newest: the corpus ArrowUp recalls in the
   // composer. `messages` is mutated in place by the store, so the memo is keyed
   // on the conversation plus its length — an array-identity key would never
@@ -632,7 +640,13 @@ export function SimpleChatView({
         </div>
       )}
 
-      <div className="chat-log simple-log" ref={logRef} onScroll={updatePinned}>
+      <div
+        className="chat-log simple-log"
+        ref={logRef}
+        onScroll={updatePinned}
+        onLoadCapture={followGrowth}
+        onLoadedMetadataCapture={followGrowth}
+      >
         {messages.length === 0 && arriving && !session && (
           <div className="simple-blank" aria-busy="true">
             <div className="spinner" />
@@ -783,6 +797,16 @@ export function SimpleChatView({
                       renderTools={(tools) => (
                         <ToolTrail tools={tools} subs={EMPTY_SUBS} detail={detail} />
                       )}
+                      approvals={m.approvals}
+                      renderApproval={(idx) =>
+                        m.approvals?.[idx] && (
+                          <ApprovalCard
+                            state={m.approvals[idx]}
+                            plain
+                            onDecide={(c) => resolveApproval(m.id, idx, c)}
+                          />
+                        )
+                      }
                     />
                   )}
 
@@ -813,9 +837,12 @@ export function SimpleChatView({
                     </div>
                   )}
 
-                  {m.approvals?.map((ap, idx) => (
-                    <ApprovalCard key={idx} state={ap} plain onDecide={(c) => resolveApproval(m.id, idx, c)} />
-                  ))}
+                  {/* A reply's approval cards are drawn by TurnBlocks above,
+                      where each arrived in the turn. */}
+                  {mine &&
+                    m.approvals?.map((ap, idx) => (
+                      <ApprovalCard key={idx} state={ap} plain onDecide={(c) => resolveApproval(m.id, idx, c)} />
+                    ))}
 
                   {mine ? (
                     <>

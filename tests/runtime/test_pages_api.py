@@ -61,7 +61,8 @@ def test_unknown_slug_404(client):
 def test_locked_until_owner_sets_password(client, published):
     r = client.get("/pages/report/")
     assert r.status_code == 503
-    assert "set-password" in r.text
+    assert "Viewer password" in r.text  # where to fix it: the dashboard, never the CLI
+    assert "olano " not in r.text
     assert "alice" in r.text  # names the owning agent
 
 

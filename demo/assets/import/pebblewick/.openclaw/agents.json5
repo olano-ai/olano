@@ -1,0 +1,15 @@
+{
+  agents: {
+    defaults: {
+      workspace: "~/.openclaw/workspace",
+      userTimezone: "Europe/Dublin",
+      model: { primary: "anthropic/claude-sonnet-4-6" },
+    },
+    entries: {
+      main: {
+        default: true,
+        identity: { name: "Slip", emoji: "🏺", theme: "a calm studio hand who knows every kiln load" },
+      },
+    },
+  },
+}

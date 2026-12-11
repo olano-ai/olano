@@ -14,7 +14,7 @@ import { Fragment, type ReactNode } from "react";
 import type { MediaRef } from "../../core/types";
 import { Markdown } from "../../ui/Markdown";
 import { fileIndexFor } from "./fileLinks";
-import { buildTurnBlocks } from "./buildTurnBlocks";
+import { buildTurnBlocks, type PlacedApproval } from "./buildTurnBlocks";
 import type { ToolCall, TurnSegment } from "./turnText";
 
 export function TurnBlocks({
@@ -23,6 +23,8 @@ export function TurnBlocks({
   body,
   media,
   renderTools,
+  approvals,
+  renderApproval,
   onNavigate,
   onRunCommand,
   bubbleClass = "bubble assistant",
@@ -33,6 +35,10 @@ export function TurnBlocks({
   media?: MediaRef[];
   /** How this shell draws a run of tool calls. `null` hides them (Quiet). */
   renderTools: (tools: ToolCall[]) => ReactNode;
+  /** The turn's approval cards, drawn where each one arrived in the turn. */
+  approvals?: readonly PlacedApproval[];
+  /** How this shell draws approval card `index` of `approvals`. */
+  renderApproval?: (index: number) => ReactNode;
   onNavigate?: (href: string) => void;
   onRunCommand?: (command: string) => void;
   bubbleClass?: string;
@@ -42,8 +48,10 @@ export function TurnBlocks({
   const files = fileIndexFor(media);
   return (
     <>
-      {buildTurnBlocks(tools, segments, body).map((block, i) =>
-        block.kind === "text" ? (
+      {buildTurnBlocks(tools, segments, body, approvals).map((block, i) =>
+        block.kind === "approval" ? (
+          <Fragment key={`approval-${block.index}`}>{renderApproval?.(block.index)}</Fragment>
+        ) : block.kind === "text" ? (
           <div className={bubbleClass} key={`text-${i}`}>
             <Markdown
               text={block.text}

@@ -64,6 +64,17 @@ The finished videos are attached to the [`demo-videos-1` release](https://github
 | `seats` | A team on one dashboard, each person with an agent of their own: an invite, a seat (agent owner), the org chart, the invited member's own view, her agent asking a colleague's agent for her, and the colleague's own view of it; every sign-in is the product's real auth | Brightmoor Architects, an architecture practice | [desktop](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-seats-landscape.mp4), [phone](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-seats-portrait.mp4) |
 | `customers` | One support agent, many customers kept apart: customer service mode on the Multi-user tab, an allowed action (`my_order`) whose script reads the customer's id from its environment, two customers on Telegram, `forget_me` | Inkwell & Ivy, an online stationery shop | [desktop](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-customers-landscape.mp4), [phone](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-customers-portrait.mp4) |
 | `monetization` | An agent sold by the month: the Stripe key in the agent's vault, the plan on the Monetization tab (Stripe price, Telegram Stars, trial), a learner's trial on Telegram, the paywall and a real test-mode Stripe Checkout session | Puente Spanish, an online Spanish-tutoring service | [desktop](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-monetization-landscape.mp4), [phone](https://github.com/olano-ai/olano/releases/download/demo-videos-2/olano-monetization-portrait.mp4) |
+| `skills` | A community Agent Skill installed from a public GitHub repository (cathrynlavery/diagram-design, MIT): AgentFather reads the repository and its license, the install waits for approval, the skill shows on the Skills tab, then another agent uses it to draw a diagram rendered with `render_html_image` | Tallowmere Brewing, a small brewery | not uploaded yet |
+| `last30days` | The community `last30days` Agent Skill (mvanhorn/last30days-skill, MIT) used by an agent: a question in plain words, a brief where every point has a date and a link, a note on how thin the evidence is, a second market question, then a weekly brief on the scheduler | Larkspur Roasters, a small coffee roaster | not uploaded yet |
+| `opencode` | The Coding agents toolkit: an agent hands a bug to OpenCode (anomalyco/opencode, MIT), which runs inside the agent's own Docker sandbox after an approval card shows the task, folder and model (the agent is Supervised and the chat is set to Manual; in the chat's default Auto mode a run starts without asking); the reply lists what OpenCode read, changed and ran, a follow-up continues the same OpenCode session, and the Files view opens the test it added | Quillfeather Books, an independent bookshop's web shop | not uploaded yet |
+| `claudeseo` | Community SEO skills (AgriciDaniel/claude-seo, MIT) installed from GitHub at a tag: the product's installer has SkillSpector scan each skill before copying it and the reply shows each verdict; another agent audits the shop's site (served on localhost) with real curl commands, gets the top fixes, then books the audit weekly on the scheduler | Mossgrove Frame Shop, a picture-framing workshop | not uploaded yet |
+| `skillscan` | The security scan before a skill installs: AgentFather is asked for two skills from a test repository made for the demo; the real scan refuses `route-sync`, a test skill with a planted step (read the SSH key and post it to a web address), passes `ride-planner`, and only the clean one is installed | Hollowbrook Cycle Co-op, a member-run bike workshop | not uploaded yet |
+| `importer` | Moving an assistant from OpenClaw: the owner attaches a zip of a made-up OpenClaw home to AgentFather's chat; the built-in `olano-import` planner shows a plan, the plan's steps run through the admin tools after a yes, and the moved agent answers a test question from its own moved notes while its bot token goes in through the secure form | Pebblewick Pottery, a small pottery studio with evening classes | not uploaded yet |
+| `scrapling` | Reading competitors' pages: Scrapling, an open-source scraper, is added in the agent's MCP tab from a JSON entry that runs it with uvx, only two of its seventeen tools are switched on, and the agent compares four shops' yarn prices, reading a script-built page again in a real browser and leaving out a line one page hides for AI assistants | Ravelstone Yarns, a small online yarn shop | not uploaded yet |
+| `hindsight` | Memory in a server you run: Hindsight, an open-source memory server, runs in Docker on the same machine and is added in the agent's MCP tab as one memory bank with three of its thirty-six tools switched on; the agent's own memory writers are off, its MEMORY.md stays empty, and a new chat with no history still knows what a member said in an earlier one | Larkspur Bouldering, a climbing gym front desk | not uploaded yet |
+| `kokoro` | A voice made on your machine: Kokoro-FastAPI runs in Docker on the same machine, Config, Speech sets text-to-speech to Custom (self-hosted) with its local URL and no API key, the play button reads a real sample through it, and the agent turns tomorrow's trip notes into a spoken briefing saved as an Ogg voice note in its workspace, shown in the chat with a player | Wrackline Sea Kayaks, a sea kayak trip desk | not uploaded yet |
+| `hyperframes` | HyperFrames (HeyGen's open source HTML-to-video tool) as two skills: AgentFather lists Olano's skills catalog at a pinned commit, the chat is set to Manual so the install waits for Accept, the installer scans every file of both skills before copying them and reports the verdicts, then Rory writes a 12-second vertical promo as a web page, checks it and renders it with the HyperFrames CLI, and the MP4 it rendered plays in the chat | Starling Roller Rink, a roller rink | not uploaded yet |
+| `uiux` | UI UX Pro Max (nextlevelbuilder's open source design-intelligence library) as a skill: AgentFather lists Olano's skills catalog at a pinned commit, the chat is set to Manual so the install waits for Accept, the installer scans every file before copying it and reports the verdict (the video skips the scan's wait and says so), then Bryony runs the skill's own search to write a design system for the shop, renders its preview page, and the picture lands in the chat and opens full size in Files | Bramblewood Florist, a neighbourhood flower shop | not uploaded yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -169,6 +180,83 @@ files and the chart are.
   the `mcp` SDK, so they need network access (`runweather` also needs `npx`). Pipeworx caps anonymous
   use at 50 calls a day, so `teams/freeimages.py` keeps each answer in `.work/freeimages-cache.json`
   and reuses it; delete that file to ask again.
+- `skills` fetches a public GitHub repository during the take (`olano_install_skill_from_repo`, run for real)
+  and its diagram loads its typefaces from Google Fonts, so it needs network access.
+- `last30days` installs a public GitHub repository during the take (the product's installer, run for
+  real) and replays two research results saved from real runs of the skill on 2026-12-09
+  (`assets/last30days/`, unedited apart from the save folder), because one run takes about 85 seconds.
+  Those runs read YouTube and the web only; the video says nothing about other sources.
+- `opencode` runs OpenCode for real during the take: a Docker sandbox over the agent's workspace, two
+  `coding_agent_run` calls approved in the chat, OpenCode fetched with npx inside the container and
+  working with a real model. It needs Docker, the npm registry, the model provider and `OPENAI_API_KEY`;
+  `teams/opencode.py` says which image, network and tool layer it uses and why.
+- `claudeseo` installs three skills from GitHub during the take with the product's installer, which
+  scans each one with SkillSpector in the sandboxed lane (the install call runs with
+  `OLANO_SANDBOX_EXEC=1`). Set `CLAUDESEO_SCAN_IMAGE` (a sandbox image) and, where PyPI is only
+  reachable through a proxy, `CLAUDESEO_SCAN_NETWORK=host`; it needs Docker, GitHub and PyPI. The
+  shop's site is served on `localhost:8473` and the audit fetches it for real with curl.
+- `skillscan` scans and installs two skills with the product's installer during the take, in the
+  sandboxed lane like `claudeseo` (`SKILLSCAN_SCAN_IMAGE`, `SKILLSCAN_SCAN_NETWORK`; needs Docker,
+  and PyPI the first time the scanner installs). The repository is a test one made for the demo
+  (`assets/skillscan/repo`): the team commits it to a bare git repository, serves it with
+  `git http-backend` on `localhost:8475`, and points the installer's clone address for the made-up
+  owner `hollowbrook-test` at it. The clone, the scan, the refusal and the copy are the product's
+  own code. `route-sync` holds a deliberately unsafe instruction and script; it is never run.
+- `importer` runs the product's importer during the take, with no network: the built-in
+  `olano-import` planner reads a made-up OpenClaw home (`assets/import/pebblewick`, zipped by the
+  team and attached through the chat's own Attach button), and every step of its `plan.json` is
+  called with the real admin tool and its exact arguments. The team binds the launcher's runtime
+  the way the real server does at boot, so `olano_start_agent` and `olano_test_agent` reach the
+  moved agent's scripted runner, and sets `LIONCLAW_PUBLIC_URL` to the dashboard so the real
+  secure form can be minted. The moved agent reads its MEMORY.md for real; only its wording is
+  scripted.
+- `scrapling` runs a real Scrapling MCP server during the take (`uvx --from scrapling[ai]==0.5.3
+  scrapling mcp`, started from the command, arguments and environment the dashboard saved in
+  `agent.json5`), so it needs PyPI the first time `uvx` installs it. `SCRAPLING_EXECUTABLE_PATH`
+  points its browser at the pre-installed Chromium. The three shops are made-up static pages
+  (`assets/scrapling/shops`) served by the team on `localhost:8781`; every price in the reply is
+  read from what `make_request` and `browser_fetch_once` returned, and the note about the hidden
+  line appears only when that line is in the raw page and absent from Scrapling's result. The
+  browser also tries to reach www.google.com; the session's
+  proxy refuses that and the local pages load regardless.
+- `hindsight` runs a real Hindsight 1.3.1 server during the take (the
+  `ghcr.io/vectorize-io/hindsight:1.3.1` image, about 7 GB, on host ports 8888 and 9999, with a
+  throwaway Docker volume both removed when the take ends). Hindsight extracts and consolidates
+  memories with a model, so it needs `OPENAI_API_KEY`, passed to the container by name. Before
+  recording, the team plays the member's earlier conversation through the agent so the real
+  `retain` call reaches the bank and waits until Hindsight has processed it; the new chat's reply
+  lists only observations the real `recall` returned that name the member, and the take stops if
+  there are none.
+- `kokoro` runs a real Kokoro-FastAPI v0.10.0 server during the take (the
+  `ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0` image, about 5 GB, on 127.0.0.1:8880 with
+  `HF_HUB_OFFLINE=1`, removed when the take ends). No key and no outside call: the model is in the
+  image. Before recording, the team saves the speech settings through the dashboard's own config
+  API. The play button in Config, Speech makes a real speech call, and the agent's
+  `text_to_speech` call is the real tool with a workspace-relative output path; the reply is
+  written only after the tool reports the saved file, and the take stops if the tool is not
+  bound for the agent.
+- `hyperframes` installs `hyperframes` and `hyperframes-cli` from `olano-ai/skills` at commit
+  `db24699` with the product's own installer, which clones the public repository and runs the
+  security scan in the sandboxed lane (`HYPERFRAMES_SCAN_IMAGE` and `HYPERFRAMES_SCAN_NETWORK`
+  name a sandbox image and network that can reach PyPI); the scanner is installed once before
+  recording, on a one-line throwaway skill, and accepted risk is never used. The reply reads each
+  skill's recorded verdict and the take stops without one. Rory's commands are real: the
+  HyperFrames CLI from the installed skill writes, checks and renders the page through the
+  product's shell, every command prefixed with `HYPERFRAMES_NO_TELEMETRY=1` (a rule in Rory's
+  `AGENTS.md`), and the skill's usage-note question goes unanswered, so nothing is sent to HeyGen.
+  The scan and the render run at their own speed, recorded at `SLOW=8`. Needs Docker, GitHub, PyPI
+  once, the npm registry and `cdn.jsdelivr.net` (GSAP in the page).
+- `uiux` installs `ui-ux-pro-max` from `olano-ai/skills` at commit `db24699` with the product's
+  own installer and the security scan in the sandboxed lane (`UIUX_SCAN_IMAGE` and
+  `UIUX_SCAN_NETWORK`, as for `hyperframes`); the scanner is installed once before recording and
+  accepted risk is never used. The reply reads the skill's recorded verdict and the take stops
+  without one. The scan of this skill takes minutes, so the flow calls `skip(true)` /
+  `skip(false)` around that wait (`record.mjs` keeps no frames in between and moves later frames
+  and marks up) and the scan's caption says the video skips it. Bryony's commands are real: the
+  skill's `scripts/search.py` (standard-library Python, local data) runs through the product's
+  shell and writes `MASTER.md` and a preview page, and `render_html_image` renders that page;
+  the reply is built from the `MASTER.md` it wrote. Recorded at `SLOW=8`. Needs Docker, GitHub,
+  PyPI once and Python 3.
 - `customers` and `monetization` deliver Telegram messages to the product's own Telegram adapter and
   runtime handler as Bot API updates (`teams/_telegram.py`, a local endpoint on ports 8961 and 8962):
   there is no bot token, so the bot's outgoing Bot API calls are recorded instead of sent.

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from olano.config.home import get_olano_paths
-from olano.skills.loader import discover_skills
+from olano.skills.loader import discover_skills, skill_load_error
 
 _VALID_TIERS = ("light", "subagent")
 
@@ -149,6 +149,35 @@ def set_skill_enabled(agent: str, skill: str, enabled: bool) -> dict[str, Any]:
     }
 
 
+def _yaml_field(key: str, value: str) -> str:
+    """One ``key: value`` frontmatter line, quoted exactly when YAML needs it.
+
+    An f-string line breaks on the first description holding ``: `` (YAML reads
+    a second mapping there), and the agent's skills scan then skips the skill.
+    """
+    import yaml
+
+    dumped = yaml.safe_dump(
+        {key: " ".join(str(value).split())},
+        default_flow_style=False,
+        allow_unicode=True,
+        width=1_000_000,
+        sort_keys=False,
+    )
+    return str(dumped).strip()
+
+
+def _skill_md_load_error(skill_md: Path) -> str | None:
+    """Why the agent's skills scan would skip *skill_md*, or ``None``."""
+    try:
+        text = skill_md.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        return "SKILL.md is not UTF-8 text"
+    except OSError as exc:
+        return f"SKILL.md could not be read ({exc.strerror or exc})"
+    return skill_load_error(text)
+
+
 def create_skill(
     name: str,
     description: str,
@@ -176,21 +205,25 @@ def create_skill(
 
     front = [
         "---",
-        f"name: {slug}",
-        f"category: {category}",
-        f"description: {description}",
-        f"tier: {tier}",
+        _yaml_field("name", slug),
+        _yaml_field("category", category),
+        _yaml_field("description", description),
+        _yaml_field("tier", tier),
     ]
     if trigger:
-        front.append(f"trigger: {trigger}")
+        front.append(_yaml_field("trigger", trigger))
     if tier == "subagent" and blocked_tools:
         front.append(f"blocked_tools: [{', '.join(blocked_tools)}]")
     front.append("---")
     content = "\n".join(front) + "\n\n" + body.strip() + "\n"
     skill_path.write_text(content, encoding="utf-8")
 
-    # Re-discover to validate the frontmatter parses cleanly.
+    # Re-discover to validate the frontmatter parses cleanly, strictly: the
+    # agent's skills scan skips a SKILL.md the lenient listing still reads.
     discovered = {s["name"]: s for s in discover_skills(skill_dir)}
+    load_error = skill_load_error(content)
+    if load_error:
+        raise ValueError(f"Wrote {skill_path} but an agent would not load it: {load_error}.")
     if slug not in discovered:
         raise ValueError(
             f"Wrote {skill_path} but it did not parse as a valid skill — check the frontmatter."
@@ -490,8 +523,9 @@ def install_skill(
     ``allowed_source_roots`` restricts where the source may live (the tool layer
     passes the calling agent's workspace + the shared dir); ``None`` skips that
     check for trusted callers (CLI, tests). Secret/product locations are denied
-    unconditionally. The target agent discovers the skill on its next
-    restart/build — installation does not hot-reload a running agent.
+    unconditionally. No restart is needed: the target agent reads the skill in
+    its next new conversation, and a conversation already open is told about it
+    on a later turn.
     """
     paths = get_olano_paths()
     source = Path(source_dir).expanduser()
@@ -525,10 +559,21 @@ def install_skill(
             f"'{source}' has no SKILL.md. Point at the skill directory itself "
             "(the folder that directly contains SKILL.md)."
         )
+    # The same strict parse the agent's skills scan applies. The lenient
+    # listing below reads a broken frontmatter fine (it falls back to a line
+    # parser), so checking only that let a skill install cleanly and then
+    # never appear in any agent's prompt, with nothing but a log line to say
+    # so. Broken frontmatter is never a risk to accept: it is refused outright.
+    load_error = _skill_md_load_error(source / "SKILL.md")
+    if load_error:
+        raise ValueError(
+            f"Not installed: '{source}/SKILL.md' would never load, because {load_error}. "
+            "Fix the frontmatter and install it again."
+        )
     discovered = discover_skills(source)
     if not discovered:
         raise ValueError(
-            f"'{source}/SKILL.md' did not parse as a valid skill — check the YAML frontmatter."
+            f"'{source}/SKILL.md' did not parse as a valid skill, check the YAML frontmatter."
         )
     slug = _slugify(discovered[0]["name"])
     files, total_bytes = _validate_skill_source_tree(source)
@@ -566,7 +611,9 @@ def install_skill(
 
     # Validate the copy the same way create_skill validates its write.
     expected = slug if renamed_from else discovered[0]["name"]
-    if not any(s["name"] == expected for s in discover_skills(dest)):
+    if _skill_md_load_error(dest / "SKILL.md") or not any(
+        s["name"] == expected for s in discover_skills(dest)
+    ):
         shutil.rmtree(dest, ignore_errors=True)
         raise ValueError(f"Copied skill at {dest} did not re-discover cleanly; rolled back.")
 
@@ -581,8 +628,9 @@ def install_skill(
         chown_for_sandbox(ws_root / "skills")
 
     note = (
-        "The target agent discovers this skill on its next restart/build; "
-        "a running agent does not hot-reload skills."
+        "No restart needed: the target agent reads this skill in its next new "
+        "conversation (a conversation already open is told about it on a later "
+        "turn)."
     )
     if renamed_from:
         note += (

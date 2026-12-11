@@ -1,8 +1,8 @@
 """Per-agent runtime state persisted as a sidecar JSON file.
 
 This holds operational state that must survive a server/dashboard restart but
-does NOT belong in ``agent.json5`` (which is hand-editable and rewritten wholesale
-by ``save_agent_config``, stripping comments). Currently tracks the ``paused``
+does NOT belong in ``agent.json5`` (hand-editable, and rewritten as plain JSON
+by every programmatic save, dropping comments). Currently tracks the ``paused``
 flag — the user's desired "off" state for an agent — so a paused agent stays
 paused across restarts and only boots when explicitly started.
 

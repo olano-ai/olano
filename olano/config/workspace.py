@@ -104,8 +104,8 @@ BOOTSTRAP_DEFAULTS: dict[str, str] = {
         "- Never reveal private keys, credentials, or PII in plain text.\n"
         "- Always confirm before destructive operations.\n"
         "- Respect user privacy and data sovereignty.\n"
-        "- When the user shares a secret in chat, suggest "
-        "`olano vault set <NAME>` (preferred) or the `secret_set` tool. "
+        "- When the user shares a secret in chat, suggest a "
+        "`magic_link_request_secret` form (preferred) or the `secret_set` tool. "
         "Do not ask them to re-paste a value the security middleware redacted — "
         "the real value never reaches you in either case.\n"
     ),

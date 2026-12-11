@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Made up for an Olano demo: a competitor of Ravelstone Yarns, which is made up too. -->
+  <title>Skeinhaven | Shop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f4f8; color: #1d2733; margin: 2rem; }
+    .card { display: inline-block; width: 12rem; margin: .5rem; padding: .8rem; background: #fff; border-radius: 8px; }
+    .price { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Skeinhaven</h1>
+  <p>Hand-dyed yarn, wound to order.</p>
+  <div id="catalog"><p class="loading">Loading prices...</p></div>
+  <footer><p>All prices in US dollars.</p></footer>
+  <script>
+    // The price list is not in the HTML: the browser fetches it and builds the cards.
+    fetch("prices.json")
+      .then((r) => r.json())
+      .then((items) => {
+        const catalog = document.getElementById("catalog");
+        catalog.innerHTML = "";
+        for (const item of items) {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML =
+            "<h3>" + item.name + "</h3>" +
+            "<p>" + item.size + "</p>" +
+            "<p class=\"price\">$" + item.price.toFixed(2) + "</p>";
+          catalog.appendChild(card);
+        }
+      });
+  </script>
+</body>
+</html>
