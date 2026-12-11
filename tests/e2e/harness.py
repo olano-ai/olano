@@ -18,11 +18,13 @@ the SPA origin you point Playwright at. Everything is best-effort: if Node /
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -560,9 +562,45 @@ def _runtime_server(
         thread.join(timeout=10)
 
 
+def _vite_lock_args() -> list[str]:
+    """``--bypass-lock`` when the installed Vite takes a per-project lock.
+
+    Vite 8.4 refuses to start a second dev server for the same project ("Found
+    another Vite dev process for this project"), and every xdist worker runs
+    its own from this one directory, so without the flag all but the first
+    worker's dashboard never comes up. Vite 8.3 and older reject the flag as an
+    unknown option, so it is added only from 8.4 on: a checkout whose
+    ``node_modules`` lags the lock file keeps working.
+    """
+    try:
+        manifest = json.loads(
+            (DASHBOARD_DIR / "node_modules" / "vite" / "package.json").read_text(encoding="utf-8")
+        )
+        major, minor = (int(part) for part in str(manifest["version"]).split(".")[:2])
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return ["--bypass-lock"] if (major, minor) >= (8, 4) else []
+
+
+def _output_tail(log: Any, limit: int = 2000) -> str:
+    """The last ``limit`` characters a child wrote to ``log`` (a temp file)."""
+    try:
+        log.flush()
+        log.seek(0)
+        text = log.read().decode("utf-8", errors="replace")
+    except (OSError, ValueError):
+        return "(output unavailable)"
+    return text[-limit:].strip() or "(no output)"
+
+
 @contextmanager
 def _vite_server(runtime_url: str) -> Iterator[str]:
-    """Run ``npm run dev`` proxied at ``runtime_url``."""
+    """Run ``npm run dev`` proxied at ``runtime_url``.
+
+    Vite's output goes to a temp file and its tail is put in the error when
+    the server never answers: with the output discarded, a dev server that
+    refused to start read as a bare 60-second timeout.
+    """
     port = _free_port()
     env = {
         **os.environ,
@@ -570,27 +608,42 @@ def _vite_server(runtime_url: str) -> Iterator[str]:
         # Vite occasionally opens a browser on start; never do that in tests.
         "BROWSER": "none",
     }
+    log = tempfile.TemporaryFile()
     proc = subprocess.Popen(
         # `--host 127.0.0.1` forces an IPv4 bind. Vite's default `localhost`
         # resolves to IPv6 `::1` on macOS, but we probe (and point Playwright at)
         # `127.0.0.1` — without this the readiness probe times out after 60s even
         # though the dev server is up. Binding IPv4 keeps both ends on the same
         # stack on every OS.
-        ["npm", "run", "dev", "--", "--port", str(port), "--strictPort", "--host", "127.0.0.1"],
+        [
+            "npm",
+            "run",
+            "dev",
+            "--",
+            "--port",
+            str(port),
+            "--strictPort",
+            "--host",
+            "127.0.0.1",
+            *_vite_lock_args(),
+        ],
         cwd=str(DASHBOARD_DIR),
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT,
         # New session so we can kill Vite *and* its child esbuild workers.
         start_new_session=True,
     )
     base_url = f"http://127.0.0.1:{port}"
     try:
-        _wait_until(
-            lambda: httpx.get(base_url, timeout=2.0).status_code == 200,
-            _READY_TIMEOUT_S,
-            "Vite dev server to serve the SPA",
-        )
+        try:
+            _wait_until(
+                lambda: httpx.get(base_url, timeout=2.0).status_code == 200,
+                _READY_TIMEOUT_S,
+                "Vite dev server to serve the SPA",
+            )
+        except TimeoutError as exc:
+            raise TimeoutError(f"{exc}; its output ended with:\n{_output_tail(log)}") from None
         yield base_url
     finally:
         try:
@@ -601,6 +654,7 @@ def _vite_server(runtime_url: str) -> Iterator[str]:
                 os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
             except ProcessLookupError:
                 pass
+        log.close()
 
 
 # The agent configs the running dashboard should have on disk, captured from
