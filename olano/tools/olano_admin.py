@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Annotated, Any
 
 from langchain_core.tools import tool
@@ -1173,6 +1174,30 @@ def _caller_source_roots() -> list[Any]:
     return roots
 
 
+def _caller_source_path(source: str, roots: list[Any]) -> str:
+    """Read a source path the way the CALLING agent's own shell meant it.
+
+    A sandboxed agent's shell works in ``/workspace``, an alias of its
+    workspace, so a path it computed there (``pwd``, ``Path.resolve()``) can
+    name ``/workspace/...``; a relative path means its workspace too. The
+    runtime has neither that alias nor that working directory, so both are
+    re-rooted on the caller's workspace (``roots[0]`` when a caller is bound).
+    A path that already resolves here is left alone, and the allowed-roots
+    check still runs on the result.
+    """
+    if len(roots) < 2:
+        return source
+    raw = source.strip()
+    workspace = Path(roots[0])
+    if raw == "/workspace" or raw.startswith("/workspace/"):
+        if Path(raw).exists():
+            return raw
+        return str(workspace / raw[len("/workspace") :].lstrip("/"))
+    if raw and not raw.startswith(("/", "~")):
+        return str(workspace / raw)
+    return raw
+
+
 @tool
 def olano_install_skill(
     source_dir: Annotated[
@@ -1190,18 +1215,163 @@ def olano_install_skill(
     creates any missing directories (including the workspace of an agent that
     has never booted), copies the whole skill folder, and hands ownership to the
     target agent. Leave ``agent`` empty to install into the managed skills dir
-    every agent sees. The target picks the skill up on its next restart/build.
+    every agent sees. No restart is needed: the target reads the skill in its next
+    new conversation. A SKILL.md whose frontmatter an agent would not load
+    (invalid YAML, no name or description) is refused with the line and the
+    problem, so fix the file and call again.
     """
     try:
+        roots = _caller_source_roots()
         return _ok(
             admin.install_skill(
-                source_dir,
+                _caller_source_path(source_dir, roots),
                 agent=agent or None,
                 overwrite=overwrite,
-                allowed_source_roots=_caller_source_roots(),
+                allowed_source_roots=roots,
             )
         )
     except Exception as exc:
+        return _err(exc)
+
+
+@tool_metadata(capability="read_only", risk="low", requires_hitl=False, owner_only=True)
+@tool
+def olano_list_repo_skills(
+    source: Annotated[
+        str,
+        "A public GitHub repository ('owner/repo', 'owner/repo/path/to/folder' or "
+        "'https://github.com/owner/repo'), or a ClawHub skill ('clawhub:owner/slug' "
+        "or 'https://clawhub.ai/owner/skills/slug')",
+    ],
+    ref: Annotated[
+        str,
+        "GitHub: branch, tag or full 40-character commit id, empty = the default branch. "
+        "ClawHub: the version (for example '1.2.0'), empty = the latest",
+    ] = "",
+) -> str:
+    """List the Agent Skills a public GitHub repository holds, or the one skill a
+    ClawHub reference names. Installs nothing.
+
+    Use it before ``olano_install_skill_from_repo``: it fetches the repository,
+    finds every folder whose SKILL.md an agent would load (the project skill
+    folders ``.claude/skills/`` and ``.agents/skills/`` included) and returns
+    each skill's name, path, description, file count and license (with whether
+    that license installs without a waiver), plus the commit it read. Identical
+    copies of one skill are listed once, with the other paths under
+    ``copies``. A name that two different skills share is listed under
+    ``ambiguous``: install one of those by its path. Folders passed over (a
+    SKILL.md without valid frontmatter, a component registry item) are under
+    ``skipped`` with the reason; test and fixture folders are searched only
+    when named in ``source``.
+
+    For a ClawHub skill (``clawhub:owner/slug`` or its clawhub.ai page) it
+    fetches the release (the latest unless ``ref`` names a version) and
+    reports the same fields, the pinned ``reference`` and ClawHub's own scan
+    summary (``clawhub_scan``, for information; Olano scans it again before
+    installing). A slug several publishers use is refused with their names:
+    give the owner.
+    """
+    try:
+        from olano.skills.community import list_repo_skills
+
+        return _ok(list_repo_skills(source, ref=ref or None))
+    except Exception as exc:
+        return _err(exc)
+
+
+@tool_metadata(capability="mutating", risk="high", requires_hitl=True, owner_only=True)
+@tool
+def olano_install_skill_from_repo(
+    source: Annotated[
+        str,
+        "A public GitHub repository ('owner/repo', 'owner/repo/path/to/folder' or "
+        "'https://github.com/owner/repo'), or a ClawHub skill ('clawhub:owner/slug' "
+        "or 'https://clawhub.ai/owner/skills/slug')",
+    ],
+    skills: Annotated[
+        str,
+        "Comma-separated skills to install, each by its name or by its path as "
+        "olano_list_repo_skills reports them (a path is required when two different "
+        "skills share a name); may be empty only when the repository holds exactly "
+        "one skill",
+    ] = "",
+    agent: Annotated[str, "Target agent name; empty installs for ALL agents (managed)"] = "",
+    ref: Annotated[
+        str,
+        "GitHub: branch, tag or full 40-character commit id, empty = the default branch. "
+        "ClawHub: the version (for example '1.2.0'), empty = the latest",
+    ] = "",
+    overwrite: Annotated[bool, "Replace an existing skill of the same name"] = False,
+    accept_license: Annotated[
+        bool,
+        "Install even when the license is missing or not a recognised permissive one. "
+        "Only after the administrator has read the terms and said yes.",
+    ] = False,
+    accept_risk: Annotated[
+        bool,
+        "Install even though the security scan advised against it or could not run. "
+        "Only after you have told the administrator what the scan found and they "
+        "decided to install anyway; never on your own.",
+    ] = False,
+) -> str:
+    """Install community Agent Skills from a public GitHub repository or from ClawHub.
+
+    Fetches the repository (GitHub over HTTPS only, nothing kept but the chosen
+    skill folders), checks each skill's license, scans it for security problems
+    and installs it for one agent or, with ``agent`` empty, for every agent. A
+    skill whose license is missing or not permissive is refused unless
+    ``accept_license`` is true.
+
+    The scan (SkillSpector, static, in a throwaway container) decides the rest:
+    SAFE installs; CAUTION installs and the findings come back under each
+    skill's ``source.scan``; DO_NOT_INSTALL, or a scan that could not run, is
+    refused with the findings under ``scan``. Then tell the administrator what
+    was found and repeat with ``accept_risk=true`` only if they decide to
+    install anyway. The source repository, commit, license and scan result are
+    recorded inside the installed skill.
+
+    A ClawHub skill (``clawhub:owner/slug`` or its clawhub.ai page) goes
+    through the same license check, scan and install. ``ref`` pins a version;
+    empty installs the latest and records which, with the owner and slug, so
+    the skill's origin is known later. ``skills`` may be left empty (a ClawHub
+    reference names one skill). A skill ClawHub has blocked as malware is
+    refused outright.
+
+    A skill is third-party instructions plus scripts that run in an agent's
+    sandbox with that agent's credentials, so this needs an administrator in
+    the conversation and an approval. Tell them which repository and which
+    skills before you call it. No restart is needed: agents read a new skill in
+    their next new conversation.
+    """
+    from olano.tools._human_gate import admin_human_denial
+
+    denial = admin_human_denial()
+    if denial is not None:
+        return _err(
+            "Installing a skill from the internet needs an administrator in this "
+            "conversation; a scheduled, background or agent-to-agent turn cannot do it."
+        )
+    try:
+        from olano.skills.community import install_repo_skills
+
+        return _ok(
+            install_repo_skills(
+                source,
+                names=[n.strip() for n in skills.split(",") if n.strip()] or None,
+                ref=ref or None,
+                agent=agent or None,
+                overwrite=overwrite,
+                accept_license=accept_license,
+                accept_risk=accept_risk,
+            )
+        )
+    except Exception as exc:
+        from olano.skills.community import SkillScanRefused
+
+        if isinstance(exc, SkillScanRefused):
+            # The findings travel with the refusal so the administrator can be
+            # told what was found before anyone decides to accept the risk.
+            return _ok({"error": f"{type(exc).__name__}: {exc}", "scan": exc.details})
         return _err(exc)
 
 
@@ -1300,18 +1470,48 @@ def olano_read_agent_file(
 @tool
 def olano_write_agent_file(
     agent: Annotated[str, "Target agent name"],
-    path: Annotated[str, "File path inside that agent's workspace"],
-    content: Annotated[str, "Full file content to write (UTF-8 text)"],
-    overwrite: Annotated[bool, "Replace the file if it already exists"] = True,
+    path: Annotated[
+        str,
+        "File path inside that agent's workspace. With a folder as `source`: the "
+        "destination folder, empty = the workspace root",
+    ],
+    content: Annotated[
+        str | None, "Full file content to write (UTF-8 text). Leave out when using `source`"
+    ] = None,
+    overwrite: Annotated[bool, "Replace files that already exist"] = True,
+    source: Annotated[
+        str,
+        "Instead of `content`: a file or folder in YOUR workspace (or the shared folder) "
+        "to copy byte for byte. A folder's contents land under `path`",
+    ] = "",
 ) -> str:
     """Write a text file into ANOTHER agent's workspace (runtime-side, HITL-gated).
 
-    The supported way to seed or fix another agent's files — your shell cannot
+    The supported way to seed or fix another agent's files: your shell cannot
     reach their directories by design. Creates missing parents (including the
     workspace of an agent that has never booted) and hands ownership to the
-    target agent. For whole skill directories use ``olano_install_skill``.
+    target agent. Pass ``source`` instead of ``content`` to copy a file or a
+    whole prepared folder you staged in your own workspace (for example an
+    import's persona, memory and notes) in one approved call; the copy refuses
+    symlinks and never writes into ``skills/``. For skill directories use
+    ``olano_install_skill``.
     """
     try:
+        if source and content is not None:
+            raise ValueError("Pass either content or source, not both.")
+        if source:
+            roots = _caller_source_roots()
+            return _ok(
+                admin.copy_into_agent_workspace(
+                    agent,
+                    path,
+                    _caller_source_path(source, roots),
+                    overwrite=overwrite,
+                    allowed_source_roots=roots,
+                )
+            )
+        if content is None:
+            raise ValueError("Pass the file content, or a source file or folder to copy.")
         return _ok(admin.write_agent_workspace_file(agent, path, content, overwrite=overwrite))
     except Exception as exc:
         return _err(exc)

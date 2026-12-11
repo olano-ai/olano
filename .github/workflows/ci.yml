@@ -218,17 +218,19 @@ jobs:
       - name: Dependency audit (pip-audit against uv.lock)
         run: |
           uv export --frozen --no-emit-project --no-hashes -o requirements-audit.txt
-          # Every waiver below is an advisory with no installable fix AND no
-          # code path in Olano that reaches it. The reason for each, the release
-          # that would lift it and the last review date are in SECURITY.md
-          # ("Known advisories that do not affect Olano"), along with the steps
-          # for adding or removing one. tests/test_audit_waivers_in_sync.py keeps
+          # Every waiver below is an advisory with no installable fix. The
+          # reason for each, the release that would lift it and the last review
+          # date are in SECURITY.md ("Known advisories that do not affect Olano",
+          # and "Advisories waived while no fix exists" for the few Olano can
+          # reach), along with the steps for adding or removing one. tests/test_audit_waivers_in_sync.py keeps
           # that list, these flags and `make audit` identical.
           uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip \
             --ignore-vuln PYSEC-2026-311 --ignore-vuln GHSA-xf7x-x43h-rpqh \
             --ignore-vuln CVE-2026-45830 --ignore-vuln CVE-2026-45831 \
             --ignore-vuln CVE-2026-45833 --ignore-vuln CVE-2026-49265 \
-            --ignore-vuln CVE-2026-49264 --ignore-vuln CVE-2026-49272
+            --ignore-vuln CVE-2026-49264 --ignore-vuln CVE-2026-49272 \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
       # Advisory only (478 pre-existing findings; a gate would need a triaged
       # baseline first). The previous name implied enforcement it never had.

@@ -183,17 +183,17 @@ def test_source_without_skill_md_is_rejected(home, caller_ws):
         install_skill(src)
 
 
-def test_frontmatterless_skill_falls_back_to_the_directory_name(home, caller_ws):
-    """The skills loader is deliberately lenient — a SKILL.md without
-    frontmatter is named after its directory. Install mirrors the loader: what
-    the loader would accept at agent build time is installable."""
+def test_frontmatterless_skill_is_refused(home, caller_ws):
+    """olano's own listing is lenient (a SKILL.md without frontmatter is named
+    after its directory), but the agent's skills scan skips it, so installing it
+    used to succeed and give the agent nothing. Install follows the agent."""
     src = _skill_src(caller_ws)
     (src / "SKILL.md").write_text("just prose\n", encoding="utf-8")
 
-    result = install_skill(src)
+    with pytest.raises(ValueError, match="no YAML frontmatter"):
+        install_skill(src)
 
-    assert result["name"] == "bill-watch"  # the directory name
-    assert (home / "skills" / "bill-watch" / "SKILL.md").is_file()
+    assert not (home / "skills" / "bill-watch").exists()
 
 
 def test_symlink_in_source_tree_is_rejected(home, caller_ws, tmp_path):
@@ -211,7 +211,9 @@ def test_symlink_in_source_tree_is_rejected(home, caller_ws, tmp_path):
 def test_source_outside_allowed_roots_is_rejected(home, caller_ws, tmp_path):
     elsewhere = tmp_path / "elsewhere" / "skill"
     elsewhere.mkdir(parents=True)
-    (elsewhere / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+    (elsewhere / "SKILL.md").write_text(
+        "---\nname: x\ndescription: Does x.\n---\n", encoding="utf-8"
+    )
 
     with pytest.raises(PermissionError, match="outside your workspace"):
         install_skill(elsewhere, allowed_source_roots=[caller_ws])
@@ -284,6 +286,40 @@ def test_tool_wrapper_without_caller_falls_back_to_shared_only(home, monkeypatch
         current_agent.reset(token)
 
     assert roots == [home / "shared"]
+
+
+def test_tool_reads_sandbox_and_relative_paths_against_the_callers_workspace(home, caller_ws):
+    """A sandboxed shell works in ``/workspace``, an alias of its workspace.
+
+    A path the agent computed there (``pwd``, ``Path.resolve()``), or a relative
+    one, names its own workspace; the runtime has neither, so the tool re-roots
+    both on the caller's workspace instead of failing with "does not exist".
+    """
+    from olano.tools.olano_admin import olano_install_skill
+    from olano.tools.talk_to import current_agent
+
+    _make_agent(home, "agentfather")
+    _make_agent(home, "subs-mate")
+    rel = "repos/olano-prototypes/agents/subs-mate/skills/bill-watch"
+    token = current_agent.set("agentfather")
+    try:
+        aliased = json.loads(
+            olano_install_skill.invoke({"source_dir": f"/workspace/{rel}", "agent": "subs-mate"})
+        )
+        relative = json.loads(
+            olano_install_skill.invoke({"source_dir": rel, "agent": "subs-mate", "overwrite": True})
+        )
+        escaped = json.loads(
+            olano_install_skill.invoke({"source_dir": "/workspace/../../etc", "agent": "subs-mate"})
+        )
+    finally:
+        current_agent.reset(token)
+
+    assert "error" not in aliased, aliased
+    assert "error" not in relative, relative
+    assert "error" in escaped
+    installed = home / "agents" / "subs-mate" / "workspace" / "skills" / "bill-watch"
+    assert (installed / "scripts" / "bills.py").is_file()
 
 
 def test_hitl_gates_the_install_tool():

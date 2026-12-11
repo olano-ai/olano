@@ -66,6 +66,125 @@ carries two labels that tell you what you are looking at before you open it:
   those in the shared skills folder on the box, or ask AgentFather
   (`olano_install_skill` for every agent, `olano_create_skill` for a new one).
 
+**Community skills from GitHub.** Many skills are published as public GitHub
+repositories in the open Agent Skills format. Ask AgentFather to install one by
+naming the repository, for example "install the skill from
+`cathrynlavery/diagram-design` for the Support agent". It lists what the
+repository holds (`olano_list_repo_skills`), tells you each skill's license,
+and installs the ones you pick (`olano_install_skill_from_repo`) for one agent
+or for every agent. Only public github.com repositories are accepted. To pin a
+version, name a branch, a tag or a full commit id (the 40-character id GitHub
+shows on a commit's page; a shortened id is refused).
+
+A folder counts as a skill when its `SKILL.md` opens with a frontmatter block
+that has a `name` and a `description`, the same check an agent makes before it
+loads a skill. Besides the ordinary folders, the listing looks in the project
+folders repositories keep for coding assistants (`.claude/skills/` and
+`.agents/skills/`) and in `skills/.curated/`, `skills/.system/` and
+`skills/.experimental/`. Other hidden folders, and folders named `test`,
+`tests`, `__tests__`, `fixtures`, `__fixtures__` or `testdata`, are searched
+only when you name that folder in the repository path. Folders it passes over
+(a `SKILL.md` with no valid frontmatter, a component registry item) are listed
+with the reason. A skill a repository ships in several places is listed once.
+Two *different* skills with the same name are both listed, and you pick one by
+its path (for example `skills/seo-image-gen`), because an agent holds one skill
+per name.
+
+A skill with no license, or one that is not a recognised permissive license
+(MIT, Apache-2.0, BSD, ISC and similar), is refused until you say you have read
+its terms and accept them. An administrator must be in the conversation and
+approve the install, since a skill is third-party instructions and scripts
+that run with the agent's access: read what a skill does before giving it to
+an agent that holds sensitive connections. The installed skill records the
+repository, commit and license it came from. No restart is needed: agents
+pick it up in their next new conversation, and a conversation already open is
+told about it on a later turn.
+
+**Community skills from ClawHub.** ClawHub (clawhub.ai) is OpenClaw's public
+registry of skills, published in the same format. Ask AgentFather to install
+one by naming it as `clawhub:<owner>/<slug>` or by pasting its ClawHub page
+address, for example "install `https://clawhub.ai/steipete/skills/weather` for
+the Support agent". A ClawHub skill goes through every check a GitHub skill
+does: the frontmatter check, the license, the security scan below and
+an administrator's approval. Some points are particular to ClawHub:
+
+- **Owner and version.** Several publishers can use the same slug; when they
+  do, AgentFather tells you who they are and asks which one you mean. Each
+  release has a version number. Without one, the latest release is installed;
+  to pin a release, name it (`clawhub:<owner>/<slug>@1.2.0`, or ask for
+  version 1.2.0). The installed skill records the owner, slug, version and the
+  page it came from, so you can always tell which release is on the
+  deployment.
+- **License.** Recent ClawHub releases carry the registry's MIT-0 license,
+  which installs without a second look. Older releases often carry no license,
+  and those are refused until you say you have read the terms on the skill's
+  page and accept them.
+- **The files must match the release.** Every file is checked against the
+  list and checksums ClawHub publishes for that release; an archive holding
+  anything else is refused.
+- **ClawHub's own checks.** ClawHub scans what is published to it and shows
+  the result on each page; AgentFather passes that summary on, but it is
+  information only, and Olano scans the skill itself before it installs. A
+  skill ClawHub has blocked as malware is refused, and accepting the risk does
+  not change that.
+- Some ClawHub entries are mirrors of a GitHub repository; those are fetched
+  from GitHub at the exact commit ClawHub names.
+
+**The security scan.** Before anything is copied, every skill is scanned for
+security problems with SkillSpector, an open-source scanner for agent skills.
+The scan reads the skill's files without running them and calls no AI model, so
+nothing about the skill leaves your deployment; on a managed deployment it runs
+in a throwaway container with no network access. Its verdict decides what
+happens:
+
+- **Safe**: the skill installs.
+- **Caution**: the skill installs, and AgentFather tells you what the scan found.
+  One combination is never treated as *Caution*: a skill that both reads
+  credentials (such as an SSH key or a token file) and sends data out is
+  treated like *Do not install*, whatever its score.
+- **Do not install**: nothing is installed. AgentFather tells you what the scan
+  found (each finding's severity, kind and file) and installs the skill only if
+  you then say you accept the risk.
+- **No verdict**, because the scanner could not run (for example on a
+  deployment that cannot start containers): treated like *Do not install*.
+  AgentFather tells you why, and an unscanned skill installs only if you accept
+  the risk.
+
+When several skills are requested and one is refused, none of them is
+installed; you can then install the others on their own. The verdict, the
+findings and whether you accepted the risk are recorded with the installed
+skill. The first scan on a deployment downloads the scanner, which takes a
+minute or two and about 320 MB of disk. An administrator can turn the scan off
+in `config.yaml` (see
+[`skill_scan:`](../config-yaml.md#skill_scan-checking-community-skills-before-they-install));
+agents cannot.
+
+## A skill that cannot load
+
+An agent loads a skill only when the frontmatter at the top of its `SKILL.md`
+is valid YAML with a `name` and a `description`. A skill that fails that check
+is skipped: it never appears in the agent's prompt, whatever else the file
+says. So Olano checks it the same way at every point where you could otherwise
+miss it:
+
+- **Installing.** A skill whose frontmatter would not load is refused, and the
+  reason names what is wrong and where (for example *not valid YAML at line 4,
+  column 44: mapping values are not allowed here*). Accepting the security scan's
+  risk does not change this: a broken frontmatter is not a risk you can accept,
+  it is a file to fix. AgentFather's own `olano_create_skill` writes its
+  frontmatter so that it always loads.
+- **Skills already on the box.** When an agent starts, any skill it would skip
+  is reported on the notification bell, one notification per agent naming each
+  skill folder and the reason. It clears by itself once the file is fixed.
+- **In chat.** The `/skills` command lists such a skill apart, under *Cannot
+  load, broken SKILL.md frontmatter*, with the reason.
+
+The usual cause is a value that contains a colon followed by a space, such as
+`description: How to use the tools: a guide`. YAML reads the second colon as the
+start of another field. Wrap the whole value in double quotes:
+`description: "How to use the tools: a guide"`. The agent picks the fixed skill
+up in its next new conversation.
+
 ## Switching a skill on or off
 
 Every row also carries an **on/off switch**. It decides whether *this* agent

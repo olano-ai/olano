@@ -1,0 +1,8 @@
+body { margin: 0; font-family: Georgia, serif; color: #2b2a26; background: #f7f3ec; }
+header { display: flex; justify-content: space-between; padding: 18px 28px; background: #3e4a3d; color: #f7f3ec; }
+header a { color: #f7f3ec; margin-left: 18px; text-decoration: none; }
+main { max-width: 860px; margin: 0 auto; padding: 24px 28px; }
+.hero img { width: 100%; height: auto; display: block; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.card { background: #fff; padding: 16px; border: 1px solid #e3dccf; }
+footer { padding: 18px 28px; font-size: 14px; color: #6b665c; }

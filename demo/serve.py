@@ -104,6 +104,7 @@ class ScriptedRunner:
         message: Any,
         thread_id: str | None = None,
         approval_handler: Any = None,
+        session_mode: str | None = None,
         **_: Any,
     ):
         text = _message_text(message)
@@ -115,7 +116,14 @@ class ScriptedRunner:
         said: list[str] = []
         # What a callable step is given; one dict for the whole turn, so a later step can read
         # what an earlier one left (the decisions of an approval, under "decisions").
-        ctx: dict[str, Any] = {"agent": self.config.name, "message": text, "thread_id": tid}
+        ctx: dict[str, Any] = {
+            "agent": self.config.name,
+            "message": text,
+            "thread_id": tid,
+            # The chat's approval mode (Auto, Plan, Manual, Act), so an ``ask`` step can show a
+            # card only where the real runner would.
+            "session_mode": session_mode,
+        }
         for step in turn["steps"]:
             if "wait" in step:
                 await asyncio.sleep(step["wait"] * SLOW)
@@ -190,6 +198,20 @@ class ScriptedRunner:
                 )
             elif "approve" in step:
                 actions = step["approve"]
+                # A card only where the product would raise one: the runner's own rule for the
+                # chat's approval mode (auto and act approve everything but the always-ask tools).
+                from olano.core.runner import _always_asks_human, _manual_action_indices
+
+                mode = str(session_mode or "auto").lower()
+                shown = (
+                    [a for a in actions if _always_asks_human(a)]
+                    if mode in ("auto", "act")
+                    else [actions[i] for i in _manual_action_indices(actions, self.config)]
+                )
+                if len(shown) != len(actions):
+                    raise RuntimeError(
+                        f"The product would not show this approval card in a chat set to {mode!r}."
+                    )
                 yield ("approval", {"actions": actions})
                 if approval_handler is not None:
                     await approval_handler(actions)
@@ -278,10 +300,14 @@ def build_gateway(team: dict[str, Any]) -> Any:
 
     runners: dict[str, Any] = {}
     for spec in team["agents"]:
+        # A team may give an agent a security block (its approval profile), so a scripted
+        # step can ask the product's own policy whether the call would wait for a person.
+        security = {"security": spec["security"]} if spec.get("security") else {}
         cfg = AgentConfig(
             name=spec["name"],
             model=spec.get("model", "olano:pro"),
             backend=FilesystemBackendConfig(root_dir="workspace"),
+            **security,
         )
         cfg.emoji = spec.get("emoji")
         cfg.description = spec.get("description", "")
@@ -344,6 +370,8 @@ def seed_home(team: dict[str, Any], gateway: Any, home: Path, runtime_url: str) 
         }
         if spec.get("display_name"):
             entry["display_name"] = spec["display_name"]
+        if spec.get("security"):
+            entry["security"] = spec["security"]
         cfg_path = home / "agents" / name / "agent.json5"
         cfg_path.parent.mkdir(parents=True, exist_ok=True)
         cfg_path.write_text(json.dumps(entry, indent=2, ensure_ascii=False), encoding="utf-8")

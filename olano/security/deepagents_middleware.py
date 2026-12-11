@@ -110,8 +110,9 @@ def _replacement_update(messages: list[Any], idx: int, replaced: Any) -> dict[st
     The ``messages`` reducer merges by id, so a one-message update replaces the
     stored message in place and the step's write holds one message instead of
     the whole conversation. The whole list goes only when the message carries
-    no id to merge on (LangGraph stamps one on every message it stores, so
-    that is a hand-built state in a test, never a persisted thread).
+    no id to merge on (LangGraph stamps one on every message it stores, and
+    langchain-core 1.9 on every message built without one, so that is a
+    hand-built state in a test, never a persisted thread).
     """
     if getattr(replaced, "id", None) is None:
         full = list(messages)

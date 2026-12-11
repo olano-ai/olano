@@ -100,11 +100,14 @@ def test_nothing_to_rewrite_writes_nothing() -> None:
 
 def test_message_without_id_falls_back_to_the_full_list() -> None:
     """A message with no id cannot be merged in place, so the whole list goes:
-    only a hand-built state has one (LangGraph stamps every stored message)."""
+    only a hand-built state has one (LangGraph stamps every stored message).
+
+    ``id=None`` is explicit because langchain-core 1.9 gives every message built
+    without one an ``lc_<uuid>`` id; only data loaded without an id keeps none."""
     mw = OlanoSecurityMiddleware(
         config=_config(pii_scan_input=True, pii_action="redact"), workspace_root=Path()
     )
-    messages = [AIMessage(content="hi", id="a0"), HumanMessage(content="foo@bar.com")]
+    messages = [AIMessage(content="hi", id="a0"), HumanMessage(content="foo@bar.com", id=None)]
     with push_request_context(source="api", channel="api", user_id="u"):
         update = mw.before_model({"messages": messages}, None)
     assert update is not None

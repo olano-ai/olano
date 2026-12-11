@@ -5877,6 +5877,15 @@ button.ctx-cmd:hover {
   gap: 6px;
   min-width: 0;
 }
+/* A field whose hint is a paragraph: wide enough that the hint reads as a few
+   lines beside its label, so a row of such fields wraps to fewer columns
+   instead of squeezing every hint into a tall narrow ribbon. */
+.admin-field--long-hint {
+  min-width: min(100%, 320px);
+}
+.admin-field--full-row {
+  min-width: 100%;
+}
 .admin-field-label {
   display: flex;
   align-items: baseline;

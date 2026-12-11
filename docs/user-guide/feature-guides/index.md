@@ -17,6 +17,8 @@ fields in [`agent.json5`](../agent-json5.md) and [`config.yaml`](../config-yaml.
   for access to an agent.
 - [MCP servers](mcp-servers.md): giving an agent external tools, with or
   without a sign-in.
+- [Coding agents](coding-agents.md): handing a programming job to OpenCode,
+  which works on a project folder inside the agent's sandbox.
 - [Webhooks](webhooks.md): letting outside systems trigger an agent.
 - [Pages, sites and web apps](pages.md): publishing reports, npm-built apps and
   small web apps with their own server, behind a password you set.
@@ -37,5 +39,8 @@ fields in [`agent.json5`](../agent-json5.md) and [`config.yaml`](../config-yaml.
 - [Budgets](budgets.md): token ceilings and spending warnings.
 - [Ask the agent](ask-the-agent.md): self-configuration, magic links and the
   AgentFather admin tools.
+- [Moving from OpenClaw or Hermes Agent](moving-from-openclaw-or-hermes.md):
+  bringing your assistants, their memory, skills and scheduled jobs over in one
+  conversation with AgentFather.
 - [Beyond the deployment, A2A and MCP](a2a-and-mcp.md): talking to outside
   agents, and letting outside platforms reach yours.

@@ -5,6 +5,7 @@ import { needsPersonEveryTime } from "../browser/approval";
 import { displayUrl } from "../browser/LiveScreen";
 import { STR } from "./strings";
 import { summarizeApproval } from "./approvalSummary";
+import type { TurnPosition } from "./turnText";
 
 export type ApprovalChoice = "once" | "all" | "reject";
 
@@ -17,6 +18,10 @@ export interface ApprovalState {
   // The stream carrying this approval died before the user decided — the
   // backend auto-rejected it, so the card renders as expired (no buttons).
   expired?: boolean;
+  // Where the frame arrived in the live turn (turnText.markTurnPosition), so the
+  // card is drawn at that point of the reply rather than under all of it.
+  // Absent → after the whole reply.
+  at?: TurnPosition;
 }
 
 const RISK_COLOR: Record<string, string> = {

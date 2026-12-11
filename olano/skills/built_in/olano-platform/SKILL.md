@@ -196,6 +196,27 @@ opinion; the deployment default applies when it doesn't.*
   unauthenticated: Olano never signs them in, and a sign-in a person does in
   the Terminal is their own and lasts until the sandbox is rebuilt. Private
   git goes through the `git` toolkit instead.
+- **Coding agents** — the `coding_agents` toolkit hands a programming job to
+  OpenCode, working on one project folder of the agent's workspace inside the
+  agent's sandbox. `coding_agent_list` says which model a run would use and
+  whether its key is set; `coding_agent_run` (task, folder, mode `build` or
+  read-only `plan`) is approved like a shell command (it asks under the safe
+  and production profiles, with `hitl_shell`, or when set to always ask),
+  then returns OpenCode's reply, its steps, the files it changed and a
+  Session line (`2026-12-10/101224-opencode`)
+  that continues the same session in the same folder: pass it back as
+  `resume_session_id` exactly as shown. It runs on the owner's own provider key from
+  the vault (`OPENAI_API_KEY` for `openai/...`, and so on), never on Olano
+  credits; with no key, send `magic_link_request_secret` for it. Any
+  permission OpenCode asks for is refused and listed: tell the owner, never
+  decide for them. Name the task's check ("then run the tests"), and report
+  the changed files in the final message. OpenCode needs at least 768 MB of
+  sandbox memory: below that the run is refused before it starts, and the
+  owner raises it in Config → Sandbox resources (or `sandbox.memory` in the
+  agent's config); pass that on rather than retrying. A sandbox with no
+  network (a `lionclaw_docker` backend block with `network: "none"`, which is
+  that block's default) is refused the same way: the owner sets
+  `network: "bridge"` in that block.
 
 ## Cloud or self-hosted
 

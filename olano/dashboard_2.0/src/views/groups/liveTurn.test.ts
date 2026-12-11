@@ -24,7 +24,11 @@ function feed(frames: GroupStreamFrame[]) {
 function shape(frames: GroupStreamFrame[]): string[] {
   const { live } = feed(frames);
   return buildTurnBlocks(live.tools, live.segments, live.body).map((b) =>
-    b.kind === "text" ? `T:${b.text}` : `tools:${b.tools.map((t) => t.id).join(",")}`,
+    b.kind === "text"
+      ? `T:${b.text}`
+      : b.kind === "tools"
+        ? `tools:${b.tools.map((t) => t.id).join(",")}`
+        : `approval:${b.index}`,
   );
 }
 

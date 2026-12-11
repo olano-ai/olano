@@ -90,7 +90,7 @@ def test_the_admin_toolkit_still_exposes_every_tool() -> None:
     # +2 browser auto-approval rules (olano_get/set_browser_auto_approvals);
     # +1 olano_test_agent (0026);
     # +5 fleet Cortex review (list/view/discard/restore/promote, 0028).
-    assert len(tools) == 87, f"expected 87 admin tools, got {len(tools)}"
+    assert len(tools) == 89, f"expected 89 admin tools, got {len(tools)}"
     assert all(t.name.startswith("olano_") for t in tools)
 
 

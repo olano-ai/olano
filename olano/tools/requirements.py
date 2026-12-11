@@ -528,23 +528,24 @@ BUNDLE_REQUIREMENTS: dict[str, Requirements] = {
             "find-replace, formatting, freeze panes, CSV export).\n"
             "\n"
             "Setup:\n"
-            "  1. Create an OAuth 2.0 Client ID in Google Cloud Console — type Web "
-            "application for the dashboard Connect flow (register the "
-            "/api/auth/google/callback redirect URI), or Desktop app for the local "
-            "`olano auth google` browser flow.\n"
+            "  1. Create an OAuth 2.0 Client ID in Google Cloud Console (type Web "
+            "application) and register the /api/auth/google/callback redirect URI.\n"
             "  2. Enable: Gmail API, Google Calendar API, Google Drive API, Google Docs "
             "API, Google Sheets API.\n"
-            "  3. Store the client: `olano vault set GOOGLE_OAUTH_CLIENT` with "
+            "  3. Store the client in the vault as GOOGLE_OAUTH_CLIENT, with "
             '{"client_id": …, "client_secret": …} (pasting the downloaded '
-            "client_secret.json verbatim also works) — or the legacy "
-            "GOOGLE_OAUTH_CREDENTIALS=/path/to/client_secret.json.\n"
-            "  4. Connect from the dashboard Connections tab, or run `olano auth google` "
-            "once — the cached token is stored under the active Olano home.\n"
+            "client_secret.json verbatim also works), on the dashboard's Vault page or "
+            "through a magic_link_request_secret form. The legacy "
+            "GOOGLE_OAUTH_CREDENTIALS=/path/to/client_secret.json still works.\n"
+            "  4. Connect from the dashboard Connections tab, or send a "
+            'magic_link_connect_service("google") link. The token is stored under '
+            "the active Olano home.\n"
             "\n"
             "Scopes: gmail.readonly, gmail.send, gmail.modify, calendar, drive, documents, "
             "spreadsheets.\n"
-            "If you upgraded from an older Olano version, re-run `olano auth google` "
-            "so the new gmail.modify + documents scopes are granted. The Sheets tools need "
+            "If you upgraded from an older Olano version, reconnect Google from the "
+            "dashboard Connections tab so the new gmail.modify + documents scopes are "
+            "granted. The Sheets tools need "
             "no re-auth — the Sheets API also accepts the drive scope existing tokens "
             "already carry — but the Google Sheets API must be enabled on the project.\n"
             "Or connect via the dashboard Connections tab — tokens are minted and "
@@ -1056,8 +1057,9 @@ BUNDLE_REQUIREMENTS: dict[str, Requirements] = {
             _ev("FITBIT_ACCESS_TOKEN", doc_url="https://dev.fitbit.com/apps"),
         ],
         "guidance": (
-            "Fitbit needs OAuth; run `olano oauth fitbit`. Or connect via the "
-            "dashboard Connections tab — tokens are minted and refreshed automatically."
+            "Fitbit needs OAuth: connect it from the dashboard Connections tab, or send a "
+            'magic_link_connect_service("fitbit") link. Tokens are minted and refreshed '
+            "automatically."
         ),
     },
     # ── Health: Garmin Connect ──
@@ -1124,6 +1126,43 @@ BUNDLE_REQUIREMENTS: dict[str, Requirements] = {
     "e2b": {
         "env_vars": [_ev("E2B_API_KEY", doc_url="https://e2b.dev/dashboard")],
         "packages": ["e2b-code-interpreter"],
+    },
+    "coding_agents": {
+        # OpenCode runs on the key of the provider its model belongs to, so each
+        # key is optional on its own: one matching the chosen model is enough.
+        # Olano credits never pay for it (the gateway key is never handed over).
+        "env_vars": [
+            _ev(
+                "OPENAI_API_KEY",
+                optional=True,
+                doc_url="https://platform.openai.com/api-keys",
+                guidance="For openai/* models in OpenCode.",
+            ),
+            _ev(
+                "ANTHROPIC_API_KEY",
+                optional=True,
+                doc_url="https://console.anthropic.com/settings/keys",
+                guidance="For anthropic/* models in OpenCode.",
+            ),
+            _ev(
+                "GEMINI_API_KEY",
+                optional=True,
+                doc_url="https://aistudio.google.com/apikey",
+                guidance="For google/* models in OpenCode (GOOGLE_API_KEY works too).",
+            ),
+            _ev(
+                "OPENROUTER_API_KEY",
+                optional=True,
+                doc_url="https://openrouter.ai/keys",
+                guidance="For openrouter/* models in OpenCode.",
+            ),
+        ],
+        "guidance": (
+            "OpenCode needs the API key of the provider its model runs on, set in "
+            "the vault; Olano credits do not cover it. It runs in the agent's "
+            "sandbox and is fetched there with npx on first use, so the sandbox "
+            "needs to reach the npm registry and the model provider."
+        ),
     },
     "composio": {
         "env_vars": [_ev("COMPOSIO_API_KEY", doc_url="https://app.composio.dev/settings")],

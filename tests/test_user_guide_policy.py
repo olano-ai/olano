@@ -58,6 +58,7 @@ def test_the_platform_skill_set_is_complete() -> None:
         "olano-agent",
         "olano-agent-builder",
         "olano-cloud",
+        "olano-import",
         "olano-platform",
     }
 
