@@ -624,6 +624,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-skill-that-cannot-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A skill that cannot load
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#switching-a-skill-on-or-off" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2171,6 +2182,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-skill-that-cannot-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A skill that cannot load
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#switching-a-skill-on-or-off" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2411,6 +2433,30 @@ minute or two and about 320 MB of disk. An administrator can turn the scan off
 in <code>config.yaml</code> (see
 <a href="../../config-yaml/#skill_scan-checking-community-skills-before-they-install"><code>skill_scan:</code></a>);
 agents cannot.</p>
+<h2 id="a-skill-that-cannot-load">A skill that cannot load<a class="headerlink" href="#a-skill-that-cannot-load" title="Permanent link">¶</a></h2>
+<p>An agent loads a skill only when the frontmatter at the top of its <code>SKILL.md</code>
+is valid YAML with a <code>name</code> and a <code>description</code>. A skill that fails that check
+is skipped: it never appears in the agent's prompt, whatever else the file
+says. So Olano checks it the same way at every point where you could otherwise
+miss it:</p>
+<ul>
+<li><strong>Installing.</strong> A skill whose frontmatter would not load is refused, and the
+  reason names what is wrong and where (for example <em>not valid YAML at line 4,
+  column 44: mapping values are not allowed here</em>). Accepting the security scan's
+  risk does not change this: a broken frontmatter is not a risk you can accept,
+  it is a file to fix. AgentFather's own <code>olano_create_skill</code> writes its
+  frontmatter so that it always loads.</li>
+<li><strong>Skills already on the box.</strong> When an agent starts, any skill it would skip
+  is reported on the notification bell, one notification per agent naming each
+  skill folder and the reason. It clears by itself once the file is fixed.</li>
+<li><strong>In chat.</strong> The <code>/skills</code> command lists such a skill apart, under <em>Cannot
+  load, broken SKILL.md frontmatter</em>, with the reason.</li>
+</ul>
+<p>The usual cause is a value that contains a colon followed by a space, such as
+<code>description: How to use the tools: a guide</code>. YAML reads the second colon as the
+start of another field. Wrap the whole value in double quotes:
+<code>description: "How to use the tools: a guide"</code>. The agent picks the fixed skill
+up in its next new conversation.</p>
 <h2 id="switching-a-skill-on-or-off">Switching a skill on or off<a class="headerlink" href="#switching-a-skill-on-or-off" title="Permanent link">¶</a></h2>
 <p>Every row also carries an <strong>on/off switch</strong>. It decides whether <em>this</em> agent
 loads that skill — nothing more:</p>
