@@ -12,7 +12,9 @@ on it, and credit you in the fix if you want that.
 - **Dependency audit gate.** CI fails when a locked dependency carries a known
   vulnerability (`pip-audit` against `uv.lock`); `make audit` runs the same
   check locally. The gate waives only the advisories listed under
-  [Known advisories that do not affect Olano](#known-advisories-that-do-not-affect-olano),
+  [Known advisories that do not affect Olano](#known-advisories-that-do-not-affect-olano)
+  and under
+  [Advisories waived while no fix exists](#advisories-waived-while-no-fix-exists),
   each with its reason there.
 - **Dependabot.** Weekly grouped version updates for the Python lock, GitHub
   Actions, the Docker images and the npm trees (`.github/dependabot.yml`). Two
@@ -117,6 +119,54 @@ day `pip-audit`'s feed picks it up.
    actually used*, linking here.
 4. When the release named under **What lifts it** ships, bump to it, and remove
    the row and both waivers in the same change.
+
+## Advisories waived while no fix exists
+
+These advisories **can** be reached from Olano, so they do not belong in the
+list above. They are waived for a short time because no release of the package
+fixes them, and failing the gate on every pull request would block all work
+without making any deployment safer. Each entry says which path reaches the
+vulnerable code, how an attacker would have to get there, and what lifts the
+waiver. An entry here is reviewed every week until it can be removed, and the
+fix is taken the day it ships. `tests/test_audit_waivers_in_sync.py` checks
+this list together with the one above.
+
+Last reviewed: 2026-12-11.
+
+### orjson (locked at 3.11.7)
+
+| Advisory | Also known as | Severity | What it is |
+|---|---|---|---|
+| `PYSEC-2026-4403` | | Not rated | `orjson.loads()` caches object keys by a 64-bit hash and reuses a cached key on a hash collision without comparing the strings, so a colliding key can be assigned to the wrong field |
+| `PYSEC-2026-4405` | | Not rated | `orjson.loads()` reads a C-contiguous `memoryview` without checking whether it was released, a read of freed memory |
+| `PYSEC-2026-4406` | | Not rated | `orjson.dumps()` on nested arrays in the default compact format can write `]` past the end of its output buffer, a heap corruption |
+
+**How Olano reaches it.** Olano never imports orjson. It is installed because
+`langgraph-checkpoint-postgres`, `langgraph-sdk`, `langsmith`, `chromadb` and
+`langchain-qwq` depend on it. The one path an agent turn takes is the
+persistent store (`olano/core/stores.py`): langgraph's SQLite and Postgres
+stores serialize each value with `orjson.dumps` and read it back
+with `orjson.loads`. Only agents on the "Virtual File System (Persistent)"
+backend use the store; the default `filesystem` and `filesystem+shell`
+backends never touch it. Its values are the agent's own file records, whose
+text the model writes and an outside message can influence.
+
+**What an attacker would need.** For `PYSEC-2026-4406`, an agent on the store
+backend would have to be steered into saving a crafted structure of nested
+arrays; deepagents stores a file's content as a string or a flat list of lines,
+so this takes more than an ordinary file write. `PYSEC-2026-4403` needs two
+keys with the same hash in one value, and nothing in Olano makes an
+authorization decision from a store value. `PYSEC-2026-4405` needs a caller to
+pass a released `memoryview`; the stores pass `bytes`. The other dependents
+are off the agent path: `langsmith` uses orjson for trace uploads, which run only
+when LangSmith tracing is configured (its sandbox client, behind the optional
+LangSmith sandbox backend, does not use orjson), `chromadb` uses orjson in its HTTP server, which Olano never
+starts, and nothing in Olano calls `langgraph-sdk`'s HTTP client.
+
+**What lifts it.** An orjson release that fixes all three. None exists yet:
+3.13.0, the latest, is affected by the same three and by `PYSEC-2026-4404`.
+When it ships, bump orjson in `uv.lock` and remove this entry and its
+waivers in the same change.
 
 ## Scope
 
