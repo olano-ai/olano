@@ -129,7 +129,7 @@ dependencies = [
     "langchain-chroma>=1.2.0",
     # Security floor: 6.15.0 is the fixed release for CVE-2026-71852 and
     # CVE-2026-71870, which the CI dependency-audit gate flags on 6.14.2.
-    "pypdf>=7.2.0",
+    "pypdf>=7.3.1",
     "python-docx>=1.1.0",
     "python-pptx>=1.0.0",
     "openpyxl>=3.1.0",
@@ -158,12 +158,12 @@ dependencies = [
     "fastembed>=0.9.1",
     "numpy>=2.4.6",
     # Google services (Phase 5)
-    "google-api-python-client>=2.203.0",
+    "google-api-python-client>=2.204.0",
     "google-auth-oauthlib>=1.5.0",
     "google-auth-httplib2>=0.4.4",
     # Dashboard REST API (Phase 6)
     "fastapi>=0.165.2",
-    "uvicorn>=0.55.0",
+    "uvicorn>=0.56.0",
     "sse-starlette>=3.7.1",
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
@@ -200,7 +200,7 @@ dependencies = [
     "requests>=2.34.2",    # used by some optional bundles (CoinGecko, FRED, etc.)
     # Agent interoperability: outbound Agent2Agent client (olano/a2a). Base install only
     # (no grpc extra); the inbound MCP server rides the `mcp` SDK already pulled in above.
-    "a2a-sdk>=1.4.0",
+    "a2a-sdk>=1.4.1",
     # Opt-in turn tracing to an operator's Langfuse project (olano/observability).
     # Base install because a managed box has no shell to add an extra; imported
     # only when a tracing policy is active (tests/test_observability_import_deferral.py).
