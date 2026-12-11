@@ -1,0 +1,46 @@
+{
+  "skill": {
+    "slug": "hello-world",
+    "displayName": "Hello World Demo Skill"
+  },
+  "version": {
+    "version": "1.0.0",
+    "createdAt": 1785999614984,
+    "changelog": "Initial publish of hello-world demo skill",
+    "changelogSource": "user",
+    "license": "MIT-0",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 546,
+        "sha256": "e5b9e9279be71954c4bb90c5064ba68735ca3792cd07695ea357d4be49f8f741",
+        "contentType": "text/markdown"
+      },
+      {
+        "path": "skill-card.md",
+        "size": 1699,
+        "sha256": "c3d33dae73b935e2c32d176cfd47db10e11cc4ece7f069a57a92f6813c7dc1df",
+        "contentType": "text/markdown"
+      }
+    ],
+    "security": {
+      "status": "clean",
+      "hasWarnings": false,
+      "checkedAt": 1789555492179,
+      "model": null,
+      "hasScanResult": true,
+      "sha256hash": "ee119ba72fa71bb63662d138e0c33e84b24ca29e422a63f1dc2f9c5c86c376b7",
+      "scanners": {
+        "skillspector": {
+          "status": "clean",
+          "normalizedStatus": "clean",
+          "score": 0,
+          "severity": "LOW",
+          "recommendation": "SAFE",
+          "issueCount": 0,
+          "checkedAt": 1789555492179
+        }
+      }
+    }
+  }
+}
