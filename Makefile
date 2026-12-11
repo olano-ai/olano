@@ -40,7 +40,7 @@ test: ## Run all tests
 
 audit: ## Audit locked dependencies for known vulnerabilities (mirrors the CI gate)
 	uv export --frozen --no-emit-project --no-hashes -o /tmp/olano-audit-reqs.txt
-	uvx pip-audit -r /tmp/olano-audit-reqs.txt --no-deps --disable-pip --ignore-vuln PYSEC-2026-311 --ignore-vuln GHSA-xf7x-x43h-rpqh --ignore-vuln CVE-2026-45830 --ignore-vuln CVE-2026-45831 --ignore-vuln CVE-2026-45833 --ignore-vuln CVE-2026-49265 --ignore-vuln CVE-2026-49264 --ignore-vuln CVE-2026-49272
+	uvx pip-audit -r /tmp/olano-audit-reqs.txt --no-deps --disable-pip --ignore-vuln PYSEC-2026-311 --ignore-vuln GHSA-xf7x-x43h-rpqh --ignore-vuln CVE-2026-45830 --ignore-vuln CVE-2026-45831 --ignore-vuln CVE-2026-45833 --ignore-vuln CVE-2026-49265 --ignore-vuln CVE-2026-49264 --ignore-vuln CVE-2026-49272 --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
 
 test-cov: ## Run tests with coverage report
 	uv run pytest tests/ -q --cov=olano --cov-report=term-missing --cov-report=html

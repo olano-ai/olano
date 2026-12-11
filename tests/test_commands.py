@@ -523,6 +523,22 @@ class TestSkillsCommand:
         assert "worker (subagent)" in result.output
 
     @pytest.mark.asyncio
+    async def test_unloadable_skill_is_listed_apart_with_its_reason(
+        self, dispatcher: CommandDispatcher, ctx: CommandContext, skill_md, tmp_workspace
+    ) -> None:
+        skill_dir = tmp_workspace / "skills" / "broken"
+        skill_dir.mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text(
+            "---\nname: broken\ndescription: Drives tools: badly.\n---\n\nBody.\n",
+            encoding="utf-8",
+        )
+        result = await dispatcher.dispatch("/skills", ctx)
+        assert "1 loaded" in result.output
+        assert "Cannot load, broken SKILL.md frontmatter (1)" in result.output
+        line = next(ln for ln in result.output.splitlines() if "• broken" in ln)
+        assert "not valid YAML at line 3" in line
+
+    @pytest.mark.asyncio
     async def test_long_description_is_clipped(
         self, dispatcher: CommandDispatcher, ctx: CommandContext, tmp_workspace
     ) -> None:

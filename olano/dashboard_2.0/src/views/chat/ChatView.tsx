@@ -2551,7 +2551,7 @@ export function ChatView() {
               // spans interleaved (turnBlocks.ts) — and, once the backend has
               // named the files the reply mentions, the index that links
               // them (memoized per media array, so the Markdown memo holds).
-              const blocks = m.role === "assistant" ? buildTurnBlocks(m.tools, m.segments, m.body) : [];
+              const blocks = m.role === "assistant" ? buildTurnBlocks(m.tools, m.segments, m.body, m.approvals) : [];
               const fileIndex = m.role === "assistant" ? fileIndexFor(m.media) : undefined;
               // Skip stray empty assistant turns (e.g. a tool-only turn with no
               // text) so we never show a blank consecutive bubble — accounting
@@ -2609,7 +2609,17 @@ export function ChatView() {
                         are noise): Verbose → full input (+ output) cards;
                         Normal → a single compact peek line per call. */}
                     {blocks.map((block, bi) =>
-                      block.kind === "text" ? (
+                      block.kind === "approval" ? (
+                        // Drawn where it arrived in the turn: next to the call
+                        // it gated, above the text that followed the decision.
+                        m.approvals?.[block.index] && (
+                          <ApprovalCard
+                            key={`approval-${block.index}`}
+                            state={m.approvals[block.index]}
+                            onDecide={(c) => resolveApproval(m.id, block.index, c)}
+                          />
+                        )
+                      ) : block.kind === "text" ? (
                         <div className="bubble assistant" key={`text-${bi}`}>
                           <Markdown
                             text={block.text}
@@ -2675,9 +2685,12 @@ export function ChatView() {
 
                     {m.todos && m.todos.length > 0 && <TodoList items={m.todos} live={streamingThis} />}
 
-                    {m.approvals?.map((ap, idx) => (
-                      <ApprovalCard key={idx} state={ap} onDecide={(c) => resolveApproval(m.id, idx, c)} />
-                    ))}
+                    {/* An assistant turn's approval cards are drawn inside
+                        `blocks` above, at their place in the turn. */}
+                    {m.role !== "assistant" &&
+                      m.approvals?.map((ap, idx) => (
+                        <ApprovalCard key={idx} state={ap} onDecide={(c) => resolveApproval(m.id, idx, c)} />
+                      ))}
 
                     {m.role === "user" ? (
                       <>

@@ -948,6 +948,7 @@ class CommandDispatcher:
         skipped_found: dict[str, dict[str, str]] = {}
         disabled_found: list[dict[str, Any]] = []
         gated_found: list[tuple[dict[str, Any], str]] = []
+        broken_found: list[dict[str, Any]] = []
         seen_names: set[str] = set()
         for d in skill_dirs:
             for s in discover_skills(Path(d)):
@@ -956,6 +957,12 @@ class CommandDispatcher:
                 if s["name"] in seen_names:
                     continue
                 seen_names.add(s["name"])
+                # The agent's skills scan skips a SKILL.md whose frontmatter
+                # fails the strict parse, so it is not "loaded": its own
+                # section, with the reason, instead of a row that lies.
+                if s.get("load_error"):
+                    broken_found.append(s)
+                    continue
                 if s["name"] in skipped:
                     skipped_found[s["name"]] = s
                     continue
@@ -979,6 +986,7 @@ class CommandDispatcher:
             and not quarantined
             and not disabled_found
             and not gated_found
+            and not broken_found
         ):
             return CommandResult(
                 output="No skills loaded. Add SKILL.md files to workspace/skills/<name>/"
@@ -1023,6 +1031,11 @@ class CommandDispatcher:
             lines.append(f"🔒 Needs tools this agent lacks ({len(gated_found)}):")
             for s, gate in sorted(gated_found, key=lambda x: str(x[0]["name"]).lower()):
                 lines.append(_entry(str(s["name"]), gate))
+        if broken_found:
+            lines.append("")
+            lines.append(f"❌ Cannot load, broken SKILL.md frontmatter ({len(broken_found)}):")
+            for s in sorted(broken_found, key=lambda x: str(x["name"]).lower()):
+                lines.append(_entry(str(s["name"]), str(s["load_error"])))
         if skipped_found:
             lines.append("")
             lines.append(f"🚫 Skipped by security audit ({len(skipped_found)}):")

@@ -546,6 +546,55 @@ def _report_skill_spec_violations(agent: str, config: Any, workspace: Any) -> No
         logger.debug("Could not check skill name compliance for '%s'", agent, exc_info=True)
 
 
+def _report_skill_load_errors(agent: str, config: Any, workspace: Any) -> None:
+    """Put an agent's unloadable skills on the bell; clear when fixed.
+
+    Unlike a name mismatch, a SKILL.md whose frontmatter fails the strict parse
+    (no frontmatter, invalid YAML, no name or description) is SKIPPED by the
+    agent's skills scan: it is missing from the prompt and from every new
+    conversation, and the only trace was one warning in the log. This names
+    each one and the reason (with the line, for a YAML error). Never raises.
+    """
+    try:
+        from pathlib import Path as _Path
+
+        from olano.skills.loader import _skill_source_dirs, discover_skills
+
+        broken: list[str] = []
+        seen: set[str] = set()
+        for source_dir in _skill_source_dirs(config, workspace):
+            for skill in discover_skills(_Path(source_dir)):
+                error = skill.get("load_error")
+                location = skill.get("location", "")
+                if not error or location in seen:
+                    continue
+                seen.add(location)
+                broken.append(f"{_Path(location).parent.name}/: {error}")
+
+        key = f"skills_load_error:{agent}"
+        from olano.runtime import notifications
+
+        if not broken:
+            notifications.resolve(key)
+            return
+        notifications.notify(
+            kind="skills_load_error",
+            level="warn",
+            title=f"{len(broken)} skill(s) cannot load: their SKILL.md frontmatter is broken",
+            body=(
+                "The agent skips these skills entirely, so they never reach its prompt: "
+                + "; ".join(sorted(broken))
+                + ". Fix the frontmatter at the top of each SKILL.md; the agent picks the "
+                "skill up in its next new conversation."
+            ),
+            agent=agent,
+            dedupe_key=key,
+            action={"label": "Open Files", "href": f"/files?agent={agent}"},
+        )
+    except Exception:  # pragma: no cover - never block a boot
+        logger.debug("Could not check skill frontmatter for '%s'", agent, exc_info=True)
+
+
 def _clear_missing_channel_credentials(agent: str, channel: str) -> None:
     """The connector has its credential again — take the alert off the bell."""
     try:
@@ -2344,6 +2393,7 @@ class RuntimeServer:
             if await asyncio.to_thread(_align_skill_names_at_boot, name, config, workspace):
                 config = await asyncio.to_thread(load_agent_config, name)
             await asyncio.to_thread(_report_skill_spec_violations, name, config, workspace)
+            await asyncio.to_thread(_report_skill_load_errors, name, config, workspace)
 
             # Snapshot the stable prompt sections from the same inputs this
             # build is about to read (cheap: file reads + peer registry).

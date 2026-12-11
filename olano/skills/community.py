@@ -54,12 +54,11 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-import yaml
 
 from olano.skills import scan as skill_scan
 
@@ -108,7 +107,6 @@ _MAX_SKIPPED_LISTED = 20
 # listing never imports deepagents (the builder owns that first import; see
 # ``builder._ensure_deepagents_provider_imports_deferred``).
 _SKILL_FILE_MAX_CHARS = 10 * 1024 * 1024
-_FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 _CODE_FENCES = ("```", "~~~")
 
 _OWNER_RE = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
@@ -458,29 +456,21 @@ def parse_skill_frontmatter(text: str) -> tuple[dict[str, Any] | None, str | Non
     """The frontmatter of a SKILL.md an agent would load, or why it would not load it.
 
     deepagents' checks (the size, a ``---`` YAML block that parses to a
-    mapping, a non-empty ``name`` and ``description``) plus one of olano's own:
+    mapping, a non-empty ``name`` and ``description``), defined once in
+    :func:`olano.skills.loader.parse_skill_frontmatter_strict` so the installer
+    and this listing agree, plus one of olano's own:
     a description that opens a code block belongs to a document that happens
     to be called SKILL.md, not to a skill.
     """
-    if len(text) > _SKILL_FILE_MAX_CHARS:
-        return None, "SKILL.md is larger than 10 MB"
-    match = _FRONTMATTER_RE.match(text)
-    if match is None:
-        return None, "SKILL.md has no YAML frontmatter"
-    try:
-        data = yaml.safe_load(match.group(1))
-    except yaml.YAMLError:
-        return None, "the SKILL.md frontmatter is not valid YAML"
-    if not isinstance(data, dict):
-        return None, "the SKILL.md frontmatter is not a set of fields"
-    # str() as deepagents does it, so the two accept exactly the same files.
-    name = str(data.get("name", "")).strip()
-    description = str(data.get("description", "")).strip()
-    if not name or not description:
-        return None, "the SKILL.md frontmatter has no name or no description"
+    from olano.skills.loader import parse_skill_frontmatter_strict
+
+    data, reason = parse_skill_frontmatter_strict(text)
+    if data is None:
+        return None, reason
+    description = str(data["description"])
     if description.startswith(_CODE_FENCES):
         return None, "the SKILL.md description is a code block, not a description"
-    return {**data, "name": name, "description": description}, None
+    return data, None
 
 
 def _read_skill_md(skill_dir: Path) -> tuple[dict[str, Any] | None, str | None]:
@@ -763,7 +753,15 @@ def _select(scan: _Scan, wanted: list[str], slug: str) -> list[dict[str, Any]]:
 
 
 def list_repo_skills(source: str, *, ref: str | None = None) -> dict[str, Any]:
-    """Fetch a repository and report the skills in it. Installs nothing."""
+    """Fetch a repository and report the skills in it. Installs nothing.
+
+    A ClawHub reference (``clawhub:owner/slug`` or a clawhub.ai URL) is
+    listed by :mod:`olano.skills.clawhub`, with ``ref`` as its version.
+    """
+    from olano.skills import clawhub
+
+    if clawhub.is_clawhub_source(source):
+        return clawhub.list_clawhub_skill(source, version=ref)
     parsed = parse_source(source, ref)
     with tempfile.TemporaryDirectory(prefix="olano-skill-fetch-") as tmp:
         checkout = Path(tmp) / "repo"
@@ -813,10 +811,23 @@ def install_repo_skills(
     refused with :class:`SkillScanRefused` unless ``accept_risk`` is true.
     Either every requested skill installs or none does: all checks run before
     the first copy.
-    """
-    from olano.admin.skills import _validate_skill_source_tree, install_skill
-    from olano.config.system_settings import load_skill_scan_settings
 
+    A ClawHub reference (``clawhub:owner/slug`` or a clawhub.ai URL) is
+    installed by :mod:`olano.skills.clawhub` through the same checks, with
+    ``ref`` as the version to pin.
+    """
+    from olano.skills import clawhub
+
+    if clawhub.is_clawhub_source(source):
+        return clawhub.install_clawhub_skill(
+            source,
+            version=ref,
+            names=names,
+            agent=agent,
+            overwrite=overwrite,
+            accept_license=accept_license,
+            accept_risk=accept_risk,
+        )
     parsed = parse_source(source, ref)
     with tempfile.TemporaryDirectory(prefix="olano-skill-fetch-") as tmp:
         checkout = Path(tmp) / "repo"
@@ -835,85 +846,128 @@ def install_repo_skills(
         else:
             chosen = _select(scan, wanted, parsed.slug)
 
-        if not accept_license:
-            blocked = [e for e in chosen if not e["license"]["permissive"]]
-            if blocked:
-                detail = "; ".join(
-                    f"{e['name']}: {e['license']['id'] or 'no license found'}" for e in blocked
-                )
-                raise CommunitySkillError(
-                    "Not installed, because the license does not clearly allow it "
-                    f"({detail}). Read the repository's terms; to install anyway, "
-                    "repeat with accept_license=true."
-                )
+        installed, outcomes, scanning = install_checked(
+            chosen,
+            agent=agent,
+            overwrite=overwrite,
+            accept_license=accept_license,
+            accept_risk=accept_risk,
+            terms_hint="Read the repository's terms",
+            provenance=lambda entry: {
+                "repository": f"https://github.com/{parsed.slug}",
+                "path": entry["path"],
+                "ref": parsed.ref,
+                "commit": commit,
+                "license": entry["license"]["id"],
+            },
+        )
 
-        scanning = load_skill_scan_settings().enabled
-        outcomes: dict[str, skill_scan.ScanOutcome] = {}
-        if scanning:
-            for entry in chosen:
-                # The installer's own tree checks (no links, size caps) first,
-                # so a skill it would refuse is never copied out to be scanned.
-                _validate_skill_source_tree(entry["_dir"])
-                outcomes[entry["name"]] = skill_scan.scan_skill(
-                    entry["_dir"], name=entry["name"], agent=agent
-                )
-            refused = [o for o in outcomes.values() if o.refused]
-            if refused and not accept_risk:
-                raise SkillScanRefused(
-                    _scan_refusal_message(refused, list(outcomes.values())),
-                    [o.summary() for o in outcomes.values()],
-                )
+    return {
+        "repository": parsed.slug,
+        "commit": commit,
+        "installed": installed,
+        "note": install_note(scanning, outcomes),
+    }
 
-        installed: list[dict[str, Any]] = []
-        try:
-            for entry in chosen:
-                result = install_skill(entry["_dir"], agent=agent, overwrite=overwrite)
-                if scanning:
-                    outcome = outcomes[entry["name"]]
-                    scan_record = outcome.summary()
-                    if outcome.refused:
-                        scan_record["accepted_risk"] = True
-                else:
-                    scan_record = skill_scan.disabled_summary(entry["name"])
-                provenance = {
-                    "repository": f"https://github.com/{parsed.slug}",
-                    "path": entry["path"],
-                    "ref": parsed.ref,
-                    "commit": commit,
-                    "license": entry["license"]["id"],
-                    "installed_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                    "scan": scan_record,
-                }
-                dest = Path(result["path"])
-                (dest / PROVENANCE_FILENAME).write_text(
-                    json.dumps(provenance, indent=2) + "\n", encoding="utf-8"
-                )
-                if agent:
-                    from olano.core.builder import chown_for_sandbox
 
-                    chown_for_sandbox(dest / PROVENANCE_FILENAME)
-                installed.append({**result, "source": provenance})
-        except Exception:
-            # All or nothing: a half-installed set is harder to reason about
-            # than a failed call. Only fresh installs are rolled back; a skill
-            # this call overwrote cannot be restored and is left in place.
-            for done in installed:
-                if not done.get("overwritten"):
-                    shutil.rmtree(done["path"], ignore_errors=True)
-            raise
+def install_checked(
+    chosen: list[dict[str, Any]],
+    *,
+    agent: str | None,
+    overwrite: bool,
+    accept_license: bool,
+    accept_risk: bool,
+    terms_hint: str,
+    provenance: Callable[[dict[str, Any]], dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[skill_scan.ScanOutcome], bool]:
+    """The checks every fetched skill passes, then the copy: one pipeline for
+    every source (a GitHub repository, a ClawHub release).
 
+    ``chosen`` holds listing entries (``name``, ``license``, ``_dir`` pointing
+    at a fetched folder). The license gate, the installer's own tree checks
+    and the security scan all run for every entry before the first copy, so
+    either every entry installs or none does. ``provenance(entry)`` gives the
+    source-specific half of ``.olano-skill-source.json``; the install time and
+    the scan result are added here. Returns what was installed, the scan
+    outcomes and whether the scan ran.
+    """
+    from olano.admin.skills import _validate_skill_source_tree, install_skill
+    from olano.config.system_settings import load_skill_scan_settings
+
+    if not accept_license:
+        blocked = [e for e in chosen if not e["license"]["permissive"]]
+        if blocked:
+            detail = "; ".join(
+                f"{e['name']}: {e['license']['id'] or 'no license found'}" for e in blocked
+            )
+            raise CommunitySkillError(
+                "Not installed, because the license does not clearly allow it "
+                f"({detail}). {terms_hint}; to install anyway, "
+                "repeat with accept_license=true."
+            )
+
+    scanning = load_skill_scan_settings().enabled
+    outcomes: dict[str, skill_scan.ScanOutcome] = {}
+    if scanning:
+        for entry in chosen:
+            # The installer's own tree checks (no links, size caps) first,
+            # so a skill it would refuse is never copied out to be scanned.
+            _validate_skill_source_tree(entry["_dir"])
+            outcomes[entry["name"]] = skill_scan.scan_skill(
+                entry["_dir"], name=entry["name"], agent=agent
+            )
+        refused = [o for o in outcomes.values() if o.refused]
+        if refused and not accept_risk:
+            raise SkillScanRefused(
+                _scan_refusal_message(refused, list(outcomes.values())),
+                [o.summary() for o in outcomes.values()],
+            )
+
+    installed: list[dict[str, Any]] = []
+    try:
+        for entry in chosen:
+            result = install_skill(entry["_dir"], agent=agent, overwrite=overwrite)
+            if scanning:
+                outcome = outcomes[entry["name"]]
+                scan_record = outcome.summary()
+                if outcome.refused:
+                    scan_record["accepted_risk"] = True
+            else:
+                scan_record = skill_scan.disabled_summary(entry["name"])
+            record = {
+                **provenance(entry),
+                "installed_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "scan": scan_record,
+            }
+            dest = Path(result["path"])
+            (dest / PROVENANCE_FILENAME).write_text(
+                json.dumps(record, indent=2) + "\n", encoding="utf-8"
+            )
+            if agent:
+                from olano.core.builder import chown_for_sandbox
+
+                chown_for_sandbox(dest / PROVENANCE_FILENAME)
+            installed.append({**result, "source": record})
+    except Exception:
+        # All or nothing: a half-installed set is harder to reason about
+        # than a failed call. Only fresh installs are rolled back; a skill
+        # this call overwrote cannot be restored and is left in place.
+        for done in installed:
+            if not done.get("overwritten"):
+                shutil.rmtree(done["path"], ignore_errors=True)
+        raise
+    return installed, list(outcomes.values()), scanning
+
+
+def install_note(scanning: bool, outcomes: list[skill_scan.ScanOutcome]) -> str:
+    """The note an install returns: no restart, read what it runs, what the scan said."""
     note = (
         "No restart is needed: agents read a new skill in their next new conversation, "
         "and a conversation already open is told about it on a later turn. A skill's "
         "scripts run in the agent's sandbox with that agent's credentials: read what it "
         "does before granting it to an agent that holds sensitive access."
     )
-    return {
-        "repository": parsed.slug,
-        "commit": commit,
-        "installed": installed,
-        "note": " ".join([note, *_scan_notes(scanning, list(outcomes.values()))]),
-    }
+    return " ".join([note, *_scan_notes(scanning, outcomes)])
 
 
 def _most_serious(outcome: skill_scan.ScanOutcome) -> str:

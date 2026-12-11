@@ -1216,7 +1216,9 @@ def olano_install_skill(
     has never booted), copies the whole skill folder, and hands ownership to the
     target agent. Leave ``agent`` empty to install into the managed skills dir
     every agent sees. No restart is needed: the target reads the skill in its next
-    new conversation.
+    new conversation. A SKILL.md whose frontmatter an agent would not load
+    (invalid YAML, no name or description) is refused with the line and the
+    problem, so fix the file and call again.
     """
     try:
         roots = _caller_source_roots()
@@ -1237,14 +1239,18 @@ def olano_install_skill(
 def olano_list_repo_skills(
     source: Annotated[
         str,
-        "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
-        "or 'https://github.com/owner/repo'",
+        "A public GitHub repository ('owner/repo', 'owner/repo/path/to/folder' or "
+        "'https://github.com/owner/repo'), or a ClawHub skill ('clawhub:owner/slug' "
+        "or 'https://clawhub.ai/owner/skills/slug')",
     ],
     ref: Annotated[
-        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+        str,
+        "GitHub: branch, tag or full 40-character commit id, empty = the default branch. "
+        "ClawHub: the version (for example '1.2.0'), empty = the latest",
     ] = "",
 ) -> str:
-    """List the Agent Skills a public GitHub repository holds. Installs nothing.
+    """List the Agent Skills a public GitHub repository holds, or the one skill a
+    ClawHub reference names. Installs nothing.
 
     Use it before ``olano_install_skill_from_repo``: it fetches the repository,
     finds every folder whose SKILL.md an agent would load (the project skill
@@ -1257,6 +1263,13 @@ def olano_list_repo_skills(
     SKILL.md without valid frontmatter, a component registry item) are under
     ``skipped`` with the reason; test and fixture folders are searched only
     when named in ``source``.
+
+    For a ClawHub skill (``clawhub:owner/slug`` or its clawhub.ai page) it
+    fetches the release (the latest unless ``ref`` names a version) and
+    reports the same fields, the pinned ``reference`` and ClawHub's own scan
+    summary (``clawhub_scan``, for information; Olano scans it again before
+    installing). A slug several publishers use is refused with their names:
+    give the owner.
     """
     try:
         from olano.skills.community import list_repo_skills
@@ -1271,8 +1284,9 @@ def olano_list_repo_skills(
 def olano_install_skill_from_repo(
     source: Annotated[
         str,
-        "A public GitHub repository: 'owner/repo', 'owner/repo/path/to/folder' "
-        "or 'https://github.com/owner/repo'",
+        "A public GitHub repository ('owner/repo', 'owner/repo/path/to/folder' or "
+        "'https://github.com/owner/repo'), or a ClawHub skill ('clawhub:owner/slug' "
+        "or 'https://clawhub.ai/owner/skills/slug')",
     ],
     skills: Annotated[
         str,
@@ -1283,7 +1297,9 @@ def olano_install_skill_from_repo(
     ] = "",
     agent: Annotated[str, "Target agent name; empty installs for ALL agents (managed)"] = "",
     ref: Annotated[
-        str, "Branch, tag or full 40-character commit id; empty = the default branch"
+        str,
+        "GitHub: branch, tag or full 40-character commit id, empty = the default branch. "
+        "ClawHub: the version (for example '1.2.0'), empty = the latest",
     ] = "",
     overwrite: Annotated[bool, "Replace an existing skill of the same name"] = False,
     accept_license: Annotated[
@@ -1298,7 +1314,7 @@ def olano_install_skill_from_repo(
         "decided to install anyway; never on your own.",
     ] = False,
 ) -> str:
-    """Install community Agent Skills from a public GitHub repository.
+    """Install community Agent Skills from a public GitHub repository or from ClawHub.
 
     Fetches the repository (GitHub over HTTPS only, nothing kept but the chosen
     skill folders), checks each skill's license, scans it for security problems
@@ -1313,6 +1329,13 @@ def olano_install_skill_from_repo(
     was found and repeat with ``accept_risk=true`` only if they decide to
     install anyway. The source repository, commit, license and scan result are
     recorded inside the installed skill.
+
+    A ClawHub skill (``clawhub:owner/slug`` or its clawhub.ai page) goes
+    through the same license check, scan and install. ``ref`` pins a version;
+    empty installs the latest and records which, with the owner and slug, so
+    the skill's origin is known later. ``skills`` may be left empty (a ClawHub
+    reference names one skill). A skill ClawHub has blocked as malware is
+    refused outright.
 
     A skill is third-party instructions plus scripts that run in an agent's
     sandbox with that agent's credentials, so this needs an administrator in

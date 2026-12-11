@@ -16,6 +16,14 @@ import type { MediaRef } from "../../core/types";
 /** One span of a reply, tagged with the tool call it resumed behind. */
 export type TurnSegment = { text: string; after: string | null };
 
+/**
+ * Where in a live turn something that is neither text nor a tool card (an
+ * approval card) arrived: how many tool calls and text spans the message held
+ * at that moment. `buildTurnBlocks` draws it right after those, so a card
+ * answered mid-turn stays between the work before it and the work it unblocked.
+ */
+export type TurnPosition = { tools: number; segments: number };
+
 /** A subagent (or peer) transcript produced inside a turn. */
 export interface Sub {
   path: string;
@@ -37,8 +45,11 @@ export interface ToolCall {
 export interface GrowingTurn {
   body: string;
   segments?: TurnSegment[];
-  /** Set by a `tool_call` frame; the next text chunk opens a span behind it. */
-  pendingAfter?: string;
+  /**
+   * Set by a `tool_call` frame; the next text chunk opens a span behind it.
+   * `null` (set by `markTurnPosition`) opens a span behind no new tool.
+   */
+  pendingAfter?: string | null;
   media?: MediaRef[];
 }
 
@@ -58,6 +69,16 @@ export function appendText(m: GrowingTurn, text: string): void {
   } else {
     segs[segs.length - 1].text += text;
   }
+}
+
+// Record the stream position of a block that is drawn between the reply's
+// spans (an approval card) and make the next text chunk open a new span, so
+// the text the agent writes after it can be drawn after it. A pending
+// `tool_call` boundary is left alone: that call already opens the next span.
+export function markTurnPosition(m: GrowingTurn, toolCount: number): TurnPosition {
+  const segments = m.segments?.length ?? 0;
+  if (m.pendingAfter === undefined && segments > 0) m.pendingAfter = null;
+  return { tools: toolCount, segments };
 }
 
 // Fold two refs for the same url into one: a field the newer ref carries wins,

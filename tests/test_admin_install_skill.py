@@ -183,17 +183,17 @@ def test_source_without_skill_md_is_rejected(home, caller_ws):
         install_skill(src)
 
 
-def test_frontmatterless_skill_falls_back_to_the_directory_name(home, caller_ws):
-    """The skills loader is deliberately lenient — a SKILL.md without
-    frontmatter is named after its directory. Install mirrors the loader: what
-    the loader would accept at agent build time is installable."""
+def test_frontmatterless_skill_is_refused(home, caller_ws):
+    """olano's own listing is lenient (a SKILL.md without frontmatter is named
+    after its directory), but the agent's skills scan skips it, so installing it
+    used to succeed and give the agent nothing. Install follows the agent."""
     src = _skill_src(caller_ws)
     (src / "SKILL.md").write_text("just prose\n", encoding="utf-8")
 
-    result = install_skill(src)
+    with pytest.raises(ValueError, match="no YAML frontmatter"):
+        install_skill(src)
 
-    assert result["name"] == "bill-watch"  # the directory name
-    assert (home / "skills" / "bill-watch" / "SKILL.md").is_file()
+    assert not (home / "skills" / "bill-watch").exists()
 
 
 def test_symlink_in_source_tree_is_rejected(home, caller_ws, tmp_path):
@@ -211,7 +211,9 @@ def test_symlink_in_source_tree_is_rejected(home, caller_ws, tmp_path):
 def test_source_outside_allowed_roots_is_rejected(home, caller_ws, tmp_path):
     elsewhere = tmp_path / "elsewhere" / "skill"
     elsewhere.mkdir(parents=True)
-    (elsewhere / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+    (elsewhere / "SKILL.md").write_text(
+        "---\nname: x\ndescription: Does x.\n---\n", encoding="utf-8"
+    )
 
     with pytest.raises(PermissionError, match="outside your workspace"):
         install_skill(elsewhere, allowed_source_roots=[caller_ws])

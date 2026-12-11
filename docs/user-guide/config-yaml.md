@@ -483,7 +483,7 @@ deployment whether or not tracing is on.
 
 ## `skill_scan:`, checking community skills before they install
 
-Whether a skill installed from a public GitHub repository (see
+Whether a skill installed from a public GitHub repository or from ClawHub (see
 [Agents → Reading a skill](dashboard/agents.md#reading-a-skill)) is scanned for
 security problems before it is copied. On by default. The scan reads the
 skill's files without running them and calls no AI model; on a managed
