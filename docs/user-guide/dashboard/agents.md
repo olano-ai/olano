@@ -129,6 +129,32 @@ in `config.yaml` (see
 [`skill_scan:`](../config-yaml.md#skill_scan-checking-community-skills-before-they-install));
 agents cannot.
 
+## A skill that cannot load
+
+An agent loads a skill only when the frontmatter at the top of its `SKILL.md`
+is valid YAML with a `name` and a `description`. A skill that fails that check
+is skipped: it never appears in the agent's prompt, whatever else the file
+says. So Olano checks it the same way at every point where you could otherwise
+miss it:
+
+- **Installing.** A skill whose frontmatter would not load is refused, and the
+  reason names what is wrong and where (for example *not valid YAML at line 4,
+  column 44: mapping values are not allowed here*). Accepting the security scan's
+  risk does not change this: a broken frontmatter is not a risk you can accept,
+  it is a file to fix. AgentFather's own `olano_create_skill` writes its
+  frontmatter so that it always loads.
+- **Skills already on the box.** When an agent starts, any skill it would skip
+  is reported on the notification bell, one notification per agent naming each
+  skill folder and the reason. It clears by itself once the file is fixed.
+- **In chat.** The `/skills` command lists such a skill apart, under *Cannot
+  load, broken SKILL.md frontmatter*, with the reason.
+
+The usual cause is a value that contains a colon followed by a space, such as
+`description: How to use the tools: a guide`. YAML reads the second colon as the
+start of another field. Wrap the whole value in double quotes:
+`description: "How to use the tools: a guide"`. The agent picks the fixed skill
+up in its next new conversation.
+
 ## Switching a skill on or off
 
 Every row also carries an **on/off switch**. It decides whether *this* agent

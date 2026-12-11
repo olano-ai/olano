@@ -1,7 +1,7 @@
 ---
 name: browser-use
 category: web
-description: How to drive the browser tools: one-shot captures vs interactive sessions, accessibility snapshots and refs, typing, approvals, handing the browser to a person, extraction limits, screenshots, saved sign-ins, blocked pages and egress refusals, and cleanup.
+description: "How to drive the browser tools: one-shot captures vs interactive sessions, accessibility snapshots and refs, typing, approvals, handing the browser to a person, extraction limits, screenshots, saved sign-ins, blocked pages and egress refusals, and cleanup."
 ---
 
 # Browser Tool Usage

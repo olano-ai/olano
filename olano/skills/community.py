@@ -59,8 +59,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from olano.skills import scan as skill_scan
 
 PROVENANCE_FILENAME = ".olano-skill-source.json"
@@ -108,7 +106,6 @@ _MAX_SKIPPED_LISTED = 20
 # listing never imports deepagents (the builder owns that first import; see
 # ``builder._ensure_deepagents_provider_imports_deferred``).
 _SKILL_FILE_MAX_CHARS = 10 * 1024 * 1024
-_FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 _CODE_FENCES = ("```", "~~~")
 
 _OWNER_RE = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
@@ -458,29 +455,21 @@ def parse_skill_frontmatter(text: str) -> tuple[dict[str, Any] | None, str | Non
     """The frontmatter of a SKILL.md an agent would load, or why it would not load it.
 
     deepagents' checks (the size, a ``---`` YAML block that parses to a
-    mapping, a non-empty ``name`` and ``description``) plus one of olano's own:
+    mapping, a non-empty ``name`` and ``description``), defined once in
+    :func:`olano.skills.loader.parse_skill_frontmatter_strict` so the installer
+    and this listing agree, plus one of olano's own:
     a description that opens a code block belongs to a document that happens
     to be called SKILL.md, not to a skill.
     """
-    if len(text) > _SKILL_FILE_MAX_CHARS:
-        return None, "SKILL.md is larger than 10 MB"
-    match = _FRONTMATTER_RE.match(text)
-    if match is None:
-        return None, "SKILL.md has no YAML frontmatter"
-    try:
-        data = yaml.safe_load(match.group(1))
-    except yaml.YAMLError:
-        return None, "the SKILL.md frontmatter is not valid YAML"
-    if not isinstance(data, dict):
-        return None, "the SKILL.md frontmatter is not a set of fields"
-    # str() as deepagents does it, so the two accept exactly the same files.
-    name = str(data.get("name", "")).strip()
-    description = str(data.get("description", "")).strip()
-    if not name or not description:
-        return None, "the SKILL.md frontmatter has no name or no description"
+    from olano.skills.loader import parse_skill_frontmatter_strict
+
+    data, reason = parse_skill_frontmatter_strict(text)
+    if data is None:
+        return None, reason
+    description = str(data["description"])
     if description.startswith(_CODE_FENCES):
         return None, "the SKILL.md description is a code block, not a description"
-    return {**data, "name": name, "description": description}, None
+    return data, None
 
 
 def _read_skill_md(skill_dir: Path) -> tuple[dict[str, Any] | None, str | None]:
