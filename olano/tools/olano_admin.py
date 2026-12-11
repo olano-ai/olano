@@ -1216,7 +1216,9 @@ def olano_install_skill(
     has never booted), copies the whole skill folder, and hands ownership to the
     target agent. Leave ``agent`` empty to install into the managed skills dir
     every agent sees. No restart is needed: the target reads the skill in its next
-    new conversation.
+    new conversation. A SKILL.md whose frontmatter an agent would not load
+    (invalid YAML, no name or description) is refused with the line and the
+    problem, so fix the file and call again.
     """
     try:
         roots = _caller_source_roots()
