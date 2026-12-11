@@ -183,7 +183,7 @@ dependencies = [
     # so its packages ship in the base install. SQLite stays bundled above as the
     # opt-out backend and for the threads.db → Postgres migration reader.
     "langgraph-checkpoint-postgres>=3.2.1",
-    "psycopg[binary,pool]>=3.3.9",
+    "psycopg[binary,pool]>=3.3.10",
     "yfinance>=1.8.0",
     "stripe>=17.1.0",
     "tiktoken>=0.14.0",
