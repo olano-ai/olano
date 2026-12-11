@@ -22,6 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 _WAIVER = re.compile(r"--ignore-vuln\s+(\S+)")
 _SECURITY_SECTION = "## Known advisories that do not affect Olano"
+# Advisories Olano can reach, waived only until a fixed release exists.
+_REACHABLE_SECTION = "## Advisories waived while no fix exists"
 # A table row whose first cell is a backticked advisory ID: the ID the waiver uses.
 _DOCUMENTED = re.compile(r"^\|\s*`([^`]+)`\s*\|", re.MULTILINE)
 
@@ -42,14 +44,18 @@ def _make_audit_waivers() -> list[str]:
     return _WAIVER.findall("\n".join(body))
 
 
-def _security_md_waivers() -> list[str]:
-    text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
-    assert _SECURITY_SECTION in text, f"SECURITY.md lost its {_SECURITY_SECTION!r} section"
-    section = text.split(_SECURITY_SECTION, 1)[1]
+def _section_waivers(text: str, heading: str) -> list[str]:
+    assert heading in text, f"SECURITY.md lost its {heading!r} section"
+    section = text.split(heading, 1)[1]
     next_h2 = re.search(r"^## ", section, re.MULTILINE)
     if next_h2:
         section = section[: next_h2.start()]
     return _DOCUMENTED.findall(section)
+
+
+def _security_md_waivers() -> list[str]:
+    text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    return _section_waivers(text, _SECURITY_SECTION) + _section_waivers(text, _REACHABLE_SECTION)
 
 
 def test_ci_waives_something_so_the_comparison_means_something() -> None:
