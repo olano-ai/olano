@@ -1,0 +1,42 @@
+{
+  "skill": {
+    "slug": "hello-world",
+    "displayName": "Hello World Demo Skill",
+    "summary": "A minimal demo skill that prints a greeting. Used as a test artifact for TaskFlow + ClawHub end-to-end ingestion practice.",
+    "icon": null,
+    "description": "---\nname: hello-world\ndescription: A minimal demo skill that prints a greeting. Used as a test artifact for TaskFlow + ClawHub end-to-end ingestion practice.\nmetadata:\n  {\n    \"openclaw\": {\n      \"emoji\": \"\ud83d\udc4b\"\n    }\n  }\n---\n\n# Hello World\n\nA minimal \"echo greeting\" skill for demo purposes.\n\n## When to use\n\n- Testing skill publishing flows\n- Learning how TaskFlow + ClawHub work together\n- Placeholder for verifying the ingestion pipeline\n\n## Usage\n\n```\nSay \"Hello, World!\"\n```\n\n## Commands\n\n- `greet <name>` \u2014 print a greeting for `<name>`\n",
+    "tags": {
+      "demo": "1.0.0",
+      "hello-world": "1.0.0",
+      "latest": "1.0.0",
+      "test": "1.0.0"
+    },
+    "stats": {
+      "comments": 0,
+      "downloads": 292,
+      "installs": 0,
+      "stars": 0,
+      "versions": 1
+    },
+    "createdAt": 1785999614984,
+    "updatedAt": 1785999680609
+  },
+  "latestVersion": {
+    "version": "1.0.0",
+    "createdAt": 1785999614984,
+    "changelog": "Initial publish of hello-world demo skill",
+    "license": "MIT-0"
+  },
+  "metadata": {
+    "setup": [],
+    "os": null,
+    "systems": null
+  },
+  "owner": {
+    "handle": "terrycarter1985",
+    "userId": "s17brwfrqyjhbjgadkvar20h8x8492g8",
+    "displayName": "terrycarter1985",
+    "image": "https://avatars.githubusercontent.com/u/1542987?v=4"
+  },
+  "moderation": null
+}

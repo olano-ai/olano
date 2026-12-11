@@ -1,0 +1,19 @@
+{
+  "code": "AMBIGUOUS_SKILL_SLUG",
+  "message": "Found multiple skills with the slug \"weather\"; specify which one you want to install:",
+  "slug": "weather",
+  "matches": [
+    {
+      "ownerHandle": "steipete",
+      "slug": "weather",
+      "ref": "@steipete/weather",
+      "url": "https://clawhub.ai/steipete/skills/weather"
+    },
+    {
+      "ownerHandle": "legionspace-hackathon",
+      "slug": "weather",
+      "ref": "@legionspace-hackathon/weather",
+      "url": "https://clawhub.ai/legionspace-hackathon/skills/weather"
+    }
+  ]
+}

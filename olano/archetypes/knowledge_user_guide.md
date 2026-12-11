@@ -1281,6 +1281,36 @@ repository, commit and license it came from. No restart is needed: agents
 pick it up in their next new conversation, and a conversation already open is
 told about it on a later turn.
 
+**Community skills from ClawHub.** ClawHub (clawhub.ai) is OpenClaw's public
+registry of skills, published in the same format. Ask AgentFather to install
+one by naming it as `clawhub:<owner>/<slug>` or by pasting its ClawHub page
+address, for example "install `https://clawhub.ai/steipete/skills/weather` for
+the Support agent". A ClawHub skill goes through every check a GitHub skill
+does: the frontmatter check, the license, the security scan below and
+an administrator's approval. Some points are particular to ClawHub:
+
+- **Owner and version.** Several publishers can use the same slug; when they
+  do, AgentFather tells you who they are and asks which one you mean. Each
+  release has a version number. Without one, the latest release is installed;
+  to pin a release, name it (`clawhub:<owner>/<slug>@1.2.0`, or ask for
+  version 1.2.0). The installed skill records the owner, slug, version and the
+  page it came from, so you can always tell which release is on the
+  deployment.
+- **License.** Recent ClawHub releases carry the registry's MIT-0 license,
+  which installs without a second look. Older releases often carry no license,
+  and those are refused until you say you have read the terms on the skill's
+  page and accept them.
+- **The files must match the release.** Every file is checked against the
+  list and checksums ClawHub publishes for that release; an archive holding
+  anything else is refused.
+- **ClawHub's own checks.** ClawHub scans what is published to it and shows
+  the result on each page; AgentFather passes that summary on, but it is
+  information only, and Olano scans the skill itself before it installs. A
+  skill ClawHub has blocked as malware is refused, and accepting the risk does
+  not change that.
+- Some ClawHub entries are mirrors of a GitHub repository; those are fetched
+  from GitHub at the exact commit ClawHub names.
+
 **The security scan.** Before anything is copied, every skill is scanned for
 security problems with SkillSpector, an open-source scanner for agent skills.
 The scan reads the skill's files without running them and calls no AI model, so
@@ -3850,7 +3880,7 @@ deployment whether or not tracing is on.
 
 ### `skill_scan:`, checking community skills before they install
 
-Whether a skill installed from a public GitHub repository (see
+Whether a skill installed from a public GitHub repository or from ClawHub (see
 [Agents → Reading a skill](#reading-a-skill)) is scanned for
 security problems before it is copied. On by default. The scan reads the
 skill's files without running them and calls no AI model; on a managed
