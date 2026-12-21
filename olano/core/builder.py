@@ -2725,6 +2725,13 @@ def _build_l2_tool(config: AgentConfig, workspace_root: Any) -> list[Any]:
 
 
 def _load_workspace_middleware(config: AgentConfig, workspace_root: Any) -> Any:
+    """Load Python middleware hooks, then attach the Control Zero guard last."""
+    from olano.security.controlzero_guard import attach as _attach_controlzero
+
+    return _attach_controlzero(_load_workspace_middleware_inner(config, workspace_root), config)
+
+
+def _load_workspace_middleware_inner(config: AgentConfig, workspace_root: Any) -> Any:
     """Load Python middleware hooks from system/middleware/ and extensions/middleware/."""
     try:
         from olano.config.workspace import get_workspace
