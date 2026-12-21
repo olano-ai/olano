@@ -47,6 +47,17 @@ Copy `scripts/team.mjs`; its header documents the format:
 - `end`: the end card line and hold (logo, "olano.ai", "github.com/olano-ai/olano").
 - Put a header comment listing the real feature each scene depicts and where it was verified.
 
+## Landscape, silent films (feature announcements)
+
+`scripts/google.mjs` is the model: `format: 'landscape'` (1920x1080) and `silent: true` (no voice, no
+captions, no end card). With no spoken words to anchor to, the script is an explicit timeline:
+`duration`, each scene's `t` in seconds, and cues in seconds from the scene's start. The scenes live
+in `components-film.js`, are drawn in video pixels and move their own camera (`camera(world, keys)`,
+`pointer(world, keys, clicks)`): logo pair intro, a stylised dashboard page with a push-in and a
+click, a connect panel, a service grid, a control row, an outro. Sound is silence plus a quiet pop on
+every cue named `click*` (`--no-sfx` for none). The truth rules below apply unchanged: the UI text is
+the product's own, and third-party services are named in text with neutral glyphs, never their logos.
+
 ## The style (what the owner approved; keep it)
 
 - Dark, warm background with moving orange glows; **one accent: Olano orange `#ff6a3d`**.

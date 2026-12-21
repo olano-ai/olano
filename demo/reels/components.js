@@ -1609,4 +1609,6 @@
       if (lab) showNote(lab, t, s.start + .5);
     };
   };
+  // shared with components-film.js (the landscape, silent films)
+  R.mark = mark; R.ICONS = ICONS; R.icon = icon;
 })();

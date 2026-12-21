@@ -79,6 +79,18 @@ body { font-family: 'Poppins', sans-serif; font-weight: 600; color: var(--ink); 
 .wordmark { font-weight: 500; letter-spacing: -.017em; white-space: nowrap; color: #fff; }
 .wordmark i { color: var(--accent); font-style: normal; }
 
+/* landscape (1920x1080) and film mode: see make.mjs (format: 'landscape', silent: true). A film has no
+   voice, so no captions and no progress bar; its scenes own their camera (components-film.js). */
+html.land, html.land body { width: 1920px; height: 1080px; }
+html.land #bg { background: radial-gradient(1500px 1000px at 50% 42%, #24140f 0%, #130d0d 45%, #0a0a0d 80%); }
+html.land #bg .grid { -webkit-mask-image: radial-gradient(1300px 800px at 50% 45%, #000 30%, transparent 85%); }
+html.land #bg .glow { width: 1100px; height: 1100px; margin: -550px 0 0 -550px;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb),.26), rgba(var(--accent-rgb),.09) 50%, rgba(var(--accent-rgb),0)); }
+html.land #bg .floor { height: 300px; background: linear-gradient(to top, rgba(var(--accent-rgb),.16), rgba(var(--accent-rgb),.05) 55%, transparent); }
+html.land #bg .vig { background: radial-gradient(1500px 950px at 50% 48%, transparent 55%, rgba(0,0,0,.55)); }
+html.film #prog, html.film #caps, html.film #end { display: none !important; }
+html.film .scene { transform-origin: 50% 50%; }
+
 /* end card */
 #end { position: absolute; inset: 0; display: none; }
 #end .wash { position: absolute; inset: 0; background: radial-gradient(1000px 1000px at 47% 44%, rgba(var(--accent-rgb),.34), rgba(var(--accent-rgb),0) 70%), var(--bg); }
@@ -130,18 +142,21 @@ window.SCENES = {};
 const K = 1.2, SHIFT_X = 5, SHIFT_Y = 95;      // design centre (500, 650) lands on (505, 745)
 const CAP_SIZE = 116, CAP_W = 870, CAP_H = 250;
 
-let TL = null, scenes = [], phrases = [], sparks = [];
+let TL = null, scenes = [], phrases = [], sparks = [], SW = 1080, SH = 1920;     // stage size (1920x1080 for format: 'landscape')
 const $ = (id) => document.getElementById(id);
 
 window.init = async function (tl) {
   TL = tl;
   window.LOGO = tl.logo;
-  await new Promise((ok) => { const s = document.createElement('script'); s.src = '/components.js'; s.onload = ok; document.head.appendChild(s); });
+  if (tl.format === 'landscape') { SW = 1920; SH = 1080; document.documentElement.classList.add('land'); }
+  if (tl.film) document.documentElement.classList.add('film');
+  for (const src of ['/components.js'].concat(tl.film ? ['/components-film.js'] : []))
+    await new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = ok; document.head.appendChild(s); });
   // background sparks: fixed seeds, drift with t
   const rnd = R.rand(7);
   for (let i = 0; i < 34; i++) {
     const e = R.el('div', 'spark', null, $('sparks'));
-    sparks.push({ e, x: rnd() * 1080, y: rnd() * 1920, v: 16 + rnd() * 40, ph: rnd(), s: .5 + rnd() * 1.1 });
+    sparks.push({ e, x: rnd() * SW, y: rnd() * SH, v: 16 + rnd() * 40, ph: rnd(), s: .5 + rnd() * 1.1 });
   }
   // scenes
   tl.scenes.forEach((s, k) => {
@@ -183,11 +198,12 @@ window.init = async function (tl) {
 
 window.seek = function (t) {
   // background
-  $('g1').style.transform = `translate(${260 + R.float(t, 200, 9)}px, ${520 + R.float(t, 150, 11, .3)}px)`;
-  $('g2').style.transform = `translate(${860 + R.float(t, 190, 12, .6)}px, ${1180 + R.float(t, 170, 10, .1)}px)`;
-  $('g3').style.transform = `translate(${420 + R.float(t, 260, 14, .4)}px, ${1760 + R.float(t, 90, 8, .7)}px) scale(.9)`;
+  const gl = SW > SH ? [[520, 380], [1420, 640], [960, 1020]] : [[260, 520], [860, 1180], [420, 1760]];
+  $('g1').style.transform = `translate(${gl[0][0] + R.float(t, 200, 9)}px, ${gl[0][1] + R.float(t, 150, 11, .3)}px)`;
+  $('g2').style.transform = `translate(${gl[1][0] + R.float(t, 190, 12, .6)}px, ${gl[1][1] + R.float(t, 170, 10, .1)}px)`;
+  $('g3').style.transform = `translate(${gl[2][0] + R.float(t, 260, 14, .4)}px, ${gl[2][1] + R.float(t, 90, 8, .7)}px) scale(.9)`;
   for (const s of sparks) {
-    const y = ((s.y - t * s.v) % 1920 + 1920) % 1920;
+    const y = ((s.y - t * s.v) % SH + SH) % SH;
     s.e.style.transform = `translate(${s.x + R.float(t, 22, 5, s.ph)}px, ${y}px) scale(${s.s})`;
     s.e.style.opacity = .3 + .45 * (0.5 + 0.5 * Math.sin((t / 2.2 + s.ph) * 6.28));
   }
@@ -198,6 +214,13 @@ window.seek = function (t) {
     const on = t >= s.start && t < s.end;
     s.el.style.display = on ? 'block' : 'none';
     if (!on) continue;
+    if (TL.film) {                       // a film: a soft cut (short fade, slight settle); the scene moves its own camera
+      const a = s.k === 0 ? 1 : R.prog(t, s.start, .3), b = s.k === scenes.length - 1 ? 0 : R.prog(t, s.end - .16, .16);
+      s.el.style.opacity = R.eo(a) * (1 - b);
+      s.el.style.transform = `scale(${R.lerp(1.035, 1, R.eo(a)) * (1 + .02 * b)})`;
+      s.update(t);
+      continue;
+    }
     const lt = t - s.start, first = s.k === 0, dir = s.k % 2 ? 1 : -1;
     const pin = first ? 1 : R.prog(lt, 0, .22), pout = R.prog(t, s.end - .1, .1);
     let z = R.lerp(1.16, 1, R.back(pin, 1.6)) * (1 + .03 * R.clamp(lt / Math.max(1, s.end - s.start)));
