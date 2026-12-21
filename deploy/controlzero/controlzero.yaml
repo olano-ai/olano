@@ -1,0 +1,78 @@
+# Control Zero starter policy for Olano.
+#
+# Copy this file, edit it, and point `security.controlzero_policy_file` at it.
+# Control Zero uses the FIRST rule that matches, so order matters: keep the
+# backup "over the cap" blocks above the allow rules.
+#
+# Refund cap: $50. It lives in two places on purpose:
+#   - `security.controlzero_refund_cap` (the add-on's own check), and
+#   - the two backup rules below (5000 cents for Stripe, 50 for PayPal).
+# If you change it, change both. If they ever differ, the lower one wins.
+#
+# Anything not matched by a rule runs as normal.
+version: '1'
+settings:
+  default_action: allow
+  default_on_missing: deny
+  default_on_tamper: quarantine
+rules:
+  # ── Refunds ────────────────────────────────────────────────────────────────
+  # 1. Backup: block big refunds on the raw amount, even if the add-on said OK.
+  - id: refund-backup-stripe-cap
+    effect: deny
+    action: "olano:stripe_refund_payment"
+    resource: "*"
+    conditions: { amount: { op: gt, value: 5000 } }
+    reason: "Stripe refunds over 5000 (smallest currency unit, $50.00) are blocked."
+  - id: refund-backup-paypal-cap
+    effect: deny
+    action: "olano:paypal_refund_capture"
+    resource: "*"
+    conditions: { amount: { op: gt, value: 50 } }
+    reason: "PayPal refunds over 50.00 are blocked."
+  # 2. Allow only when the add-on said OK AND the raw amount is a positive number.
+  - id: refund-allow-stripe
+    effect: allow
+    action: "olano:stripe_refund_payment"
+    resource: "*"
+    conditions: { refund_ok: "yes", amount: { op: gt, value: 0 } }
+    reason: "Refund is a set amount at or under the cap."
+  - id: refund-allow-paypal
+    effect: allow
+    action: "olano:paypal_refund_capture"
+    resource: "*"
+    conditions: { refund_ok: "yes", amount: { op: gt, value: 0 } }
+    reason: "Refund is a set amount at or under the cap."
+  # 3. Block every other refund: full refunds, odd amounts, other currencies,
+  #    and any refund tool added later that the add-on doesn't know yet.
+  - id: refund-block-rest
+    effect: deny
+    action: "olano:*refund*"
+    resource: "*"
+    reason: "Refunds must be a set amount at or under the cap; full refunds need a person."
+
+  # ── Sharing ────────────────────────────────────────────────────────────────
+  - id: share-named-only
+    effect: deny
+    action: "olano:drive_share"
+    resource: "*"
+    conditions: { share_named: "no" }
+    reason: "Drive files can only be shared with a named email address."
+
+  # ── Deletes ────────────────────────────────────────────────────────────────
+  - id: no-permanent-drive-delete
+    effect: deny
+    action: "olano:drive_delete"
+    resource: "*"
+    conditions: { permanent: "yes" }
+    reason: "Permanent Drive deletes are blocked; move to Trash instead."
+  - id: no-sheet-tab-delete
+    effect: deny
+    action: "olano:sheets_delete_sheet"
+    resource: "*"
+    reason: "Deleting a whole Sheets tab is blocked."
+  - id: no-airtable-delete
+    effect: deny
+    action: "olano:airtable_delete_record"
+    resource: "*"
+    reason: "Deleting Airtable records is blocked."

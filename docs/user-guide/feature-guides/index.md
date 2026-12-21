@@ -11,6 +11,8 @@ fields in [`agent.json5`](../agent-json5.md) and [`config.yaml`](../config-yaml.
   for a person, and where the approval cards appear.
 - [Privacy and security](privacy-and-security.md): what an agent may read,
   reach and run, and how to tighten it.
+- [Control Zero guard](control-zero-guard.md): an optional policy check before
+  every tool call, with a starter policy for refunds, sharing and deletes.
 - [Multi-user](multi-user.md): team accounts on one deployment, and
   per-customer isolation for a public-facing agent. Two different features.
 - [Subscriptions and monetization](subscriptions-and-monetization.md): charging

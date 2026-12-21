@@ -66,3 +66,6 @@ lc.cookies
 
 # MkDocs output (docs.olano.ai is built in CI)
 site/
+
+# Control Zero guard audit log and its integrity sidecars
+controlzero.log*

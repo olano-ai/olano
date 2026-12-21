@@ -240,6 +240,10 @@ postgres = []
 # backend is active; headless servers/cloud fall back to OLANO_VAULT_KEY.
 # Install with:  uv add "olano[keyring]"
 keyring = ["keyring>=24.0"]
+# Optional Control Zero guard for tool calls (security.controlzero_enabled).
+# Checks every tool call against a local policy file before it runs.
+# Install with:  uv add "olano[controlzero]"
+controlzero = ["controlzero>=1.13.20,<2"]
 whatsapp = []  # WhatsApp uses Node.js bridge, no Python deps needed
 # Discord voice channels (DAVE end-to-end encryption).  Text-only Discord bots
 # do NOT need this — the warning "davey is not installed" is harmless unless
