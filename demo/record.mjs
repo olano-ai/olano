@@ -34,6 +34,11 @@ await prepare(ctx, { app: APP, appCss: DEMO_CSS });
 if (flow.init) await flow.init(ctx, { server, layout: LAYOUT, K });
 const STAGE = APP + '/__demo/stage.html';
 await ctx.route('**/__demo/stage.html*', (r) => r.fulfill({ body: fs.readFileSync(path.join(DIR, 'stage.html')), contentType: 'text/html' }));
+// Poppins (the brand's family) for the connection films' opening and closing cards; asked for only by a flow that shows one
+await ctx.route('**/__demo/poppins-*.woff2', (r) => {
+  const f = path.join(WORK, 'node_modules/@fontsource/poppins/files', `poppins-latin-${r.request().url().match(/poppins-(\d+)/)[1]}-normal.woff2`);
+  return fs.existsSync(f) ? r.fulfill({ path: f, contentType: 'font/woff2' }) : r.fulfill({ status: 404, body: '' });
+});
 await ctx.route('**/__demo/icon.svg', (r) => r.fulfill({ path: path.join(REPO, 'olano/dashboard_2.0/public/favicon.svg'), contentType: 'image/svg+xml' }));
 
 // Page time at 1/K speed (Date, timers, requestAnimationFrame, performance.now)
@@ -53,7 +58,9 @@ const driver = (async () => {
 const page = await ctx.newPage();
 page.setDefaultTimeout(30000);
 page.on('pageerror', (e) => console.log('pageerror', e.message));
-await page.goto(STAGE + '?layout=' + LAYOUT + (PHONE && !PORTRAIT ? '&device=phone' : ''));
+// `layout: 'wide'` (landscape, browser window): no caption column, the window centred across the frame
+const WIDE = flow.layout === 'wide' && !PHONE;
+await page.goto(STAGE + '?layout=' + LAYOUT + (PHONE && !PORTRAIT ? '&device=phone' : '') + (WIDE ? '&wide=1' : ''));
 await page.evaluate(([c, w]) => window.stage.setup(c, w), [flow.captions, flow.keyboardWords ?? []]);
 if (flow.brand) await page.evaluate((l) => window.stage.brand(l), flow.brand);
 if (flow.address) await page.evaluate((a) => window.stage.address(a), flow.address);
@@ -97,6 +104,14 @@ async function point(loc, { move = 700, dx = 0, dy = 0 } = {}) {
   const [x, y] = await center(loc.first());
   await S('move', x + dx, y + dy, move);
   if (!PHONE) await page.mouse.move(x + dx, y + dy);
+}
+/** Camera move (stage.zoom), eased: bring an element, or a point [x, y] on screen, to the centre of the
+    frame (or to `ax`, `ay`) at `scale` times the window's size. `cam(null)` is the full view again.
+    Do not click while it runs: the click lands where the element was when the pointer set off. */
+async function cam(target = null, { scale = 1, ms = 1200, ax, ay, dx = 0, dy = 0 } = {}) {
+  if (target == null) return S('zoom', { scale, ms });
+  const [x, y] = Array.isArray(target) ? target : await center(target.first());
+  return S('zoom', { x: x + dx, y: y + dy, scale, ms, ax, ay });
 }
 /** Type into the focused field, key by key (the iOS keyboard shows on the phone). */
 async function type(loc, text, { cps = 16, keyboard = PHONE } = {}) {
@@ -142,7 +157,9 @@ async function scroll(dy, ms = 1100, sel = null) {
 async function scrollTo(loc, top = 140, ms = 1100) {
   const bb = await loc.first().boundingBox();
   const sc = scr.width / (PHONE ? 393 : 1200);
-  const dy = (bb.y - scr.y) / sc - top;
+  // Under a camera move the stage's own box is no guide: measure inside the app instead
+  const dy = (await S('camScale')) === 1 ? (bb.y - scr.y) / sc - top
+    : (await loc.first().evaluate((el) => el.getBoundingClientRect().top)) - top;
   const h = await loc.first().elementHandle();
   await frame.evaluate((el) => { el.setAttribute('data-demo-target', '1'); }, h);
   await scroll(dy, ms, '[data-demo-target]');
@@ -203,7 +220,7 @@ await sleep(400);
 
 let failed = null;
 try {
-  await flow.run({ page, app, get frame() { return frame; }, S, sleep, P, tap, point, type, send, keyboardOff, scroll, scrollTo, nav, openApp, term, mark, skip, APP, K, server, PORTRAIT, PHONE, LAYOUT });
+  await flow.run({ page, app, get frame() { return frame; }, S, sleep, P, tap, point, cam, type, send, keyboardOff, scroll, scrollTo, nav, openApp, term, mark, skip, APP, K, server, PORTRAIT, PHONE, LAYOUT });
 } catch (e) { failed = e; await page.screenshot({ path: path.join(WORK, 'failed.png') }); console.log('flow failed: see', path.join(WORK, 'failed.png'), '\n', e.message); }
 mark('stop');
 await cdp.send('Page.stopScreencast');

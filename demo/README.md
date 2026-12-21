@@ -77,6 +77,8 @@ The December 2026 integration demos (`opencode` to `uiux` below) are hosted in t
 | `kokoro` | A voice made on your machine: Kokoro-FastAPI runs in Docker on the same machine, Config, Speech sets text-to-speech to Custom (self-hosted) with its local URL and no API key, the play button reads a real sample through it, and the agent turns tomorrow's trip notes into a spoken briefing saved as an Ogg voice note in its workspace, shown in the chat with a player | Wrackline Sea Kayaks, a sea kayak trip desk | [desktop](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-kokoro-landscape.mp4), [phone](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-kokoro-portrait.mp4) |
 | `hyperframes` | HyperFrames (HeyGen's open source HTML-to-video tool) as two skills: AgentFather lists Olano's skills catalog at a pinned commit, the chat is set to Manual so the install waits for Accept, the installer scans every file of both skills before copying them and reports the verdicts, then Rory writes a 12-second vertical promo as a web page, checks it and renders it with the HyperFrames CLI, and the MP4 it rendered plays in the chat | Starling Roller Rink, a roller rink | [desktop](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-hyperframes-landscape.mp4), [phone](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-hyperframes-portrait.mp4) |
 | `uiux` | UI UX Pro Max (nextlevelbuilder's open source design-intelligence library) as a skill: AgentFather lists Olano's skills catalog at a pinned commit, the chat is set to Manual so the install waits for Accept, the installer scans every file before copying it and reports the verdict (the video skips the scan's wait and says so), then Bryony runs the skill's own search to write a design system for the shop, renders its preview page, and the picture lands in the chat and opens full size in Files | Bramblewood Florist, a neighbourhood flower shop | [desktop](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-uiux-landscape.mp4), [phone](https://olano-media.sgp1.cdn.digitaloceanspaces.com/demos/2026-12-integration-radar/olano-uiux-portrait.mp4) |
+| `notion` | Connection film, landscape only: "Notion connects to Olano". Two logo tiles, then the Connections page's Notion card, Connect, the integration's client ID and secret, Start authorization and the panel waiting for approval on Notion's page; then Ask before write actions on the agent's Overview. Nothing is connected in it (no Notion account or network path on the machine that made it; the ID and secret typed are placeholders) | Osprey Lane Press, a small book publisher | not published yet |
+| `stripe` | Connection film, landscape only: "Stripe connects to Olano". The Tools tab's Stripe toolkit waiting for its key, the key saved in the Vault (Olano's Stripe sandbox key, masked), the eight tools Ready and added, a real `stripe_get_balance` call in the chat, then Ask before write actions | Maple & Thimble, an online sewing-pattern shop | not published yet |
 
 ## How the dashboard is real and the agents are not
 
@@ -109,6 +111,9 @@ echo '{"name":"olano-demo-work","private":true}' > package.json
 npm i @fontsource-variable/inter@5.1.0 @fontsource-variable/jetbrains-mono
 ```
 
+The connection films (`notion`, `stripe`) also need the brand marks and the brand's typeface for
+their opening and closing cards: `npm i simple-icons @fontsource/poppins` in the same folder.
+
 Then, from the repository root:
 
 ```bash
@@ -134,7 +139,23 @@ DEMO=tour demo/clips.sh                             # one clip per chapter
 The finished MP4s (`videos/`) and the work folder are not committed; the scripts, the voice
 files and the chart are.
 
+### Connection films: no caption column, and a camera
+
+A flow that exports `layout = 'wide'` gets the browser window centred across the frame with no
+caption column (landscape only; `captions = []`). `cam(target, { scale, ms })` in `run()` pushes the
+camera in on an element or a point and `cam(null)` pulls back; the pointer stays on what it points
+at while the camera moves, and clicks still land where the element is drawn. Do not click during a
+move. `connect-film.mjs` has the opening and closing cards (two logo tiles, a headline and a line:
+`stage.pair`), `logo('siStripe')` for a service's mark from `simple-icons`, and `cutTo()` for a change
+of page without the moment it takes to load. Flows without these options record as before.
+
 ### Videos that need more than the launcher
+
+- `stripe` types Olano's Stripe sandbox secret key (`OLANO_STRIPE_SANDBOX_SECRET_KEY`, `sk_test_` only)
+  into the Vault's masked Value field and calls `api.stripe.com` for real; the flow refuses any other
+  key and the team file drops every `*LIVE*` Stripe variable before the runtime starts.
+- `notion` needs nothing extra and connects nothing: see `teams/notion.py` for what a Notion sign-in
+  would add.
 
 - `mobile` builds the app in `mobile/` and serves it next to the launcher's runtime (its flow's `init`
   does both; run `npm install` in `mobile/` first). It sets `device: 'phone'`, so the phone is on

@@ -33,6 +33,12 @@ flow-<demo>.mjs ─► record.mjs ─► frames + marks.json      voiceover.mjs 
 - Shared files (`serve.py`, `record.mjs`, `stage.html`, `common.mjs`) only when strictly needed,
   and backward compatible.
 
+For a connection announcement ("X connects to Olano": logo tiles, the real dashboard with camera
+push-ins, no caption column, landscape only) copy `demo/flow-stripe.mjs`: `layout = 'wide'`,
+`cam(target, { scale, ms })` / `cam(null)`, and `demo/connect-film.mjs` for the opening and closing
+cards, the official marks (`simple-icons`) and page cuts. Show the route the product really has, and
+stop where the take cannot truthfully go (`flow-notion.mjs` ends at "waiting for you to approve").
+
 ## Commands
 
 ```bash
