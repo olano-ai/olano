@@ -165,7 +165,7 @@ dependencies = [
     # Dashboard REST API (Phase 6)
     "fastapi>=0.168.0",
     "uvicorn>=0.56.0",
-    "sse-starlette>=3.7.1",
+    "sse-starlette>=4.0.1",
     # Utilities
     # Explicit (not just transitive): vault AES-GCM, WeCom/WeChat crypto, and
     # deployment-settings Ed25519 verification all import it directly.
