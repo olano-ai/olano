@@ -23,7 +23,7 @@ RUN git clone --depth 1 --branch ${GOGCLI_REF} https://github.com/steipete/gogcl
 # "schema" moves with it (lionclaw_docker._container_signature). Node 26's
 # binary links libatomic.so.1, which bookworm-slim does not carry, so
 # `libatomic1` is in the apt list below; without it `node` cannot start at all.
-FROM node:26.15.0-bookworm-slim AS node-runtime
+FROM node:26.15.1-bookworm-slim AS node-runtime
 
 
 FROM debian:bookworm-slim
