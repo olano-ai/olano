@@ -32,7 +32,9 @@
 }
 
 .md .olano-start {
-  --background: var(--ion-background-color);
+  /* Ionic leaves this variable unset in light mode. A transparent page
+     exposes the native WebView's black launch background behind dark text. */
+  --background: var(--ion-background-color, #fff);
 }
 
 .olano-start-inner {
@@ -146,7 +148,7 @@ ion-content.olano-grouped {
 }
 
 .md ion-content.olano-grouped {
-  --background: var(--ion-background-color);
+  --background: var(--ion-background-color, #fff);
 }
 
 /* In the dark theme the cards sit a step lighter than the page, as in iOS
