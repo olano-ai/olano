@@ -17,7 +17,7 @@ dev = [
     "pytest-cov>=5.0.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.4.0",
-    "mypy>=2.4.1",
+    "mypy>=2.5.0",
     "pre-commit>=4.7.0",
     "types-pyyaml>=6.0.12.20261122",
     "types-requests>=2.33.0.20261030",
@@ -30,7 +30,7 @@ dev = [
 # belongs in an install. Install with:
 #   uv sync --group docs      then      uv run mkdocs serve
 docs = [
-    "mkdocs-material>=9.8.2",
+    "mkdocs-material>=9.8.3",
     "mike>=2.1.0",
     "mkdocs-glightbox>=0.5.3",
 ]
@@ -118,11 +118,11 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "python-dotenv>=1.2.4",
-    "pyyaml>=6.0.4",
+    "pyyaml>=6.0.5",
     "json5>=0.17.3",  # agent.json5 parsing (handles // inside string values like URLs)
     "defusedxml>=0.7.1",  # XML from webhooks is parsed without entity expansion
     # Scheduler
-    "apscheduler>=3.11.3",
+    "apscheduler>=3.11.4",
     # Memory / RAG
     "chromadb>=1.5.9",
     "langchain-chroma>=1.2.0",
@@ -154,11 +154,11 @@ dependencies = [
     # sentence-transformers backend (LIONCLAW_EMBEDDING_MODEL=hf) and its heavy
     # torch dependency are not declared in this file at all (see the note under
     # [dependency-groups]), so the default install and uv.lock stay torch-free.
-    "fastembed>=0.9.1",
+    "fastembed>=0.10.0",
     "numpy>=2.4.6",
     # Google services (Phase 5)
     "google-api-python-client>=2.204.1",
-    "google-auth-oauthlib>=1.5.0",
+    "google-auth-oauthlib>=1.6.0",
     "google-auth-httplib2>=0.4.4",
     # Dashboard REST API (Phase 6)
     "fastapi>=0.168.0",
@@ -183,8 +183,8 @@ dependencies = [
     # opt-out backend and for the threads.db → Postgres migration reader.
     "langgraph-checkpoint-postgres>=3.3.0",
     "psycopg[binary,pool]>=3.3.10",
-    "yfinance>=1.8.0",
-    "stripe>=17.1.0",
+    "yfinance>=1.9.0",
+    "stripe>=17.2.0",
     "tiktoken>=0.14.0",
     "pygithub>=2.11.0",
     "notion-client>=3.1.0",
@@ -192,7 +192,7 @@ dependencies = [
     "hubspot-api-client>=13.0.0",  # HubSpot CRM toolkit (HubSpotAgent)
     "web3>=8.0.0",
     "tweepy>=4.17.0",      # Twitter (X) toolkits
-    "facebook-business>=27.0.1",  # Meta Business SDK — Facebook + Instagram toolkits
+    "facebook-business>=27.0.2",  # Meta Business SDK — Facebook + Instagram toolkits
     "alpaca-trade-api>=0.26",
     # Trading / brokerage clients (Phase 6)
     "ib-insync>=0.9.86",   # Interactive Brokers (TWS/Gateway client)
