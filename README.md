@@ -1,40 +1,81 @@
-# Olano
+<a id="readme-top"></a>
 
-**AI agents that get things done.**
+<div align="center">
+
+<img src=".github/readme/banner.jpg" alt="Olano: AI agents that get things done. A self-hosted team of agents with memory, tools, channels and a schedule, shown in the dashboard on a desktop and a phone" width="960">
+
+### Your own team of AI agents, on your own machine.<br>Give them jobs, connect their tools, and watch every step in a dashboard you control.
 
 [![CI](https://github.com/olano-ai/olano/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olano-ai/olano/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/olano-ai/olano?logo=github)](https://github.com/olano-ai/olano/releases)
-[![GitHub stars](https://img.shields.io/github/stars/olano-ai/olano?style=flat&logo=github)](https://github.com/olano-ai/olano/stargazers)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](pyproject.toml)
-[![Docs](https://img.shields.io/badge/docs-docs.olano.ai-blue)](https://docs.olano.ai)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/olano-ai/olano)](https://github.com/olano-ai/olano/commits/main)
+[![Release](https://img.shields.io/github/v/release/olano-ai/olano?logo=github&color=ff6a3d&labelColor=15151a)](https://github.com/olano-ai/olano/releases)
+[![GitHub stars](https://img.shields.io/github/stars/olano-ai/olano?style=flat&logo=github&color=ff6a3d&labelColor=15151a)](https://github.com/olano-ai/olano/stargazers)
+[![Forks](https://img.shields.io/github/forks/olano-ai/olano?style=flat&logo=github&color=ff6a3d&labelColor=15151a)](https://github.com/olano-ai/olano/forks)
+[![Contributors](https://img.shields.io/github/contributors/olano-ai/olano?color=ff6a3d&labelColor=15151a)](https://github.com/olano-ai/olano/graphs/contributors)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-ff6a3d?logo=python&logoColor=white&labelColor=15151a)](pyproject.toml)
+[![Docs](https://img.shields.io/badge/docs-docs.olano.ai-ff6a3d?labelColor=15151a)](https://docs.olano.ai)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ff6a3d?labelColor=15151a)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/olano-ai/olano?color=ff6a3d&labelColor=15151a)](https://github.com/olano-ai/olano/commits/main)
+
+[![Install in one line](https://img.shields.io/badge/⚡_Install_in_one_line-ff6a3d?style=for-the-badge&labelColor=15151a)](#-quick-start)
+[![Watch the demos](https://img.shields.io/badge/▶_Watch_the_demos-15151a?style=for-the-badge)](demo/README.md#the-videos)
+[![Read the docs](https://img.shields.io/badge/📖_Read_the_docs-15151a?style=for-the-badge)](https://docs.olano.ai)
+[![Star Olano](https://img.shields.io/badge/⭐_Star_Olano-15151a?style=for-the-badge)](https://github.com/olano-ai/olano/stargazers)
+
+[**See it work**](#-see-it-work) · [**Quick start**](#-quick-start) · [**Tour the dashboard**](#-tour-the-dashboard) · [**Features**](#-features) · [**Architecture**](#-architecture) · [**Contribute**](#-contributing) · [**Website**](https://olano.ai)
+
+<img src=".github/readme/demo-hero.gif" alt="Animated tour: the overview of an AI team, each agent's job, a chat where you watch the agent work step by step" width="880">
+
+<sub>From the <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-tour-landscape.mp4">one-minute tour</a>, recorded from the real dashboard with a fictional business.</sub>
+
+</div>
+
+---
+
+## 💡 What can you do with Olano?
 
 Olano is a free, open-source platform for running AI agents on your own machine
 or server. Give an agent a job, connect the tools it needs, and follow its work
 in a web dashboard. Agents can research, write, work with files, remember context,
 and work together as a team.
 
-[Get started](#quick-start) · [Documentation](https://docs.olano.ai) ·
-[Watch demos](https://www.youtube.com/channel/UCNkV0LVC6E_ZbtVkEnogdJA) ·
-[Website](https://olano.ai)
+| | |
+|---|---|
+| 🎯 **Give an agent a useful job** | Research a topic, compare suppliers, draft content, or help with a codebase using the tools you enable. |
+| 👥 **Build a team** | Start from an agent template or let Agent Father, Olano's built-in assistant, help create agents that delegate work to specialists. |
+| 🧠 **Keep context between conversations** | Each agent has its own files, memory, instructions and skills. |
+| ⏰ **Run recurring work** | Schedule tasks and reach agents through the dashboard or connected channels such as Telegram, Slack and Discord. |
+| 🔐 **Choose how it runs** | Use your preferred model providers, configure tool access and approvals, and keep agent workspaces on your infrastructure. |
 
-![Olano dashboard: an agent compares three suppliers, saves a report and returns the file](docs/user-guide/assets/screenshots/chat.webp)
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
 
-## What can you do with Olano?
+## 🎬 See it work
 
-- **Give an agent a useful job.** Research a topic, compare suppliers, draft content,
-  or help with a codebase using the tools you enable.
-- **Build a team.** Start from an agent template or let Agent Father, Olano's
-  built-in assistant, help create agents that delegate work to specialists.
-- **Keep context between conversations.** Each agent has its own files, memory,
-  instructions and skills.
-- **Run recurring work.** Schedule tasks and reach agents through the dashboard
-  or connected channels such as Telegram, Slack and Discord.
-- **Choose how it runs.** Use your preferred model providers, configure tool
-  access and approvals, and keep agent workspaces on your infrastructure.
+Every clip below is cut from a demo recorded from the real dashboard, driven by a script, with a made-up business.
 
-## Quick start
+<table>
+<tr>
+<td width="50%" valign="top"><b>Ask, and watch every step</b><br><sub>One question: the steps, a chart in the answer, the report saved as a file. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-chat-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-chat.gif" alt="Animated demo: an agent reads a file, runs the numbers and answers with a chart"></td>
+<td width="50%" valign="top"><b>Hire an agent like a new colleague</b><br><sub>Name it, describe the job in your own words, pick how it thinks. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-create-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-create.gif" alt="Animated demo: creating a new agent from the New agent dialog"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>One agent asks another</b><br><sub>Hand-offs between agents, all on the record. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-team-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-team.gif" alt="Animated demo: one agent asks two others for help and the exchange is shown"></td>
+<td width="50%" valign="top"><b>Work on the clock</b><br><sub>Weekday reports and checks, on a timetable you can see. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-schedule-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-schedule.gif" alt="Animated demo: scheduled tasks and the calendar"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>It asks before it acts</b><br><sub>Approve or decline before an email is sent. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-control-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-control.gif" alt="Animated demo: an approval card before an email is sent, then approving it"></td>
+<td width="50%" valign="top"><b>It remembers</b><br><sub>Memory you can read and edit, notes, and searchable documents. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-memory-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-memory.gif" alt="Animated demo: the agent memory file, adding a fact, notes and knowledge search"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Ideas while you sleep</b><br><sub>Cortex: background workers that notice things and score ideas for you to approve. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-cortex-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-cortex.gif" alt="Animated demo: Cortex finds something, brainstorms and scores ideas, then one is approved"></td>
+<td width="50%" valign="top" align="center"><b>In your pocket</b><br><sub>The iPhone and Android app in <code>mobile/</code>: chats, Cortex and approvals. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-mobile-portrait.mp4">Full video</a></sub><br><img src=".github/readme/demo-mobile.gif" alt="Animated demo: the Olano phone app, a chat with an agent" width="260"></td>
+</tr>
+</table>
+
+<p align="center">▶ <b>More films</b>, including the one-line install, connections, group chats and published pages, are listed in <a href="demo/README.md#the-videos"><code>demo/README.md</code></a>.</p>
+
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
+## 🚀 Quick start
 
 The recommended installation uses Docker Compose. You need:
 
@@ -74,9 +115,57 @@ needed tools and model access when configuring the agent.
 
 Installation options, updates, backups and troubleshooting are covered in the
 [self-hosting guide](deploy/self-host/README.md). Developers can also
-[run from source](#from-source).
+[run from source](#-from-source).
 
-## Open source, with optional managed hosting
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
+## 💻 Tour the dashboard
+
+Mission Control is a React single-page app served by the runtime, with desktop and phone layouts.
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>Overview</b><br><sub>Your team at a glance.</sub><br><img src="docs/user-guide/assets/screenshots/overview.webp" alt="Dashboard overview with agents, chats and scheduled tasks"></td>
+<td width="33%" valign="top"><b>Agents</b><br><sub>One card per agent and its job.</sub><br><img src="docs/user-guide/assets/screenshots/agents.webp" alt="The agents list with four agents"></td>
+<td width="33%" valign="top"><b>Agent settings</b><br><sub>Model, access, tools, skills and more.</sub><br><img src="docs/user-guide/assets/screenshots/agent-detail.webp" alt="An agent's settings page"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>Chat</b><br><sub>Every tool call, then the answer.</sub><br><img src="docs/user-guide/assets/screenshots/chat.webp" alt="A chat in which an agent compares three suppliers and saves a report"></td>
+<td width="33%" valign="top"><b>Files</b><br><sub>Each agent's own workspace.</sub><br><img src="docs/user-guide/assets/screenshots/files.webp" alt="The files view showing a saved report"></td>
+<td width="33%" valign="top"><b>Memory</b><br><sub>A plain file you can read.</sub><br><img src="docs/user-guide/assets/screenshots/memory.webp" alt="The memory view with preferences, suppliers and team notes"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>Org chart</b><br><sub>Who works with whom.</sub><br><img src="docs/user-guide/assets/screenshots/org-chart.webp" alt="An org chart of four agents and the owner"></td>
+<td width="33%" valign="top"><b>Agent to agent</b><br><sub>Every hand-off on record.</sub><br><img src="docs/user-guide/assets/screenshots/agent-to-agent.webp" alt="The agent-to-agent activity log"></td>
+<td width="33%" valign="top"><b>Issues</b><br><sub>A tracker shared by agents and people.</sub><br><img src="docs/user-guide/assets/screenshots/issues.webp" alt="A shared issues list"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>Scheduler</b><br><sub>Recurring jobs per agent.</sub><br><img src="docs/user-guide/assets/screenshots/scheduler.webp" alt="Scheduled tasks with their next run"></td>
+<td width="33%" valign="top"><b>Calendar</b><br><sub>The month at a glance.</sub><br><img src="docs/user-guide/assets/screenshots/calendar.webp" alt="A calendar of scheduled runs"></td>
+<td width="33%" valign="top"><b>Connections</b><br><sub>Google, Microsoft 365, Slack, Notion and more.</sub><br><img src="docs/user-guide/assets/screenshots/connections.webp" alt="The connections tab with service cards"></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>Tools</b><br><sub>A large catalog of tools, switched on per agent.</sub><br><img src="docs/user-guide/assets/screenshots/tools.webp" alt="The tools catalog with toggles"></td>
+<td width="33%" valign="top"><b>Providers</b><br><sub>Bring your own key, or a managed tier.</sub><br><img src="docs/user-guide/assets/screenshots/providers.webp" alt="The model providers page"></td>
+<td width="33%" valign="top"><b>Vault</b><br><sub>Encrypted credentials, scoped per agent.</sub><br><img src="docs/user-guide/assets/screenshots/vault.webp" alt="The locked credentials vault"></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="30%" valign="top" align="center"><img src="docs/user-guide/assets/screenshots/chat-mobile.webp" alt="The dashboard chat at phone width" width="230"></td>
+<td valign="middle">
+<h3>📱 Works on your phone</h3>
+The dashboard has a phone layout and installs as a PWA, and the <code>mobile/</code> app brings chats, Cortex and approvals to iPhone and Android. Agents also answer in the channels you already use: Telegram, Slack, Discord, WhatsApp, email and more.
+</td>
+</tr>
+</table>
+
+<sub>Screenshots come from the <a href="docs/user-guide/">user guide</a>, captured from a fictional four-agent team with no keys and no model calls.</sub>
+
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
+## 🧩 Open source, with optional managed hosting
 
 The Olano runtime in this repository is **MIT licensed**. You can self-host it,
 read the code, modify it and contribute improvements. Self-hosting does not
@@ -87,7 +176,11 @@ Prefer to have hosting managed for you? [Olano Cloud](https://cloud.olano.ai)
 is an optional service. It also provides model credits for deployments that
 choose to use them.
 
-## Add skills and agent templates
+## 📦 Add skills and agent templates
+
+<div align="center">
+<img src=".github/readme/ecosystem.png" alt="Three repositories: olano, the app and runtime; skills, how to do a task; olano-agents, a role to start from" width="960">
+</div>
 
 These three repositories work together:
 
@@ -101,10 +194,11 @@ A skill teaches an agent **how to do a task**. An agent template defines **a rol
 and its starting configuration**. Olano runs the agent and connects its tools.
 The catalog READMEs explain how to install and customize each one.
 
-## Features
+## ✨ Features
 
 <details>
-<summary>Explore tools, channels, memory, models and platform features</summary>
+<summary><b>Explore tools, channels, memory, models and platform features</b></summary>
+<br>
 
 | Area | What ships |
 |---|---|
@@ -119,7 +213,9 @@ The catalog READMEs explain how to install and customize each one.
 
 </details>
 
-## From source
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
+## 🔧 From source
 
 Requirements: Python 3.11 or newer (CI runs 3.13) and [uv](https://docs.astral.sh/uv/).
 Optional: Node.js (dashboard build, WhatsApp bridge) and Docker (shell sandbox,
@@ -156,7 +252,11 @@ The repository's own `docker-compose.yml` builds the image from this checkout
 (`cp .env.example .env && docker compose up`), which is what you want when
 changing the runtime itself.
 
-## Configuration
+## 📝 Configuration
+
+<details>
+<summary><b>An example <code>agent.json5</code>, the home directory and where the docs live</b></summary>
+<br>
 
 Agents are JSON5 files (comments and trailing commas allowed). A trimmed example:
 
@@ -223,7 +323,17 @@ serve` previews it), and the same pages are concatenated into
 `olano/archetypes/knowledge_user_guide.md`, the copy seeded into every agent
 workspace so an agent can answer platform questions from it.
 
-## Architecture
+</details>
+
+## 🧱 Architecture
+
+<div align="center">
+<img src=".github/readme/architecture.png" alt="Architecture: agent.json5 becomes an AgentConfig, build_agent() wires it into a deepagents graph, and AgentRunner streams each turn to the CLI, the runtime server, channels, the scheduler and Cortex, and the dashboard" width="960">
+</div>
+
+<details>
+<summary><b>How the pieces fit, and a map of the packages</b></summary>
+<br>
 
 Olano builds on LangChain's [Deep Agents](https://github.com/langchain-ai/deepagents)
 and [LangGraph](https://github.com/langchain-ai/langgraph). Deep Agents provides
@@ -267,7 +377,11 @@ installer, user guide), `olano/magic_links` (phone-friendly one-time links for
 sign-in and secrets), `olano/issues`, `olano/revisions`, `olano/groups` and
 `olano/pages`.
 
-## Development
+</details>
+
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
+## 🧪 Development
 
 ```bash
 make dev            # uv sync --group dev, pre-commit install
@@ -302,27 +416,64 @@ workflow with a version, promotes that commit's images to `:X.Y.Z`, `:X.Y` and
 `:latest`, and publishes a GitHub Release).
 `docs/RELEASING.md` has the release procedure.
 
-## Status and history
+## 🤝 Contributing
+
+> **Olano is built in the open, and there is room for you in it.** Bug reports, ideas and pull requests are all welcome.
+
+### Why contribute?
+
+- 🔌 **Your work reaches real agents.** A new tool, channel adapter or dashboard view is something every self-hosted team can use the next day.
+- 🧪 **Tests run offline.** A deterministic `fake:` model lets you run agents and the full test suite with no provider key.
+- 🗺️ **The map is written down.** `CLAUDE.md` is a detailed engineering reference, kept for coding agents and humans alike, and `docs/user-guide/` explains every feature.
+- 🤖 **AI-assisted contributions welcome.** The same reference that guides people guides coding agents, so they start with the right context.
+
+### 🌱 Your first pull request
+
+1. **Find something to do.** Browse issues labelled [good first issue](https://github.com/olano-ai/olano/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/olano-ai/olano/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22), or open an issue to propose a change first.
+2. **Set up:** `git clone https://github.com/olano-ai/olano.git && cd olano && make dev`.
+3. **Talk to an agent offline:** `OLANO_CHECKPOINT_BACKEND=sqlite uv run olano --agent test-agent-fake --message "Hello" --stream`.
+4. **Run the checks:** `make check` and `make test-fast`, plus the extra checks in [CONTRIBUTING.md](CONTRIBUTING.md) for what you touched.
+5. **Open a pull request** and fill in the template. A maintainer reviews every one.
+
+| Good places to start | Where |
+|---|---|
+| 🧰 A new tool or toolkit | `olano/tools` |
+| 💬 A messaging channel adapter | `olano/platforms` |
+| 🖥️ Dashboard views, at desktop and phone width | `olano/dashboard_2.0` |
+| 📖 Clearer user guide pages | `docs/user-guide/` |
+| 🧠 Memory, notes and knowledge | `olano/memory` |
+| 🎬 A demo film of a feature | `demo/` |
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md); everyone taking part agrees to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+### 💛 Contributors
+
+<a href="https://github.com/olano-ai/olano/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=olano-ai/olano" alt="Contributors to Olano">
+</a>
+
+## 📈 Status and history
 
 The project started in March 2026. Installs made under its earlier name keep
 working unchanged. Releases are tagged `vX.Y.Z` and
 listed on the [releases page](https://github.com/olano-ai/olano/releases); the
 deepagents dependency is pinned to an exact release.
 
-## Contributing
-
-Bug reports, ideas and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md); everyone taking part agrees to the
-[Code of Conduct](CODE_OF_CONDUCT.md).
-
-## Star history
+### Star history
 
 [![Star history chart](https://api.star-history.com/svg?repos=olano-ai/olano&type=Date)](https://star-history.com/#olano-ai/olano&Date)
 
 Daily counts of stars and forks are recorded on the
 [`stats` branch](https://github.com/olano-ai/olano/tree/stats) (`history.csv`).
 
-## License, security, acknowledgements
+<div align="center">
+
+**If Olano is useful to you, a ⭐ helps other people find it.**
+
+</div>
+
+## 📄 License, security, acknowledgements
 
 Olano is released under the MIT License ([LICENSE](LICENSE)). Bundled
 third-party components keep their own licenses, listed in
@@ -341,3 +492,5 @@ uses [xterm.js](https://xtermjs.org/); the charts skill vendors
 [Vega-Lite](https://vega.github.io/vega-lite/). Copyright notices and licences
 for the third-party code and assets bundled in this repository are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
