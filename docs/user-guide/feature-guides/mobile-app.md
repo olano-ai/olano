@@ -2,9 +2,11 @@
 
 The Olano app puts your agents on your phone: conversations with them, what
 Cortex is working on, the approvals and alerts waiting for you, and
-notifications when an agent needs you. It runs on iPhone, iPad and Android
-phones and tablets, and on Apple silicon Macs as the iPad app, and comes from
-the App Store and Google Play.
+notifications when an agent needs you. The Android app is on
+[Google Play](https://play.google.com/store/apps/details?id=ai.olano.app);
+the iOS app, for iPhone, iPad and Apple silicon Macs, is coming soon. Anyone
+can use the app with their own self-hosted deployment, as long as it has an
+`https://` address the phone can reach.
 
 The app is built for the phone: a tab bar along the bottom, a back button and
 the swipe back gesture on every screen, pull down to refresh, and the look of
