@@ -18,10 +18,11 @@
 
 [![Install in one line](https://img.shields.io/badge/⚡_Install_in_one_line-ff6a3d?style=for-the-badge&labelColor=15151a)](#-quick-start)
 [![Watch the demos](https://img.shields.io/badge/▶_Watch_the_demos-15151a?style=for-the-badge)](demo/README.md#the-videos)
+[![Get the Android app](https://img.shields.io/badge/📱_Get_the_Android_app-15151a?style=for-the-badge)](https://play.google.com/store/apps/details?id=ai.olano.app)
 [![Read the docs](https://img.shields.io/badge/📖_Read_the_docs-15151a?style=for-the-badge)](https://docs.olano.ai)
 [![Star Olano](https://img.shields.io/badge/⭐_Star_Olano-15151a?style=for-the-badge)](https://github.com/olano-ai/olano/stargazers)
 
-[**See it work**](#-see-it-work) · [**Quick start**](#-quick-start) · [**Tour the dashboard**](#-tour-the-dashboard) · [**Features**](#-features) · [**Architecture**](#-architecture) · [**Contribute**](#-contributing) · [**Website**](https://olano.ai)
+[**See it work**](#-see-it-work) · [**Quick start**](#-quick-start) · [**Phone app**](#-phone-app) · [**Tour the dashboard**](#-tour-the-dashboard) · [**Features**](#-features) · [**Architecture**](#-architecture) · [**Contribute**](#-contributing) · [**Website**](https://olano.ai)
 
 <img src=".github/readme/demo-hero.gif" alt="Animated tour: the overview of an AI team, each agent's job, a chat where you watch the agent work step by step" width="880">
 
@@ -67,7 +68,7 @@ Every clip below is cut from a demo recorded from the real dashboard, driven by 
 </tr>
 <tr>
 <td width="50%" valign="top"><b>Ideas while you sleep</b><br><sub>Cortex: background workers that notice things and score ideas for you to approve. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-cortex-landscape.mp4">Full video</a></sub><br><img src=".github/readme/demo-cortex.gif" alt="Animated demo: Cortex finds something, brainstorms and scores ideas, then one is approved"></td>
-<td width="50%" valign="top" align="center"><b>In your pocket</b><br><sub>The iPhone and Android app in <code>mobile/</code>: chats, Cortex and approvals. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-mobile-portrait.mp4">Full video</a></sub><br><img src=".github/readme/demo-mobile.gif" alt="Animated demo: the Olano phone app, a chat with an agent" width="260"></td>
+<td width="50%" valign="top" align="center"><b>In your pocket</b><br><sub>The phone app: chats, Cortex and approvals. <a href="https://play.google.com/store/apps/details?id=ai.olano.app">On Google Play</a>, iOS coming soon. <a href="https://github.com/olano-ai/olano/releases/download/demo-videos-1/olano-mobile-portrait.mp4">Full video</a></sub><br><img src=".github/readme/demo-mobile.gif" alt="Animated demo: the Olano phone app, a chat with an agent" width="260"></td>
 </tr>
 </table>
 
@@ -119,6 +120,26 @@ Installation options, updates, backups and troubleshooting are covered in the
 
 <p align="right"><a href="#readme-top">back to top ↑</a></p>
 
+## 📱 Phone app
+
+**Anyone can use the Olano app with their own self-hosted Olano.** Chat with your
+agents, follow Cortex and approve work from your phone, connected to your own server.
+An Olano Cloud account is not required.
+
+[![Get it on Google Play](https://img.shields.io/badge/Get_it_on_Google_Play-ff6a3d?style=for-the-badge&logo=googleplay&logoColor=white&labelColor=15151a)](https://play.google.com/store/apps/details?id=ai.olano.app)
+![iOS app coming soon](https://img.shields.io/badge/iOS_app-coming_soon-15151a?style=for-the-badge&logo=apple&logoColor=white&labelColor=15151a)
+
+1. Give your deployment an `https://` address your phone can reach. The app does not
+   open plain `http://` addresses such as `http://localhost:3200`; the self-hosting guide
+   shows [how to set the address](deploy/self-host/README.md#the-address).
+2. Install the app, enter that address, and sign in with your dashboard account.
+
+No deployment yet? Tap **Try the demo** on the app's first screen. The
+[phone app guide](docs/user-guide/feature-guides/mobile-app.md) covers the rest, and
+the source is in [`mobile/`](mobile/README.md).
+
+<p align="right"><a href="#readme-top">back to top ↑</a></p>
+
 ## 💻 Tour the dashboard
 
 Mission Control is a React single-page app served by the runtime, with desktop and phone layouts.
@@ -156,7 +177,7 @@ Mission Control is a React single-page app served by the runtime, with desktop a
 <td width="30%" valign="top" align="center"><img src="docs/user-guide/assets/screenshots/chat-mobile.webp" alt="The dashboard chat at phone width" width="230"></td>
 <td valign="middle">
 <h3>📱 Works on your phone</h3>
-The dashboard has a phone layout and installs as a PWA, and the <code>mobile/</code> app brings chats, Cortex and approvals to iPhone and Android. Agents also answer in the channels you already use: Telegram, Slack, Discord, WhatsApp, email and more.
+The dashboard has a phone layout and installs as a PWA, and the <a href="#-phone-app">phone app</a> is on Google Play, with iOS coming soon. Agents also answer in the channels you already use: Telegram, Slack, Discord, WhatsApp, email and more.
 </td>
 </tr>
 </table>
