@@ -1,23 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small notification icon: white on transparent, as Android requires (it is
-     tinted with @color/olano_accent). An octagon of eight nodes: the full mesh
-     of the app icon (scripts/make_icons.py) blurs at 24 dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="840"
-    android:viewportHeight="840">
-    <group
-        android:translateX="-92"
-        android:translateY="-92">
-        <path
-            android:pathData="M809.5,388.8 L635.2,214.5 L388.8,214.5 L214.5,388.8 L214.5,635.2 L388.8,809.5 L635.2,809.5 L809.5,635.2 Z"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="56"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M715.5,388.8 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M541.2,214.5 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M294.8,214.5 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M120.5,388.8 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M120.5,635.2 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M294.8,809.5 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M541.2,809.5 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z M715.5,635.2 a94,94 0 1,0 188,0 a94,94 0 1,0 -188,0 Z" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="900" android:viewportHeight="900">
+    <group android:translateY="-90">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M502.33 184.79C570.25 190.97 535.15 313.34 572.04 330.07 609.09 346.65 691.49 235.49 739.26 281.81 787.2 328.12 671.66 412.79 688.72 448.38 705.79 483.81 805.24 457.16 810.6 521.83 816.13 586.67 712.94 576.44 702.05 613.98 691.16 651.52 812.07 712.94 772.58 765.92 732.93 818.9 639.48 727.24 605.84 749.51 572.04 771.61 623.4 876.75 557.42 893 491.28 909.42 485.75 795.01 444.96 791.27 404.17 787.7 364.36 925.18 302.77 897.23 241.01 869.28 323.57 747.88 294.97 720.09 266.2 692.31 183.65 751.78 155.21 692.63 126.77 633.48 228.99 607.8 225.74 568.96 222.49 530.12 78.67 509.97 96.71 447.24 114.91 384.52 246.05 440.58 269.78 408.73 293.5 376.88 214.36 300.17 270.43 263.28 326.65 226.39 366.96 324.22 406.61 314.31 446.26 304.56 434.4 178.62 502.33 184.79ZM329.55 511.55A27.42 27.42 0 0 1 382.52 497.35L403.81 576.81A27.42 27.42 0 0 1 350.84 591ZM426.91 485.56A27.42 27.42 0 0 1 479.88 471.37L501.17 550.82A27.42 27.42 0 0 1 448.2 565.02Z" />
     </group>
 </vector>

@@ -216,7 +216,7 @@
     rays.style.webkitMaskImage = 'radial-gradient(closest-side, #000 20%, transparent 70%)'; rays.style.borderRadius = '50%';
     const ring = rings(root, X, Y, 250, 2);
     const m = mark(root, 360); at(m, X, Y); m.draw(1);
-    const name = el('div', 'c wordmark', 'olano<i>.ai</i>', root); at(name, X, Y + 330);
+    const name = el('div', 'c wordmark', 'Olano AI<i>.</i>', root); at(name, X, Y + 330);
     name.style.cssText += ';font-size:150px;text-shadow:0 0 50px rgba(255,106,61,.4)';
     const tg = s.props.tag ? tag(root, s.props.tag, X + 200, Y - 235, 'ghost') : null;
     const nameT = s.cues.name ?? s.start + .4;

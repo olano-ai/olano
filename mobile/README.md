@@ -620,7 +620,7 @@ Gradle and Xcode build output, and every push or signing credential.
 - Android: Android Studio (or JDK 21 and the Android SDK with platform 36).
 - iOS: a Mac with Xcode 26 (what Capacitor 8.5 is tested against). The project
   uses Swift Package Manager; no CocoaPods.
-- Only to redraw icons: Python 3 with Pillow (`pip install pillow`).
+- Only to redraw icons: Python 3 with Pillow and resvg-py (`pip install pillow resvg-py`).
 
 ### Build and sync
 
@@ -769,17 +769,14 @@ for iOS. Both are enabled in debug builds only.
 
 ### Icons and splash
 
-`python3 scripts/make_icons.py` (or `npm run icons`) redraws every launcher
-icon, the Android adaptive and themed icon, and the launch splash images on both
-platforms: the mesh mark from the olano.ai wordmark (`src/assets/logo.svg`) in
-brand orange on white, centred with the same clear space on every side. It
-first checks its node and edge lists against `logo.svg`, then writes the master
-artwork to `assets/icon.svg` and every raster from the same geometry. It also
-writes the web dashboard's favicons and install icons
-(`olano/dashboard_2.0/public/`); the favicons use a simplified style (heavy outer
-octagon, light inner mesh) because the full mesh blurs at 16 px. The status bar
-notification icon is the vector
-`android/app/src/main/res/drawable/ic_stat_olano.xml`.
+The Olano AI logo in `src/assets/logo.svg` contains the two mascots in the first
+1000-unit square and the outlined wordmark on the right. Edit that SVG and run
+`npm run icons` to refresh Android and iOS launcher icons and splash screens,
+the dashboard badge, sign-in mark, favicons, install icons, documentation and
+demo artwork. The notification icon uses the large mascot with transparent
+eyes so Android can tint it. Browser tabs use a closer crop of the pair.
+
+Run `python3 scripts/make_store_graphics.py` to refresh the Play Store artwork.
 
 ## Edge to edge and safe areas
 

@@ -55,14 +55,8 @@
   margin: 0 0 28px 4px;
 }
 
-.olano-logo-word {
-  fill: #15151a;
-}
-.olano-logo-dot {
-  fill: #ff6a3d;
-}
-.ion-palette-dark .olano-logo-word {
-  fill: #ffffff;
+.ion-palette-dark .olano-start-logo {
+  content: url("../assets/logo.svg#dark");
 }
 
 .olano-start h1 {

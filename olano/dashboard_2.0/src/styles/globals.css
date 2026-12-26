@@ -114,32 +114,28 @@ code {
   font-weight: 700;
   font-size: 15px;
   letter-spacing: -0.01em;
-  padding: 6px 10px 14px;
+  padding: 6px 4px 14px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   color: var(--text);
-  /* Let the flex children shrink so the brand row never overflows the panel. */
+  container: sidebar-brand / inline-size;
   min-width: 0;
 }
-/* The mesh mark carries the accent colour; the wordmark stays text-toned. */
 .sidebar .brand > svg {
-  color: var(--accent);
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
 }
-/* Truncate the "Olano" wordmark (like the agent picker + profile name) so a
-   narrow nav width clips the label instead of pushing the header action buttons
-   past the panel's right edge. flex-shrink is already 1; min-width:0 lets it
-   shrink below the word's intrinsic width. */
-.sidebar .brand .brand-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* Olano wordmark — Poppins, matching the olano.ai logotype. */
-  font-family: "Poppins", var(--font-sans);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* At narrow custom sidebar widths, keep the mascots and all three controls. */
+@container sidebar-brand (max-width: 191px) {
+  .sidebar .brand-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
 }
 /* Sidebar header actions: small, icon-only ghost buttons (theme + collapse)
    tucked into the top-right of the brand row — the VS Code / Linear pattern. */
@@ -150,7 +146,7 @@ code {
   gap: 2px;
   flex-shrink: 0;
 }
-.sidebar-icon-btn {
+.brand-actions .sidebar-icon-btn {
   padding: 6px;
   border-radius: var(--r-sm);
   color: var(--text-3); /* match the nav-link icon color */
@@ -209,17 +205,7 @@ code {
   height: 0;
   margin: 0;
 }
-/* Collapsed: stack the bell and the expand toggle UNDER the logo, one per row,
-   and hide the theme toggle (still reachable from the profile menu).
-
-   The column is the whole fix. The rail was 68px wide, and after its 8px
-   margins and 10px padding that left 32px of content box — while the two icon
-   buttons are 43px WIDE EACH (see the rule two below for why). The row
-   overflowed by more than its own width, so the expand toggle rendered outside
-   the panel's rounded edge, half over the page behind it, which is exactly
-   where a user goes looking for it. Stacked and squared, each button sits
-   centred inside the rail with room to spare — and still does at the strip's
-   current 78px, which is a wider content box, not a second column's worth. */
+/* Keep the bell and expand button under the mark in the collapsed rail. */
 .app-shell.sidebar-collapsed .brand-actions {
   margin-left: 0;
   flex-direction: column;
@@ -234,12 +220,7 @@ code {
   display: flex;
   width: 100%;
 }
-/* Square both buttons to the rail's content box. They are 43px wide by default,
-   not the 29px `.sidebar-icon-btn` looks like it asks for: its own `padding: 6px`
-   never lands, because `.btn` sets `padding: 7px 13px` further down this file at
-   equal specificity and wins on order. That is the arithmetic behind the
-   overflow — 43 + 43 in a 32px box — and why stacking alone would have left the
-   bell hanging over the panel's edges. */
+/* Center the buttons in the narrow rail. */
 .app-shell.sidebar-collapsed .brand-actions .sidebar-icon-btn {
   width: 100%;
   padding-inline: 0;
@@ -1641,14 +1622,14 @@ button.agent-group-label:hover {
   z-index: 5;
   gap: 12px;
 }
-/* olano.ai wordmark shown as the brand label on the left of each view topbar. */
 .brand-wordmark {
-  font-family: "Poppins", var(--font-sans);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
 }
-.brand-wordmark .brand-wordmark-tld {
-  color: var(--accent);
+.brand-wordmark > span {
+  color: #ff5829;
 }
 .page {
   padding: 26px;

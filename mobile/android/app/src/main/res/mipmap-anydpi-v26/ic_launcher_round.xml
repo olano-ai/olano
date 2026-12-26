@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon: the orange mesh glyph on white. The same glyph is the
-     monochrome layer Android 13+ tints for themed icons. Drawn by
-     scripts/make_icons.py. -->
+<!-- Keep the mascot pair inside the launcher safe zone. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
