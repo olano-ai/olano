@@ -4624,7 +4624,7 @@ contents, so it should only go to someone meant to read that file.</p>
 <td><code>model</code></td>
 <td>string</td>
 <td><code>""</code></td>
-<td></td>
+<td>Empty uses the provider's default.</td>
 </tr>
 <tr>
 <td><code>url</code></td>
@@ -4657,6 +4657,18 @@ resolves to <code>olano</code> — voice notes transcribe on credits with no set
 explicit <code>disabled</code> always wins. <code>tts</code> never turns itself on: voice replies
 stay off on every install until you pick a provider here or in Config →
 Speech (on a managed deployment, picking <code>olano</code> runs them on credits).</p>
+<p>With <code>provider: openai</code>, voice replies use <code>gpt-realtime-2.1-mini</code> (about
+$0.024 per minute of speech, OpenAI's price on 30 December 2026) and
+transcription uses <code>gpt-transcribe</code> ($0.0045 per minute). OpenAI shuts down its
+older speech models (<code>tts-1</code>, <code>tts-1-hd</code>, <code>gpt-4o-mini-tts</code>) on 6 January 2027
+and its older transcription models (<code>whisper-1</code>, <code>gpt-4o-transcribe</code>,
+<code>gpt-4o-mini-transcribe</code>) on 26 February 2027. You do not have to edit a saved
+setting that names one of them: it uses the current model instead. The voices
+<code>nova</code>, <code>onyx</code> and <code>fable</code> went away with the old models, so a setting that
+names one speaks in the closest current voice (<code>marin</code>, <code>cedar</code>, <code>ballad</code>).</p>
+<p>The OpenAI voice model is a conversational one, so Olano compares what it said
+with the text. If it said something else twice in a row, no audio is sent and
+the reply stays as text.</p>
 <p>When an agent makes a voice clip itself (the <code>text_to_speech</code> tool), the file
 is saved in that agent's workspace: a new file in <code>audio/</code> each time, or the
 path the agent names, which is read from the workspace when it is relative.
