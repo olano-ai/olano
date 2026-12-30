@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { speak } from '../../speak.mjs';
 
 export const STYLE = `Voice: a young, upbeat tech creator talking straight to camera in a short vertical video.
 Tone: energetic, curious and genuinely impressed, like telling a friend about a cool find; confident, never salesy, never shouting.
@@ -45,12 +46,7 @@ export async function ensureVoice(dir, spoken, style, voice = 'marin') {
   const calls = { tts: 0, transcribe: 0 };
   const fresh = fs.existsSync(mp3) && meta.text === want.text && meta.style === want.style && meta.voice === want.voice;
   if (!fresh) {
-    const r = await fetch('https://api.openai.com/v1/audio/speech', {
-      method: 'POST', headers: { authorization: 'Bearer ' + KEY(), 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice, input: spoken, instructions: style, response_format: 'mp3' }),
-    });
-    if (!r.ok) throw new Error('speech: ' + r.status + ' ' + (await r.text()));
-    fs.writeFileSync(mp3, Buffer.from(await r.arrayBuffer()));
+    fs.writeFileSync(mp3, await speak(spoken, style, voice));
     calls.tts++;
     if (fs.existsSync(wordsFile)) fs.rmSync(wordsFile);
     console.error(`  voice: new take (${spoken.length} chars)`);
