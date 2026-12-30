@@ -36,6 +36,10 @@ mobile/
 # audio into every runtime image.
 demo/
 
+# ── agent evals ─────────────────────────────────────────────────────────────
+# evals/ scores a real agent before a release (evals/README.md). Dev only.
+evals/
+
 # ── dev/test agent fixtures ──────────────────────────────────────────────────
 # The repo-local agents/ dir holds only internal per-provider test agents
 # (test-agent-*, test-monetization-agent). Customer images must not contain

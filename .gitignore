@@ -35,6 +35,10 @@ coverage.xml
 
 # Node
 node_modules/
+
+# Agent evals (evals/run.py): promptfoo's state and the last results
+evals/.promptfoo/
+evals/results/
 whatsapp-bridge/node_modules/
 *.log
 
