@@ -92,6 +92,9 @@ DOCUMENT_EXTENSIONS = frozenset(
         ".ods",
         ".odp",
         ".rtf",
+        ".epub",
+        ".eml",
+        ".msg",
     }
 )
 ARCHIVE_EXTENSIONS = frozenset(

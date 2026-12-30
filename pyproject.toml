@@ -132,6 +132,10 @@ dependencies = [
     "python-docx>=1.1.0",
     "python-pptx>=1.0.0",
     "openpyxl>=3.1.0",
+    # Word, PowerPoint, EPUB and Outlook .msg to Markdown for the knowledge base
+    # (olano/documents.py). Not the [all] extra: it adds Azure, pdfminer and speech
+    # packages nothing here uses.
+    "markitdown[docx,outlook,pptx]>=0.1.10",
     # Channels
     "python-telegram-bot>=22.8",
     "discord.py>=2.3.0",

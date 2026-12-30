@@ -52,7 +52,7 @@ const TEXT_LIKE_EXTS =
 // Formats the backend converts; decided by name, because a PDF can open with
 // an all-ASCII first block and would sniff as text.
 const DOCUMENT_EXTS =
-  /\.(pdf|docx|xlsx|xlsm|pptx|doc|xls|ppt|odt|ods|odp|rtf|zip|tar|gz|tgz|bz2|xz|7z|rar|jar)$/i;
+  /\.(pdf|docx|xlsx|xlsm|pptx|doc|xls|ppt|odt|ods|odp|rtf|epub|eml|msg|zip|tar|gz|tgz|bz2|xz|7z|rar|jar)$/i;
 
 /** Whether a file's first bytes are UTF-8 text (mirrors `uploads.looks_like_text`):
  *  no NUL, valid UTF-8 (a character cut by the sample's end is fine), and at
