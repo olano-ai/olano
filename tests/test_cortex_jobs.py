@@ -11,6 +11,7 @@ first on the registry and then through the real routes.
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -194,7 +195,20 @@ async def test_history_is_pruned(tmp_path: Path, monkeypatch) -> None:
 
 
 @pytest.fixture
-def api(tmp_path, monkeypatch, base_config):
+def may_finish():
+    """Holds the fake promotion open until the test sets it.
+
+    A fixed sleep in its place lost the race on a slow CI runner: the promotion
+    was over before the second request arrived, which was then rightly refused
+    (409) instead of joining the run the test meant to observe.
+    """
+    event = threading.Event()
+    yield event
+    event.set()
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch, base_config, may_finish):
     """A real API over one agent whose promotion we control."""
     from olano.cognition import cortex_items as ci
     from olano.cognition import ideation
@@ -210,7 +224,8 @@ def api(tmp_path, monkeypatch, base_config):
         from olano.cognition import jobs
 
         jobs.note("writing PLAN.md", type="tool", tool="write_file")
-        await asyncio.sleep(0.4)
+        while not may_finish.is_set():
+            await asyncio.sleep(0.01)
         project = ci.add_item(workspace_root, kind="project", title=it["title"])
         ci.set_status(workspace_root, it["id"], "promoted")
         return WorkerOutcome(status="completed", summary="Planned 3 phases."), project
@@ -232,7 +247,7 @@ def _wait_done(client, agent: str, job_id: str, timeout: float = 10.0) -> dict:
     raise AssertionError("job did not finish")
 
 
-def test_create_project_runs_in_the_background_and_is_never_started_twice(api) -> None:
+def test_create_project_runs_in_the_background_and_is_never_started_twice(api, may_finish) -> None:
     client, agent, item, calls = api
     url = f"/api/cortex/items/{item['id']}/promote"
 
@@ -264,6 +279,7 @@ def test_create_project_runs_in_the_background_and_is_never_started_twice(api) -
     active = client.get("/api/cortex/jobs", params={"all_agents": "true", "active": "true"}).json()
     assert [j["id"] for j in active["jobs"]] == [job["id"]]
 
+    may_finish.set()
     done = _wait_done(client, agent, job["id"])
     assert done["status"] == "done"
     assert done["result"]["project"]["kind"] == "project"
@@ -279,8 +295,9 @@ def test_create_project_runs_in_the_background_and_is_never_started_twice(api) -
     assert history[0]["id"] == job["id"] and history[0]["status"] == "done"
 
 
-def test_the_blocking_contract_still_answers_with_the_result(api) -> None:
+def test_the_blocking_contract_still_answers_with_the_result(api, may_finish) -> None:
     client, agent, item, _calls = api
+    may_finish.set()
     res = client.post(f"/api/cortex/items/{item['id']}/promote", json={"agent": agent})
     assert res.status_code == 200
     body = res.json()
@@ -313,8 +330,6 @@ async def test_a_periodic_flush_never_overwrites_the_final_record(
     background write that took its snapshot before the end could finish after
     it and put a "running" record with no end step back on disk (seen on CI).
     """
-    import threading
-
     monkeypatch.setattr(cj, "PERSIST_INTERVAL_S", 0.0)
     real_write = cj._atomic_write_json
 
