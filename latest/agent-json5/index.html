@@ -7,7 +7,7 @@
       
       
       
-        <link rel="canonical" href="https://docs.olano.ai/1.2/agent-json5/">
+        <link rel="canonical" href="https://docs.olano.ai/1.3/agent-json5/">
       
       
         <link rel="prev" href="../dashboard/admin/">
@@ -3107,7 +3107,7 @@ self-awareness (<code>whoami</code>), time (<code>get_current_time</code>), peer
 (<code>talk_to_agent</code>), outbound
 notifications (<code>notification_send_text</code> / <code>_photo</code> / <code>_document</code>), chat
 directory lookups, the issue-tracker tools, web search and fetch, document
-readers, HTML rendering to PNG / PDF / SVG (<code>render_html_image</code> /
+readers, SQL over data files (<code>data_query</code>), HTML rendering to PNG / PDF / SVG (<code>render_html_image</code> /
 <code>render_html_pdf</code> / <code>render_html_svg</code> — how charts, slides and social graphics
 are made, see the <code>charts</code> skill), a recoverable trash can, and the
 operations tools: the scheduler (<code>scheduler_*</code>), heartbeat checks
@@ -3128,7 +3128,7 @@ ones that act on held work (<code>approvals_approve</code>, <code>approvals_reje
 <code>scheduler_run_now</code>, <code>heartbeat_configure</code>) only work for an owner: another
 agent, an outside caller or a non-admin member asking for them is refused.</p>
 <p><strong>The knowledge-base tools are not in that set.</strong> <code>kb_search</code>, <code>kb_list</code>,
-<code>kb_add_file</code>, <code>kb_add_url</code>, <code>kb_create_store</code>, <code>kb_sync</code>, <code>kb_delete</code> and
+<code>kb_add_file</code>, <code>kb_add_url</code>, <code>kb_add_site</code>, <code>kb_create_store</code>, <code>kb_sync</code>, <code>kb_delete</code> and
 <code>kb_remove_file</code> bind only when <code>tools</code> names them. An agent without them cannot
 search your documents, and the dashboard's Knowledge tab cannot route through
 it. Add them to any agent you want answering from the document library.</p>
@@ -3147,6 +3147,32 @@ the same. On an install with neither they appear once you set the matching
 provider key. <code>text_to_speech</code> is the one deliberate exception on every install: voice
 replies stay off until you pick a text-to-speech provider under Config →
 Speech (on a managed deployment choose <em>Olano</em> there to run it on credits).</p>
+<p><strong>Questions about spreadsheets and data files.</strong> <code>data_query</code> lets an agent run
+SQL over data files in its workspace, so a total, a ranking, a month-by-month
+trend or a join between two uploads is computed from every row instead of being
+estimated from the first ones. It is on for every agent except the Customer
+Service archetype, needs no key and costs no extra credits; switch it off with
+<code>disabled_tools</code>.</p>
+<ul>
+<li><strong>Files it reads:</strong> CSV, TSV, JSON, JSON Lines (these also gzipped), Parquet,
+  and Excel <code>.xlsx</code> / <code>.xlsm</code>. Save an older <code>.xls</code> or an OpenDocument sheet as
+  <code>.xlsx</code> first. Up to 20 files and 500 MB per question, 50 MB for each Excel
+  file, and 90 seconds per query.</li>
+<li><strong>It is read-only.</strong> The query runs on a temporary copy, cannot reach any other
+  file or the internet, and never changes the file you uploaded. The agent can
+  save a result as a <strong>new</strong> <code>.csv</code> or <code>.json</code> file; an existing file is never
+  replaced.</li>
+<li><strong>Charts:</strong> a result saved with a name ending in <code>.chart.json</code> is a ready data
+  block for the <code>charts</code> skill, so the numbers on the chart are the numbers
+  from the query and are not typed again.</li>
+<li><strong>Excel details:</strong> each sheet becomes a table. Values stay as Excel stored them
+  (<code>00123</code> stays text). The agent is told when the column names were not on the
+  first row, when cells hold an Excel error, when formulas were saved without a
+  result (open and save the file in Excel to fix that), and which date order was
+  used for dates like 03/04/2026 in a CSV.</li>
+</ul>
+<p>Ask in plain words, for example "which five customers grew most between these
+two files, and chart it".</p>
 <p><strong>Rendering HTML to an image, a PDF or an SVG.</strong> The <code>render</code> tools turn HTML
 and CSS into a PNG, a PDF or a vector SVG at exact pixel dimensions, using the
 browser that ships with every install — no API key, no network, nothing

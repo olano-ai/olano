@@ -7,7 +7,7 @@
       
       
       
-        <link rel="canonical" href="https://docs.olano.ai/1.2/dashboard/knowledge/">
+        <link rel="canonical" href="https://docs.olano.ai/1.3/dashboard/knowledge/">
       
       
         <link rel="prev" href="../notes/">
@@ -814,6 +814,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Knowledge
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -830,6 +848,53 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#add-a-whole-website" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a whole website
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a whole website">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sites-that-need-javascript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sites that need JavaScript
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2094,6 +2159,42 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#add-a-whole-website" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a whole website
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Add a whole website">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sites-that-need-javascript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sites that need JavaScript
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2122,6 +2223,43 @@
 indexed so agents can search them by meaning. Documents you drop into an agent's
 <code>knowledgebase/</code> folder are picked up automatically. Use this for manuals,
 policies, contracts and reference material you want agents to cite.</p>
+<table>
+<thead>
+<tr>
+<th>What you add</th>
+<th>What gets indexed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Text, Markdown, code, JSON, YAML, CSV, HTML</td>
+<td>The text itself</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>The text layer. A scanned PDF has none, so nothing is found in it: ask the agent to read it with OCR and save the text</td>
+</tr>
+<tr>
+<td>Word (<code>.docx</code>), PowerPoint (<code>.pptx</code>)</td>
+<td>Headings, tables, slide text, chart data and speaker notes</td>
+</tr>
+<tr>
+<td>Excel (<code>.xlsx</code>, <code>.xlsm</code>)</td>
+<td>Every sheet, in blocks that repeat the column names, up to 5,000 rows per sheet</td>
+</tr>
+<tr>
+<td>EPUB</td>
+<td>The chapters in reading order, with title and author</td>
+</tr>
+<tr>
+<td>Email (<code>.eml</code>, Outlook <code>.msg</code>)</td>
+<td>Sender, recipient, subject and body. Attached files are not opened: add them on their own</td>
+</tr>
+</tbody>
+</table>
+<p>Older and OpenDocument files (<code>.doc</code>, <code>.xls</code>, <code>.ppt</code>, <code>.odt</code>, <code>.ods</code>, <code>.odp</code>,
+<code>.rtf</code>) are not indexed. Save them as one of the formats above first, or ask an
+agent to convert them. Images, audio, video and archives are skipped.</p>
 <p>The page has no store of its own: it runs every search, listing and ingest
 through the knowledge-base tools of <strong>the selected agent</strong> — the agent picker in
 the page's top bar, the same selection the sidebar's agent list drives, so the
@@ -2132,6 +2270,90 @@ names exactly which are absent, and disables the controls it cannot serve —
 pick another agent, or add the tools to that one and restart it. A knowledge
 call needs a running agent: if the selected one is stopped, the page says so
 and answers through another agent that is running until you start it.</p>
+<h2 id="add-a-whole-website">Add a whole website<a class="headerlink" href="#add-a-whole-website" title="Permanent link">¶</a></h2>
+<p>The Add source tab takes one page at a time. To index a documentation site or
+a help centre, ask an agent that has the <code>kb_add_site</code> tool, for example: "Add
+https://example.com/docs to the knowledge base, up to 50 pages." The agent
+follows the links from that page, stores each page under its own address, and
+can then answer from them and say which page an answer came from. It needs no
+API key.</p>
+<p>What a crawl covers, and the limits you can ask the agent to change:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start address</td>
+<td>required</td>
+<td>Only pages on the same host, at or under this path, are visited. Starting at <code>https://example.com/docs</code> leaves the blog out.</td>
+</tr>
+<tr>
+<td><code>max_pages</code></td>
+<td>25</td>
+<td>The most pages to add, from 1 to 200.</td>
+</tr>
+<tr>
+<td><code>max_depth</code></td>
+<td>3</td>
+<td>How many links away from the start page to go, from 0 (that page only) to 10.</td>
+</tr>
+<tr>
+<td><code>include</code></td>
+<td>everything</td>
+<td>Keep only pages whose path matches, such as <code>/docs/api/*</code>. Separate several with commas.</td>
+</tr>
+<tr>
+<td><code>exclude</code></td>
+<td>nothing</td>
+<td>Never visit pages whose path matches, such as <code>*/changelog/*</code>.</td>
+</tr>
+<tr>
+<td><code>collection</code></td>
+<td><code>knowledgebase</code></td>
+<td>The store the pages go into.</td>
+</tr>
+</tbody>
+</table>
+<p>A crawl obeys the site's <code>robots.txt</code>, pauses between pages, follows the
+agent's outbound-access lists, and stops after ten minutes. The result says
+how many pages were added and what was skipped. Crawling again refreshes the
+pages it visits. A page that has since disappeared from the site stays in the
+store until you delete it from the sources list. To keep a store current,
+schedule the same request.</p>
+<h3 id="sites-that-need-javascript">Sites that need JavaScript<a class="headerlink" href="#sites-that-need-javascript" title="Permanent link">¶</a></h3>
+<p>Some sites send an almost empty page and draw the text with JavaScript. The
+built-in reader cannot run it, and the agent tells you when it finds no
+readable text. For those, run your own
+<a href="https://github.com/unclecode/crawl4ai">Crawl4AI</a> server, which opens each page
+in a real browser, and add two entries in the Vault:</p>
+<table>
+<thead>
+<tr>
+<th>Vault entry</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CRAWL4AI_URL</code></td>
+<td>The server's address, for example <code>http://crawler.example.com:11235</code>. It must be reachable from your Olano deployment. Empty means the built-in reader is used.</td>
+</tr>
+<tr>
+<td><code>CRAWL4AI_API_TOKEN</code></td>
+<td>The access token the server was started with.</td>
+</tr>
+</tbody>
+</table>
+<p>From then on <code>kb_add_site</code> and <code>kb_add_url</code> read pages through that server.
+Plan for a separate machine with at least 4 GB of memory. If the agent has an
+outbound allow list, add the server's host to it. Olano checks every page
+address against the agent's lists, but the images and scripts a page loads are
+fetched by the Crawl4AI server under its own rules.</p>
 
 
 

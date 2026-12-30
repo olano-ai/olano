@@ -1,235 +1,235 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-         <loc>https://docs.olano.ai/1.2/</loc>
+         <loc>https://docs.olano.ai/1.3/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/agent-json5/</loc>
+         <loc>https://docs.olano.ai/1.3/agent-json5/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/building-agents/</loc>
+         <loc>https://docs.olano.ai/1.3/building-agents/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/common-problems/</loc>
+         <loc>https://docs.olano.ai/1.3/common-problems/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/config-yaml/</loc>
+         <loc>https://docs.olano.ai/1.3/config-yaml/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/getting-started/</loc>
+         <loc>https://docs.olano.ai/1.3/getting-started/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/models-and-credits/</loc>
+         <loc>https://docs.olano.ai/1.3/models-and-credits/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/olano-cloud/</loc>
+         <loc>https://docs.olano.ai/1.3/olano-cloud/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/organization-yaml/</loc>
+         <loc>https://docs.olano.ai/1.3/organization-yaml/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/what-olano-is/</loc>
+         <loc>https://docs.olano.ai/1.3/what-olano-is/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/admin/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/admin/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/agent-to-agent/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/agent-to-agent/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/agents/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/agents/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/calendar/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/calendar/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/chat/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/chat/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/config/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/config/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/connections/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/connections/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/cortex/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/cortex/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/files/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/files/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/insights/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/insights/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/issues/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/issues/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/knowledge/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/knowledge/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/logs/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/logs/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/memory/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/memory/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/notes/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/notes/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/org-chart/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/org-chart/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/overview/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/overview/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/playground/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/playground/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/providers/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/providers/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/revisions/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/revisions/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/scheduler/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/scheduler/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/terminal/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/terminal/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/tools/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/tools/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/dashboard/vault/</loc>
+         <loc>https://docs.olano.ai/1.3/dashboard/vault/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/a2a-and-mcp/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/a2a-and-mcp/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/agent-to-agent/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/agent-to-agent/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/ask-the-agent/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/ask-the-agent/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/browser/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/browser/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/budgets/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/budgets/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/channels-and-connectors/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/channels-and-connectors/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/coding-agents/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/coding-agents/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/cortex-and-pulse/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/cortex-and-pulse/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/human-in-the-loop/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/human-in-the-loop/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/issues/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/issues/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/mcp-servers/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/mcp-servers/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/memory-and-self-learning/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/memory-and-self-learning/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/mobile-app/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/mobile-app/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/moving-from-openclaw-or-hermes/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/moving-from-openclaw-or-hermes/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/multi-user/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/multi-user/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/notes/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/notes/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/pages/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/pages/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/privacy-and-security/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/privacy-and-security/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/revisions/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/revisions/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/scheduler-and-heartbeat/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/scheduler-and-heartbeat/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/subscriptions-and-monetization/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/subscriptions-and-monetization/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://docs.olano.ai/1.2/feature-guides/webhooks/</loc>
+         <loc>https://docs.olano.ai/1.3/feature-guides/webhooks/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
 </urlset>
