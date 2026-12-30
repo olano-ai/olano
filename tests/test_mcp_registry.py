@@ -49,7 +49,7 @@ def offline(monkeypatch):
 def test_bundled_directory_shape(offline) -> None:
     d = mcp_registry.get_directory()
     assert d["source"] == "bundled"
-    assert len(d["presets"]) == 24
+    assert len(d["presets"]) == 25
     assert len(d["examples"]) == 6
     # Every entry is fully normalized (all fields present).
     for entry in d["presets"] + d["examples"]:
@@ -57,6 +57,17 @@ def test_bundled_directory_shape(offline) -> None:
     # Categories are the sorted distinct preset categories.
     assert d["categories"] == sorted(d["categories"])
     assert "Payments" in d["categories"]
+
+
+def test_bundled_context7_preset(offline) -> None:
+    """Library docs with no account, found by the words people use for them."""
+    entry = mcp_registry.get_server("context7")
+    assert entry is not None
+    assert entry["url"] == "https://mcp.context7.com/mcp"
+    assert entry["transport"] == "http"
+    assert entry["auth"] == "none"
+    for query in ("context7", "library docs", "library documentation", "framework documentation"):
+        assert "context7" in [e["slug"] for e in mcp_registry.search(query)], query
 
 
 def test_bundled_parallel_preset(offline) -> None:

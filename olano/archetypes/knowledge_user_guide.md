@@ -4978,6 +4978,15 @@ Composio sign-in reaches hundreds of platforms, and the page gives you a
 message to paste back to the agent — it connects the Composio MCP first, then
 the platform through it.
 
+**Current library docs for an agent that writes code.** A model knows a
+library as it was when the model was trained, so it can write calls that a
+newer version removed. The directory's **Context7** preset gives the agent two
+tools, one that finds a library and one that reads its documentation for the
+version you name. It needs no account for public libraries, within Context7's
+monthly allowance for keyless use. Tell the agent in its instructions to look
+a library up before writing code with it. The library names and questions go to
+Context7, a third-party service, so tell it to keep your own code out of them.
+
 **Authentication — a server that wants an API key.** Ask for the key over a
 secure link rather than typing it into a chat, then point the server entry at
 the stored value instead of pasting the key into the config:
