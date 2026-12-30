@@ -567,7 +567,21 @@ class RAGMemory:
         blocklist = list(security.get("ssrf_blocklist", []) or [])
         assert_safe_outbound_url(url, allowlist=allowlist, blocklist=blocklist)
 
-        # Try Firecrawl first (returns clean markdown)
+        # The operator's own Crawl4AI server first, when there is one: it renders
+        # the page in a browser. Any failure falls through to the readers below.
+        try:
+            from olano.memory.site_crawl import crawl4ai_reader
+
+            crawler = crawl4ai_reader()
+            if crawler is not None:
+                page = crawler.read(url)
+                assert_safe_outbound_url(page.url, allowlist=allowlist, blocklist=blocklist)
+                if page.text.strip():
+                    return page.text
+        except Exception as e:
+            logger.warning("RAG: Crawl4AI could not read '%s', trying other readers: %s", url, e)
+
+        # Then Firecrawl (returns clean markdown)
         try:
             from olano.tools.firecrawl import firecrawl_scrape
 

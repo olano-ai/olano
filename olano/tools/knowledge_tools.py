@@ -98,8 +98,9 @@ def kb_add_url(
     collection: Annotated[str, "Store to add to (default: knowledgebase)"] = "knowledgebase",
 ) -> str:
     """
-    Scrape a URL and add its content to a knowledge base store.
-    Uses Firecrawl if available for clean markdown, falls back to httpx.
+    Scrape one URL and add its content to a knowledge base store.
+    Uses a Crawl4AI server or Firecrawl when one is configured, else a plain
+    fetch. For a whole site or documentation section, use kb_add_site.
     """
     try:
         rag = _get_rag()
@@ -112,6 +113,87 @@ def kb_add_url(
         return f"Error ingesting URL: {e}"
 
     return f"Added '{url}' to store '{collection}' ({n} chunks indexed)."
+
+
+@tool
+def kb_add_site(
+    url: Annotated[str, "Where to start, e.g. https://example.com/docs"],
+    collection: Annotated[str, "Store to add to (default: knowledgebase)"] = "knowledgebase",
+    max_pages: Annotated[int, "Most pages to add (1-200)"] = 25,
+    max_depth: Annotated[int, "Most links away from the start page (0-10)"] = 3,
+    include: Annotated[
+        str, "Only add pages whose path matches, comma-separated globs, e.g. '/docs/api/*'"
+    ] = "",
+    exclude: Annotated[
+        str, "Never visit pages whose path matches, comma-separated globs, e.g. '*/changelog/*'"
+    ] = "",
+) -> str:
+    """
+    Crawl a website and add its pages to a knowledge base store, so kb_search
+    can answer from them and name the page each answer came from. No API key needed.
+
+    Follows links on the same host, at or under the start URL's path: start at
+    https://example.com/docs to index only the docs. Obeys robots.txt. Running it
+    again refreshes the pages it visits. Each page is embedded as it is read, so
+    begin with the default page limit and raise it only if pages are missing.
+    """
+    from olano.memory.site_crawl import CrawlError, Page, crawl_site
+
+    try:
+        rag = _get_rag()
+    except Exception as e:
+        return f"Error: could not initialize knowledge base: {e}"
+
+    chunks = 0
+
+    def add(page: Page) -> None:
+        nonlocal chunks
+        text = f"{page.title}\n\n{page.text}" if page.title else page.text
+        chunks += rag.ingest_text(text, source_id=page.url, collection=collection)
+
+    try:
+        report = crawl_site(
+            url,
+            add,
+            max_pages=max_pages,
+            max_depth=max_depth,
+            include=include,
+            exclude=exclude,
+        )
+    except CrawlError as e:
+        return f"Error: {e}"
+    except Exception as e:
+        return f"Error crawling {url}: {e}"
+
+    if not report.pages:
+        hint = (
+            " The site probably draws its pages with JavaScript, which the built-in reader "
+            "cannot run. A self-hosted Crawl4AI server (CRAWL4AI_URL) can."
+            if report.empty and report.reader != "Crawl4AI"
+            else ""
+        )
+        return f"Error: no readable pages found at {report.root}.{hint}"
+
+    lines = [
+        f"Added {len(report.pages)} pages from {report.root} to store '{collection}' "
+        f"({chunks} chunks indexed, read with {report.reader})."
+    ]
+    if report.stopped:
+        lines.append(
+            f"Stopped at {report.stopped}; {report.not_visited} more linked pages were not visited."
+        )
+    if report.empty:
+        lines.append(f"{len(report.empty)} pages had no readable text: {report.empty[0]}")
+    if report.robots_blocked:
+        lines.append(f"{report.robots_blocked} links skipped because robots.txt disallows them.")
+    if report.failed:
+        lines.append(f"{len(report.failed)} pages could not be read:")
+        lines.extend(f"  - {u}: {why}" for u, why in report.failed[:5])
+    lines.append("Pages:")
+    lines.extend(f"  - {u}" for u in report.pages[:30])
+    if len(report.pages) > 30:
+        lines.append(f"  ... and {len(report.pages) - 30} more")
+    return "\n".join(lines)
 
 
 @tool
