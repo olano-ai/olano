@@ -86,7 +86,7 @@ def test_openai_provider_via_config(speech_home, monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     r = resolve_stt()
     assert urlparse(r.url).hostname == "api.openai.com"
-    assert r.model == "gpt-4o-mini-transcribe"
+    assert r.model == "gpt-transcribe"
     assert r.api_key == "sk-test"
     assert stt_available()
 
@@ -145,7 +145,7 @@ def test_tts_settings_independent_of_stt(speech_home, monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     assert not stt_available()  # STT still off
     r = resolve_tts()
-    assert r.model == "gpt-4o-mini-tts"
+    assert r.model == "gpt-realtime-2.1-mini"
     assert r.voice == "shimmer"
     assert tts_available()
 
@@ -253,6 +253,12 @@ def test_qwen_for_stt_is_rejected(speech_home, monkeypatch) -> None:
     assert not stt_available()
 
 
+# An ``openai`` endpoint override keeps the ``/v1/audio/speech`` request shape;
+# api.openai.com itself is spoken to over the Realtime API
+# (tests/test_speech_realtime.py).
+_OPENAI_COMPATIBLE = "https://voice.example/v1/audio/speech"
+
+
 class _FakeResp:
     """Minimal httpx.Response stand-in for POST (json) and GET (content)."""
 
@@ -332,8 +338,8 @@ def test_synthesize_speech_qwen_missing_url_surfaces_error(
 
 
 def test_synthesize_speech_openai_keeps_flat_shape(speech_home, monkeypatch, tmp_path) -> None:
-    """Regression: the OpenAI path still POSTs a flat payload and writes bytes."""
-    set_speech_settings(tts={"provider": "openai", "voice": "shimmer"})
+    """An OpenAI-compatible endpoint gets the flat payload; its bytes are the file."""
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE, "voice": "shimmer"})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     calls: dict = {}
 
@@ -349,7 +355,7 @@ def test_synthesize_speech_openai_keeps_flat_shape(speech_home, monkeypatch, tmp
     out = tmp_path / "o.mp3"
     synthesize_speech("Hello", str(out))
     assert out.read_bytes() == b"MP3BYTES"
-    assert urlparse(calls["url"]).hostname == "api.openai.com"
+    assert calls["url"] == _OPENAI_COMPATIBLE
     # OpenAI: input is the raw string, voice is top-level.
     assert calls["json"]["input"] == "Hello"
     assert calls["json"]["voice"] == "shimmer"
@@ -365,7 +371,7 @@ def test_synthesize_speech_records_a_service_call(speech_home, monkeypatch, tmp_
     """
     from olano.analytics import service_ledger
 
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
     import httpx
@@ -394,7 +400,7 @@ def test_speech_catalog_shape_and_scope(speech_home) -> None:
     assert set(cat["tts"]) == {"olano", "openai", "groq", "qwen"}
     assert cat["tts"]["qwen"]["models"][0] == "qwen3-tts-flash"
     assert cat["tts"]["qwen"]["voices"][0] == "Cherry"
-    assert "nova" in cat["tts"]["openai"]["voices"]
+    assert "marin" in cat["tts"]["openai"]["voices"]
     assert "Fritz-PlayAI" in cat["tts"]["groq"]["voices"]
     # Olano exposes exactly its gateway group names — never a provider model.
     assert cat["tts"]["olano"]["models"] == ["olano-tts"]
@@ -449,7 +455,7 @@ def _capture_post(monkeypatch, content: bytes) -> dict:
 
 def test_openai_tts_requests_opus_by_default(speech_home, monkeypatch, tmp_path) -> None:
     """Opus is the only container a platform can turn into a voice bubble."""
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     calls = _capture_post(monkeypatch, _OGG_OPUS)
 
@@ -506,7 +512,7 @@ def test_unknown_audio_format_falls_back_to_auto(speech_home, monkeypatch) -> No
 
 def test_output_extension_is_corrected_from_the_bytes(speech_home, monkeypatch, tmp_path) -> None:
     """A provider that ignores response_format still gets a truthful filename."""
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     _capture_post(monkeypatch, _MP3)
 
@@ -518,7 +524,7 @@ def test_output_extension_is_corrected_from_the_bytes(speech_home, monkeypatch, 
 
 def test_unrecognized_bytes_keep_the_requested_path(speech_home, monkeypatch, tmp_path) -> None:
     """Rename only on a positive identification — never guess."""
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     _capture_post(monkeypatch, b"not audio at all")
 
@@ -543,7 +549,7 @@ def test_output_path_never_reintroduces_a_format(speech_home, monkeypatch, tmp_p
 def test_explicit_argument_overrides_the_resolved_format(
     speech_home, monkeypatch, tmp_path
 ) -> None:
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     calls = _capture_post(monkeypatch, _WAV)
 
@@ -578,7 +584,7 @@ def test_tool_saves_relative_paths_in_the_workspace(speech_home, monkeypatch, tm
     from olano.security.request_context import push_request_context
     from olano.tools.media_tools import text_to_speech
 
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     _capture_post(monkeypatch, _MP3)
     workspace = tmp_path / "ws"
@@ -603,7 +609,9 @@ def test_tool_default_is_a_new_workspace_file_named_for_the_container(
     from olano.security.request_context import push_request_context
     from olano.tools.media_tools import text_to_speech
 
-    set_speech_settings(tts={"provider": "openai", "audio_format": "opus"})
+    set_speech_settings(
+        tts={"provider": "openai", "url": _OPENAI_COMPATIBLE, "audio_format": "opus"}
+    )
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     calls = _capture_post(monkeypatch, _OGG_OPUS)
 
@@ -654,7 +662,7 @@ def test_unrelated_400_is_not_retried(speech_home, monkeypatch, tmp_path) -> Non
     """Only a format complaint earns the second call."""
     import httpx
 
-    set_speech_settings(tts={"provider": "openai"})
+    set_speech_settings(tts={"provider": "openai", "url": _OPENAI_COMPATIBLE})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     calls: list[dict] = []
 

@@ -50,8 +50,13 @@ def provider(monkeypatch):
     return seen
 
 
+# An endpoint override keeps the plain HTTP request these tests read back;
+# api.openai.com itself is spoken to over a WebSocket (test_speech_realtime.py).
+ENDPOINT = "https://voice.example/v1/audio/speech"
+
+
 def _form(**over):
-    base = {"provider": "openai", "model": "", "voice": "", "url": "", "api_key_name": ""}
+    base = {"provider": "openai", "model": "", "voice": "", "url": ENDPOINT, "api_key_name": ""}
     return {**base, **over}
 
 
