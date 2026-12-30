@@ -171,6 +171,9 @@ dependencies = [
     # deployment-settings Ed25519 verification all import it directly.
     "cryptography>=51.0.1",
     "httpx>=0.27.0",
+    # Explicit (not just transitive): OpenAI speech runs over the Realtime API's
+    # WebSocket (olano/speech_realtime.py).
+    "websockets>=15.0",
     "tenacity>=8.3.0",
     "watchdog>=7.1.1",
     # 3.1.1 floor on both checkpoint packages: 3.1.0 flattens store namespaces to

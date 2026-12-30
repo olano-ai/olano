@@ -5158,6 +5158,7 @@ dependencies = [
     { name = "uvicorn" },
     { name = "watchdog" },
     { name = "web3" },
+    { name = "websockets" },
     { name = "yfinance" },
 ]
 
@@ -5373,6 +5374,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.56.0" },
     { name = "watchdog", specifier = ">=7.1.1" },
     { name = "web3", specifier = ">=8.0.0" },
+    { name = "websockets", specifier = ">=15.0" },
     { name = "yfinance", specifier = ">=1.8.0" },
 ]
 provides-extras = ["google", "groq", "mistral", "deepseek", "xai", "openrouter", "cohere", "fireworks", "together", "aws", "nvidia", "perplexity", "litellm", "huggingface", "qwq", "moonshot", "postgres", "keyring", "whatsapp", "discord-voice", "all-providers"]
