@@ -31,6 +31,10 @@ uv run pytest tests/ -q
 # Live sandbox tests against a real Docker container (auto-skip without one)
 make test-sandbox
 
+# Score a real agent on a real model with promptfoo (evals/README.md): answers,
+# tool use, retrieval. Needs OPENAI_API_KEY; release.yml runs it before a release
+make evals
+
 # Run a single test file
 uv run pytest tests/test_builder.py -q
 

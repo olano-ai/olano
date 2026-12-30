@@ -11,6 +11,7 @@
   "tools": [
     "kb_add_file",
     "kb_add_url",
+    "kb_add_site",
     "kb_create_store",
     "kb_search",
     "kb_list",

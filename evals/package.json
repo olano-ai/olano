@@ -1,0 +1,12 @@
+{
+  "name": "olano-evals",
+  "private": true,
+  "description": "Pins promptfoo for the agent evals. Dev only: nothing here ships in the wheel or an image.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "devDependencies": {
+    "promptfoo": "0.128.0"
+  }
+}

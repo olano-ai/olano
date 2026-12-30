@@ -1,0 +1,91 @@
+name: Agent evals
+
+# Scores a real Olano agent with promptfoo (evals/README.md). Two halves:
+#
+#   retrieval   the knowledge base search on its own. No model, no key, same
+#               answer every time, so pull requests that touch it run it.
+#   agent       a real agent on a real model: answers, tool use, answers from
+#               documents. Costs a few cents, so it runs before a release
+#               (release.yml calls this file) and on demand, never per push.
+
+on:
+  pull_request:
+    paths:
+      - "evals/**"
+      - "olano/memory/rag_memory.py"
+      - "olano/memory/embeddings.py"
+      - ".github/workflows/evals.yml"
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to evaluate, an openai: one (the only key this job has). Empty uses the default in evals/olano_provider.py."
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      allow_missing_key:
+        description: "Warn and pass, instead of failing, when OPENAI_API_KEY is not set"
+        type: boolean
+        default: false
+    secrets:
+      OPENAI_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: Evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: |
+          uv sync --group dev
+          npm ci --ignore-scripts --no-audit --no-fund --prefix evals
+
+      - name: Retrieval
+        run: uv run python evals/run.py retrieval
+
+      - name: Agent
+        if: github.event_name != 'pull_request'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OLANO_EVAL_MODEL: ${{ inputs.model }}
+          ALLOW_MISSING_KEY: ${{ inputs.allow_missing_key }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            message="The agent was NOT evaluated: the repository secret OPENAI_API_KEY is not set."
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$ALLOW_MISSING_KEY" = "true" ]; then
+              echo "::warning::$message"
+              exit 0
+            fi
+            echo "::error::$message"
+            exit 1
+          fi
+          uv run python evals/run.py agent
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-results
+          path: evals/results/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -221,7 +221,8 @@ def test_interpreter_shims_are_appended_never_prepended():
 def test_container_signature_schema_matches_the_baked_image_content():
     """The signature hashes the image TAG, so a re-pulled image never recreates
     a container on its own — a schema bump is the only thing that does. Schema 4
-    is the document toolchain, schema 5 the everyday shell, schema 6 Node.js 24, schema 7 Node.js 26;
+    is the document toolchain, schema 5 the everyday shell, schema 6 Node.js 24, schema 7 Node.js 26,
+    schema 8 ast-grep;
     pinning the number here means baking something
     new into the image without bumping it fails a test rather than shipping
     binaries no existing box can see."""
@@ -229,7 +230,7 @@ def test_container_signature_schema_matches_the_baked_image_content():
 
     from olano.backends.lionclaw_docker import _container_signature
 
-    assert '"schema": 7' in inspect.getsource(_container_signature)
+    assert '"schema": 8' in inspect.getsource(_container_signature)
 
 
 # The everyday shell, package by package. bookworm-slim ships none of these,
@@ -276,6 +277,15 @@ def test_sandbox_image_bakes_the_everyday_shell():
     # capability, and under --cap-drop=ALL the kernel refuses to exec a file
     # whose capabilities it cannot grant: ping installed and unrunnable.
     assert "setcap -r /usr/bin/ping" in code
+
+
+def test_sandbox_image_bakes_ast_grep_without_its_sg_alias():
+    """The codebase-inspection skill reaches for `ast-grep` by name. The wheel
+    also installs `sg`, which in /usr/local/bin would hide Debian's own."""
+    code = _code_lines(SEED_SCRIPT.parent / "Dockerfile")
+    assert re.search(r"^ARG AST_GREP_VERSION=\d+\.\d+\.\d+$", code, re.MULTILINE), "pin it"
+    assert '"ast-grep-cli==${AST_GREP_VERSION}"' in code
+    assert "rm /usr/local/bin/sg" in code
 
 
 def test_sandbox_image_bakes_the_document_toolchain_by_default():

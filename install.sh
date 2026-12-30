@@ -691,7 +691,7 @@ fi
 # host install and a managed deployment expose the same toolkit. Every install is
 # best-effort — a single failure warns and continues. Skipped by --minimal.
 if [[ "$WANT_SYSTEM_CLIS" -eq 1 ]]; then
-    step "Installing default agent CLIs (git, ripgrep, jq, sqlite3, tmux, ffmpeg, pandoc, poppler, wget, zstd, tesseract, qpdf, imagemagick, LibreOffice, gh, gog, openjobs)"
+    step "Installing default agent CLIs (git, ripgrep, jq, sqlite3, tmux, ffmpeg, pandoc, poppler, wget, zstd, tesseract, qpdf, imagemagick, LibreOffice, ast-grep, gh, gog, openjobs)"
 
     # Tools whose package name is the same across managers. Format "binary:package"
     # (binary differs from package for ripgrep → rg). poppler is handled separately.
@@ -841,6 +841,20 @@ if [[ "$WANT_SYSTEM_CLIS" -eq 1 ]]; then
         fi
     else
         info "Skipping LibreOffice (--no-office) — document conversion and formula recalculation are unavailable"
+    fi
+
+    # ast-grep: structural code search and rewrite, baked into the sandbox image
+    # too. Homebrew and Arch package it; apt and dnf do not, so those take the
+    # PyPI build, which carries the same prebuilt binary, through uv.
+    if command -v ast-grep >/dev/null 2>&1; then
+        ok "ast-grep already installed"
+    else
+        case "$OS" in
+            macos|linux-pacman) ast_grep_install="$PKG_INSTALL ast-grep" ;;
+            *)                  ast_grep_install="uv tool install ast-grep-cli" ;;
+        esac
+        # shellcheck disable=SC2086
+        if $ast_grep_install >/dev/null 2>&1; then ok "ast-grep installed"; else warn "Failed to install ast-grep (retry: $ast_grep_install)"; fi
     fi
 
     # GitHub CLI + gogcli (own repos / source build; best-effort helpers above).

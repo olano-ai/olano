@@ -280,6 +280,7 @@ def test_a_failed_search_gets_both_hints(tmp_path: Path) -> None:
         ("git grep -n foo", True),
         ("git -C repo grep foo", True),
         ("ag foo", True),
+        ("ast-grep run -l py -p 'foo($$$A)' src", True),
         ("cat campaign.md", False),
         ("python3 crm.py campaign show 4", False),
         ("echo grep", False),

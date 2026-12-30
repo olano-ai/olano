@@ -118,7 +118,7 @@ ones that act on held work (`approvals_approve`, `approvals_reject`,
 agent, an outside caller or a non-admin member asking for them is refused.
 
 **The knowledge-base tools are not in that set.** `kb_search`, `kb_list`,
-`kb_add_file`, `kb_add_url`, `kb_create_store`, `kb_sync`, `kb_delete` and
+`kb_add_file`, `kb_add_url`, `kb_add_site`, `kb_create_store`, `kb_sync`, `kb_delete` and
 `kb_remove_file` bind only when `tools` names them. An agent without them cannot
 search your documents, and the dashboard's Knowledge tab cannot route through
 it. Add them to any agent you want answering from the document library.

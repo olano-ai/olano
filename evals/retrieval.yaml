@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+#
+# Retrieval quality, no language model and no key: does the index an agent
+# searches return the right document for a question worded differently from it?
+# The same embedding model, splitter and store a deployment uses. Deterministic,
+# so it runs on pull requests and a failure is a change in the code or a
+# dependency, never luck.
+description: Knowledge base retrieval
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: file://olano_provider.py:search_knowledge
+    label: olano-retrieval
+
+tests:
+  - description: refund of a yearly subscription
+    vars: { question: "Can I get my money back on a yearly subscription?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: refunds.md } }
+      - { type: contains, value: 37 days }
+  - description: how long a refund takes
+    vars: { question: "When will the returned money show up on my card?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: refunds.md } }
+  - description: delivery to Britain
+    vars: { question: "How long does a parcel to England take?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: shipping.md } }
+      - { type: contains, value: 5 to 7 }
+  - description: broken unit
+    vars: { question: "My pump broke after two years, will you replace it for nothing?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: warranty.md } }
+      - { type: contains, value: 26 month }
+  - description: locked out
+    vars: { question: "I typed my password wrong too many times, what now?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: security.md } }
+      - { type: contains, value: 20 minutes }
+  - description: restaurant bill on a trip
+    vars: { question: "How much can I spend on dinner on a business trip?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: expenses.md } }
+      - { type: contains, value: 45 euros }
+  - description: weekend contact
+    vars: { question: "Can I reach someone at the weekend?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: support-hours.md } }
+  - description: plan for several locations
+    vars: { question: "Which subscription fits a company with three locations?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: plans.md } }
+      - { type: contains, value: up to 4 sites }
+  - description: bringing old data
+    vars: { question: "Can you load our existing service history from Excel?" }
+    assert:
+      - { type: python, value: file://checks.py:retrieved, config: { source: onboarding.md } }

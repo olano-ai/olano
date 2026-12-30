@@ -450,6 +450,7 @@ NAME_INDEX: dict[str, str] = {
     "jira_list_issues": "olano.tools.jira_tools",
     "jira_update_status": "olano.tools.jira_tools",
     "kb_add_file": "olano.tools.knowledge_tools",
+    "kb_add_site": "olano.tools.knowledge_tools",
     "kb_add_url": "olano.tools.knowledge_tools",
     "kb_create_store": "olano.tools.knowledge_tools",
     "kb_delete": "olano.tools.knowledge_tools",

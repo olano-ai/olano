@@ -1,4 +1,4 @@
-.PHONY: help install dev lint format typecheck test test-cov test-fast clean build publish pre-commit doctor sandbox-image postgres-up postgres-down audit
+.PHONY: help install dev lint format typecheck test test-cov test-fast clean build publish pre-commit doctor sandbox-image evals postgres-up postgres-down audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -60,6 +60,11 @@ test-sandbox: ## Run live sandbox tests against a real container (needs Docker +
 	docker pull ghcr.io/olano-ai/olano-sandbox:latest
 	docker tag ghcr.io/olano-ai/olano-sandbox:latest olano-sandbox:latest
 	uv run pytest tests/integration -q
+
+evals: ## Score a real agent on a real model (needs Node + OPENAI_API_KEY, costs a few cents)
+	npm ci --ignore-scripts --no-audit --no-fund --prefix evals
+	uv run python evals/run.py retrieval
+	uv run python evals/run.py agent
 
 # ── Build & Release ──────────────────────────────────────────────────────────
 

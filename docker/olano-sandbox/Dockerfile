@@ -202,6 +202,18 @@ RUN pip install --break-system-packages --no-cache-dir uv \
     && npm cache clean --force \
     && rm -rf /root/.npm
 
+# `ast-grep`: code search and rewrite on the syntax tree, for the questions
+# ripgrep answers badly (a call spread over four lines, a name that also appears
+# in comments and strings) and `ast-grep outline`, a file's symbols with line
+# numbers. One static binary with its grammars inside: 54 MB unpacked, about
+# 9 MB to pull. The `codebase-inspection` skill teaches it. Pinned, because the
+# skill quotes its flags and its output. The wheel's second binary, `sg`, is a
+# short alias that would hide the `sg` (setgid newgrp) Debian already ships.
+ARG AST_GREP_VERSION=0.51.4
+RUN pip install --break-system-packages --no-cache-dir "ast-grep-cli==${AST_GREP_VERSION}" \
+    && rm /usr/local/bin/sg \
+    && ast-grep --version
+
 # gog (gogcli) — built in the stage above, dropped onto PATH here.
 COPY --from=gog-builder /out/gog /usr/local/bin/gog
 

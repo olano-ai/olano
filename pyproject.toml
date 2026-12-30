@@ -147,6 +147,8 @@ dependencies = [
     # Web tools (Phase 1)
     "tavily-python>=0.8.5",
     "firecrawl-py>=4.61.0",
+    # HTML parsing for the website crawler (olano/memory/site_crawl.py).
+    "beautifulsoup4>=4.12.0",
     # Pinned to the 1.56.x line: its bundled Chromium build (1194) matches the
     # browsers pre-baked into the managed/CI image, so the dashboard E2E suite
     # (tests/e2e, `make test-e2e`) runs without a network browser download.
