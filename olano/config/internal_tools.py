@@ -370,6 +370,10 @@ class InternalTool:
 _DOCUMENT_TOOL_DESCRIPTIONS: dict[str, str] = {
     "document_to_text": "Convert local documents (.pdf/.docx/.pptx/.xlsx/…) to plain text.",
     "pdf_to_text": "Extract the text of a local or downloaded PDF file.",
+    "data_query": (
+        "Answer questions about CSV, Excel, Parquet and JSON files with read-only SQL over "
+        "every row; can save the result for a chart."
+    ),
 }
 
 _CORTEX_TOOL_DESCRIPTIONS: dict[str, str] = {

@@ -547,6 +547,7 @@ def test_customer_service_archetype_locks_down_sensitive_tools(home: Path, tmp_p
         "wait_n_seconds",
         "document_to_text",
         "pdf_to_text",
+        "data_query",
     } <= disabled
 
     # None of the disabled names survive the universal-defaults merge.

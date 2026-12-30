@@ -263,7 +263,7 @@ class TestSnapshotsAndCache:
             "`chats_find`, `chats_find_user`, "
             # No cortex_* item tools: the Cortex engine is off by default, and
             # they are bound only for an agent it is on for.
-            "`chats_list`, `document_to_text`, `execute`, `get_current_date`, "
+            "`chats_list`, `data_query`, `document_to_text`, `execute`, `get_current_date`, "
             "`get_current_time`, "
             "`heartbeat_add`, `heartbeat_configure`, `heartbeat_install_from_skill`, "
             "`heartbeat_list`, `heartbeat_remove`, `heartbeat_status`, `heartbeat_update`, "
@@ -336,6 +336,8 @@ class TestSnapshotsAndCache:
             "directly on the workspace path, then summarize from the extracted text. "
             "For PDFs, `pdf_to_text` is also available as a focused shortcut. Do not "
             "use web scraping tools for `file://` URLs.\n"
+            "- For totals, counts, rankings, joins or trends over a CSV, Excel, Parquet or "
+            "JSON file, use `data_query` (SQL over every row); never add up rows yourself.\n"
             "- Use the `task` tool only for genuinely large independent work; do not "
             "delegate simple local file reads, PDF extraction, or one-file summaries.\n"
             "- Do not probe `/`, `/home`, or other host roots unless the user gave you "
@@ -404,6 +406,7 @@ class TestSnapshotsAndCache:
             "- `chats_find_user`\n"
             "- `chats_list`\n"
             "- `cortex_guidance_save`\n"
+            "- `data_query`\n"
             "- `document_to_text`\n"
             "- `get_current_date`\n"
             "- `get_current_time`\n"

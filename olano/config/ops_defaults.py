@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 BUILTIN_DOCUMENT_TOOL_NAMES: list[str] = [
     "document_to_text",  # Convert common local documents (.pdf/.docx/.pptx/.xlsx/etc.) to text
     "pdf_to_text",  # Extract text from local or downloaded PDFs
+    "data_query",  # Read-only SQL over CSV/Excel/Parquet/JSON files (DuckDB)
 ]
 
 UNIVERSAL_AGENT_TOOL_NAMES: list[str] = [

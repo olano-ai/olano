@@ -1249,6 +1249,12 @@ class PromptAssembler:
             if "render_html_image" in self._visible_tool_names()
             else ""
         )
+        data_line = (
+            "- For totals, counts, rankings, joins or trends over a CSV, Excel, Parquet or "
+            "JSON file, use `data_query` (SQL over every row); never add up rows yourself.\n"
+            if "data_query" in self._visible_tool_names()
+            else ""
+        )
         fleet_line = ""
         try:
             from olano.security.fleet_access import fleet_roots, prompt_lines
@@ -1269,6 +1275,7 @@ class PromptAssembler:
             "directly on the workspace path, then summarize from the extracted text. "
             "For PDFs, `pdf_to_text` is also available as a focused shortcut. Do not "
             "use web scraping tools for `file://` URLs.\n"
+            f"{data_line}"
             "- Use the `task` tool only for genuinely large independent work; do not "
             "delegate simple local file reads, PDF extraction, or one-file summaries.\n"
             "- Do not probe `/`, `/home`, or other host roots unless the user gave you "

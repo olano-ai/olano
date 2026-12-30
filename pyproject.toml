@@ -132,6 +132,9 @@ dependencies = [
     "python-docx>=1.1.0",
     "python-pptx>=1.0.0",
     "openpyxl>=3.1.0",
+    # SQL over CSV / Excel / Parquet / JSON files (olano/tools/data_tools.py). Never
+    # imported by the runtime: a short-lived child process loads it per query.
+    "duckdb>=2.0.1",
     # Channels
     "python-telegram-bot>=22.8",
     "discord.py>=2.3.0",

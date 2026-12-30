@@ -94,7 +94,7 @@ self-awareness (`whoami`), time (`get_current_time`), peer messaging
 (`talk_to_agent`), outbound
 notifications (`notification_send_text` / `_photo` / `_document`), chat
 directory lookups, the issue-tracker tools, web search and fetch, document
-readers, HTML rendering to PNG / PDF / SVG (`render_html_image` /
+readers, SQL over data files (`data_query`), HTML rendering to PNG / PDF / SVG (`render_html_image` /
 `render_html_pdf` / `render_html_svg` — how charts, slides and social graphics
 are made, see the `charts` skill), a recoverable trash can, and the
 operations tools: the scheduler (`scheduler_*`), heartbeat checks
@@ -139,6 +139,33 @@ the same. On an install with neither they appear once you set the matching
 provider key. `text_to_speech` is the one deliberate exception on every install: voice
 replies stay off until you pick a text-to-speech provider under Config →
 Speech (on a managed deployment choose *Olano* there to run it on credits).
+
+**Questions about spreadsheets and data files.** `data_query` lets an agent run
+SQL over data files in its workspace, so a total, a ranking, a month-by-month
+trend or a join between two uploads is computed from every row instead of being
+estimated from the first ones. It is on for every agent except the Customer
+Service archetype, needs no key and costs no extra credits; switch it off with
+`disabled_tools`.
+
+- **Files it reads:** CSV, TSV, JSON, JSON Lines (these also gzipped), Parquet,
+  and Excel `.xlsx` / `.xlsm`. Save an older `.xls` or an OpenDocument sheet as
+  `.xlsx` first. Up to 20 files and 500 MB per question, 50 MB for each Excel
+  file, and 90 seconds per query.
+- **It is read-only.** The query runs on a temporary copy, cannot reach any other
+  file or the internet, and never changes the file you uploaded. The agent can
+  save a result as a **new** `.csv` or `.json` file; an existing file is never
+  replaced.
+- **Charts:** a result saved with a name ending in `.chart.json` is a ready data
+  block for the `charts` skill, so the numbers on the chart are the numbers
+  from the query and are not typed again.
+- **Excel details:** each sheet becomes a table. Values stay as Excel stored them
+  (`00123` stays text). The agent is told when the column names were not on the
+  first row, when cells hold an Excel error, when formulas were saved without a
+  result (open and save the file in Excel to fix that), and which date order was
+  used for dates like 03/04/2026 in a CSV.
+
+Ask in plain words, for example "which five customers grew most between these
+two files, and chart it".
 
 **Rendering HTML to an image, a PDF or an SVG.** The `render` tools turn HTML
 and CSS into a PNG, a PDF or a vector SVG at exact pixel dimensions, using the

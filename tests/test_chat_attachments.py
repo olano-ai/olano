@@ -338,9 +338,15 @@ async def test_each_saved_file_names_the_tool_that_reads_it(tmp_path) -> None:
         ),
         _att(kind="document", name="schema.sql", mime="", data=b64(b"select 1;\n")),
         _att(kind="document", name="firmware.bin", mime="", data=b64(b"\x00\x01\x02")),
+        _att(kind="document", name="big.csv", mime="text/csv", data=b64(b"a,b\n1,2\n" * 9000)),
+        _att(kind="document", name="events.parquet", mime="", data=b64(b"PAR1\x00\x00PAR1")),
     ]
     msg, _ = await ingest_chat_media("", items, tmp_path)
     notes = msg.split("\n\n")
+    # A table also names the tool that reads all of it; Parquet has no other.
+    assert "read_file" in notes[4] and "use data_query" in notes[4]
+    assert "data_query" in notes[5] and "binary" not in notes[5]
+    assert all("data_query" not in n for n in notes[:4])
 
     assert notes[0].startswith("[Document attached: report.pdf") and "document_to_text" in notes[0]
     # Text of any extension, however long, is read with read_file, whole.
