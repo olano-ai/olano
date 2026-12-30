@@ -2223,6 +2223,43 @@
 indexed so agents can search them by meaning. Documents you drop into an agent's
 <code>knowledgebase/</code> folder are picked up automatically. Use this for manuals,
 policies, contracts and reference material you want agents to cite.</p>
+<table>
+<thead>
+<tr>
+<th>What you add</th>
+<th>What gets indexed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Text, Markdown, code, JSON, YAML, CSV, HTML</td>
+<td>The text itself</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>The text layer. A scanned PDF has none, so nothing is found in it: ask the agent to read it with OCR and save the text</td>
+</tr>
+<tr>
+<td>Word (<code>.docx</code>), PowerPoint (<code>.pptx</code>)</td>
+<td>Headings, tables, slide text, chart data and speaker notes</td>
+</tr>
+<tr>
+<td>Excel (<code>.xlsx</code>, <code>.xlsm</code>)</td>
+<td>Every sheet, in blocks that repeat the column names, up to 5,000 rows per sheet</td>
+</tr>
+<tr>
+<td>EPUB</td>
+<td>The chapters in reading order, with title and author</td>
+</tr>
+<tr>
+<td>Email (<code>.eml</code>, Outlook <code>.msg</code>)</td>
+<td>Sender, recipient, subject and body. Attached files are not opened: add them on their own</td>
+</tr>
+</tbody>
+</table>
+<p>Older and OpenDocument files (<code>.doc</code>, <code>.xls</code>, <code>.ppt</code>, <code>.odt</code>, <code>.ods</code>, <code>.odp</code>,
+<code>.rtf</code>) are not indexed. Save them as one of the formats above first, or ask an
+agent to convert them. Images, audio, video and archives are skipped.</p>
 <p>The page has no store of its own: it runs every search, listing and ingest
 through the knowledge-base tools of <strong>the selected agent</strong> — the agent picker in
 the page's top bar, the same selection the sidebar's agent list drives, so the
