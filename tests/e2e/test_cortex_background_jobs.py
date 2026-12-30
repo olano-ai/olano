@@ -80,6 +80,16 @@ def slow_promotion(monkeypatch, dashboard):
     cortex_jobs.REGISTRY.reset()
 
 
+def _wait_for_request(page, held: list) -> None:
+    """Wait until the routed request reached the test. The page shows its busy
+    state on the click itself, so on a slow runner it can be ahead of the route."""
+    for _ in range(100):
+        if held:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError("the page never sent the request")
+
+
 def _open_ideas(page) -> None:
     base = page.url.split("/overview")[0].rstrip("/")
     page.goto(base + "/cortex/merli/ideas", wait_until="domcontentloaded", timeout=20_000)
@@ -125,6 +135,7 @@ def test_a_card_action_answers_the_click_itself(page, dashboard, slow_promotion)
     assert card.get_attribute("aria-busy") == "true"
     assert card.get_by_role("button", name="Create project", exact=True).is_disabled()
 
+    _wait_for_request(page, held)
     held[0].fulfill(json={"ok": True, "item": {**item, "status": "discarded"}})
     page.unroute("**/api/cortex/items/*/discard")
     card.wait_for(state="detached", timeout=10_000)
@@ -170,6 +181,7 @@ def test_the_item_drawer_acts_like_the_card(page, dashboard, slow_promotion) -> 
     busy = drawer.get_by_role("button", name="Discarding…")
     busy.wait_for(state="visible", timeout=5_000)
     assert drawer.locator("[data-testid='cortex-drawer-promote']").is_disabled()
+    _wait_for_request(page, held)
     held[0].fulfill(json={"ok": True, "item": {**item, "status": "discarded"}})
     page.unroute("**/api/cortex/items/*/discard")
     drawer.wait_for(state="detached", timeout=10_000)
