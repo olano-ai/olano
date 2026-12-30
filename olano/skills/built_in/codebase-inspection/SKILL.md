@@ -89,12 +89,15 @@ add `--debug-query=ast` to see how it was parsed.
 3. **Read the preview.** Narrow the path or the pattern until every hunk is
    wanted. If the change was not asked for, or reaches more files than the
    person expects, show them the count and an example before going on.
+   To add an argument, put it before `$$$ARGS`, or after a first `$X`. Added at
+   the end, it breaks every call that has a trailing comma (`a, b,, new=1`).
 4. **Apply** the same command with `-U` added. Never use `-i`: it waits for a
    keyboard.
 5. **Finish by hand.** Rename the definition, imports, docs and strings
    (`rg old_name` lists what is left).
 6. **Check.** Run the project's formatter (a rewritten multi-line call loses its
-   line layout), then its tests, then read `git diff`.
+   line layout), which also catches a rewrite that no longer parses, then its
+   tests, then read `git diff`.
 
 For one or two places, `edit_file` is simpler.
 
