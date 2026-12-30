@@ -2078,6 +2078,7 @@ async def _build_mcp_tools(config: AgentConfig) -> tuple[list[Any], list[dict[st
             sanitize_mcp_tool_schemas,
             stdio_unavailable_reason,
         )
+        from olano.core.mcp_ui import tag_ui_tool
     except ImportError:
         print("Warning: langchain-mcp-adapters not installed; MCP tools skipped.")
         _MCP_SUMMARY[config.name] = summary
@@ -2250,6 +2251,9 @@ async def _build_mcp_tools(config: AgentConfig) -> tuple[list[Any], list[dict[st
                 meta = dict(getattr(t, "metadata", None) or {})
                 meta.update({"mcp_server_url": srv.url, "mcp_auth": auth_kind})
                 object.__setattr__(t, "metadata", meta)
+            # A tool that declares an MCP Apps screen carries the reference on
+            # its results; the row lists what the chat may fetch.
+            ui_uris = {uri for t in kept if (uri := tag_ui_tool(t, srv.url))}
             row = _row(
                 srv,
                 ok=True,
@@ -2272,6 +2276,7 @@ async def _build_mcp_tools(config: AgentConfig) -> tuple[list[Any], list[dict[st
             row["tool_details"] = details
             row["tool_tokens"] = sum(d["tokens"] for d in details)
             row["disabled"] = disabled_rows
+            row["ui_resources"] = sorted(ui_uris)
             return kept, row
         except TimeoutError:
             hint = _stdio_remote_wrapper_hint(

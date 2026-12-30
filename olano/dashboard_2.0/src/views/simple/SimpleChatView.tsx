@@ -729,6 +729,7 @@ export function SimpleChatView({
             !!m.todos?.length ||
             !!m.approvals?.length ||
             connects.length > 0 ||
+            m.tools.some((c) => c.ui) ||
             (showTools && m.tools.some((c) => c.name)) ||
             (showSubs && m.subs.length > 0);
           if (m.role === "assistant" && !streamingThis && !hasVisible) return null;
@@ -790,6 +791,7 @@ export function SimpleChatView({
                       below as the only trace. */}
                   {!mine && (
                     <TurnBlocks
+                      agent={agent}
                       tools={m.tools}
                       segments={m.segments}
                       body={m.body}

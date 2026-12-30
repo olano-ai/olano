@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 
 from olano.runtime import api as _api
 from olano.runtime import auth as auth_layer
+from olano.runtime.agent_lifecycle import agent_unavailable_http_exc
 
 
 def register_mcp_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -> None:
@@ -307,6 +308,38 @@ def register_mcp_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) ->
         """Lightweight per-server health for the chat MCP indicator."""
         auth_layer.assert_agent_access(name)
         return await _mcp_health(name)
+
+    @app.get("/api/agents/{name}/mcp/ui-resource")
+    async def mcp_ui_resource(name: str, server: str, uri: str) -> dict[str, Any]:
+        """The HTML of an MCP Apps screen, fetched over MCP for the chat.
+
+        Only a screen one of the agent's connected tools declares can be read.
+        It is returned as JSON, never as a page: the dashboard puts it in a
+        sandboxed frame, and nothing here may render on this origin.
+        """
+        from olano.core.builder import get_mcp_summary
+        from olano.core.mcp_setup import build_connection_params
+        from olano.core.mcp_ui import UiResourceError, read_ui_resource
+
+        auth_layer.assert_agent_access(name)
+        runner = getattr(runtime, "_runners", {}).get(name)
+        if not runner:
+            raise agent_unavailable_http_exc(runtime, name)
+        config = runner.config
+        declared = any(
+            row.get("url") == server and uri in (row.get("ui_resources") or [])
+            for row in get_mcp_summary(config.name)
+        )
+        srv = next((s for s in config.mcp_servers if s.url == server and s.enabled), None)
+        if not declared or srv is None:
+            raise HTTPException(status_code=404, detail="No connected tool declares this screen")
+        params = build_connection_params(srv, config.credential_scope or config.name)
+        if params is None:
+            raise HTTPException(status_code=502, detail="The MCP server cannot be connected")
+        try:
+            return {"html": await read_ui_resource(params, uri)}
+        except UiResourceError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post("/api/agents/{name}/mcp/reload")
     async def reload_mcp(name: str) -> dict[str, Any]:

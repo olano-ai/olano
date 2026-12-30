@@ -573,6 +573,8 @@ def _stream_frame(kind: str, payload: Any, author: str) -> dict[str, Any] | None
         frame["text"] = payload
     elif isinstance(payload, dict):
         frame.update(payload)
+        # MCP Apps screens (core/mcp_ui.py) are drawn in the 1:1 chat only.
+        frame.pop("ui", None)
     else:  # pragma: no cover - the runner yields only str/dict payloads
         return None
     # Namespaces arrive as tuples, which json cannot serialize.

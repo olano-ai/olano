@@ -11,7 +11,7 @@
 // Everything here operates on a structural type, not on `Msg`, so a group's
 // live turn and a chat message can both be passed in.
 
-import type { MediaRef } from "../../core/types";
+import type { McpAppRef, MediaRef } from "../../core/types";
 
 /** One span of a reply, tagged with the tool call it resumed behind. */
 export type TurnSegment = { text: string; after: string | null };
@@ -39,6 +39,8 @@ export interface ToolCall {
   args: string;
   result?: string;
   hasResult: boolean;
+  /** The MCP Apps screen the result came with (live turns only). */
+  ui?: McpAppRef;
 }
 
 /** The parts of a message these helpers touch. */
@@ -139,7 +141,13 @@ export function upsertToolCall(tools: ToolCall[], id: string, name: string, args
   if (args) entry.args = args;
 }
 
-export function applyToolResult(tools: ToolCall[], id: string, name: string, content: string): void {
+export function applyToolResult(
+  tools: ToolCall[],
+  id: string,
+  name: string,
+  content: string,
+  ui?: McpAppRef,
+): void {
   let entry: ToolCall | undefined;
   if (id) entry = tools.find((c) => c.id === id);
   if (!entry) {
@@ -152,6 +160,7 @@ export function applyToolResult(tools: ToolCall[], id: string, name: string, con
   }
   entry.result = content;
   entry.hasResult = true;
+  if (ui) entry.ui = ui;
   if (name && !entry.name) entry.name = name;
 }
 

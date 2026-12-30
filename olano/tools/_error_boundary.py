@@ -39,6 +39,8 @@ from typing import Any
 
 from langchain_core.tools import BaseTool, StructuredTool
 
+from olano.core.mcp_ui import ui_resource_uri
+
 logger = logging.getLogger(__name__)
 
 # Marker so a tool is never double-wrapped (idempotent, like the security wrap).
@@ -220,14 +222,33 @@ def guard_tool(tool: Any) -> Any:
             return _handle(exc2)
         return result if repaired is NOT_A_REFUSAL else repaired
 
+    # A tool with an MCP Apps screen carries the screen's reference on its
+    # artifact. Invoking with plain arguments returns only the text, so such a
+    # tool is invoked as a tool call and the artifact is passed on.
+    has_screen = (
+        getattr(tool, "response_format", "") == "content_and_artifact"
+        and ui_resource_uri(tool) is not None
+    )
+
     async def _async(**kwargs: Any) -> Any:
         from olano.tools._connector_auth import NOT_A_REFUSAL, repair_refusal_async
 
+        artifact: Any = None
+
         async def _again() -> Any:
-            return await tool.ainvoke(kwargs)
+            nonlocal artifact
+            if not has_screen:
+                return await tool.ainvoke(kwargs)
+            call = {"type": "tool_call", "id": name, "name": name, "args": kwargs}
+            message = await tool.ainvoke(call)
+            artifact = message.artifact
+            return message.content
+
+        def _reply(content: Any) -> Any:
+            return (content, artifact) if has_screen else content
 
         try:
-            result = await tool.ainvoke(kwargs)
+            result = await _again()
         except _CONTROL_FLOW:
             raise
         except Exception as exc:  # deliberate catch-all: this IS the boundary
@@ -236,15 +257,15 @@ def guard_tool(tool: Any) -> Any:
             except _CONTROL_FLOW:
                 raise
             except Exception as exc2:  # the retry failed some other way
-                return _handle(exc2)
-            return _handle(exc) if repaired is NOT_A_REFUSAL else repaired
+                return _reply(_handle(exc2))
+            return _reply(_handle(exc) if repaired is NOT_A_REFUSAL else repaired)
         try:
             repaired = await repair_refusal_async(name, metadata, result=result, retry=_again)
         except _CONTROL_FLOW:
             raise
         except Exception as exc2:
-            return _handle(exc2)
-        return result if repaired is NOT_A_REFUSAL else repaired
+            return _reply(_handle(exc2))
+        return _reply(result if repaired is NOT_A_REFUSAL else repaired)
 
     wrapped = StructuredTool.from_function(
         func=_sync,
@@ -253,6 +274,7 @@ def guard_tool(tool: Any) -> Any:
         description=getattr(tool, "description", "") or "",
         args_schema=getattr(tool, "args_schema", None),
         return_direct=getattr(tool, "return_direct", False),
+        response_format="content_and_artifact" if has_screen else "content",
     )
     # Preserve metadata (e.g. the untrusted/`trusted=false` marking on MCP tools).
     wrapped.metadata = dict(getattr(tool, "metadata", {}) or {})

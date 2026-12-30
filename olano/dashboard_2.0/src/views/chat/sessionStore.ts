@@ -794,7 +794,7 @@ function applyFrame(s: Session, f: ChatFrame, errorLabel: string): void {
           const todos = parseTodos(f.content || "");
           if (todos) m.todos = todos;
         } else {
-          applyToolResult(m.tools, f.id || "", f.name || "", f.content || "");
+          applyToolResult(m.tools, f.id || "", f.name || "", f.content || "", f.ui);
           mergeMedia(m, f.media);
         }
       }

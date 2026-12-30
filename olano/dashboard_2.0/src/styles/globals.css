@@ -3362,6 +3362,18 @@ select.input option {
   content: "— ";
   color: var(--text-4);
 }
+/* An MCP Apps screen: a server's own HTML in a sandboxed frame. */
+.mcp-app {
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+.mcp-app__frame {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
 /* "Connect to X" button card — rendered from a tool result carrying a sign-in
    link (MCP OAuth / magic link), replacing the raw URL wall of text. */
 .connect-card {

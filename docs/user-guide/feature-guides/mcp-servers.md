@@ -179,3 +179,37 @@ connect a server the first time; the tools reload on their own when you
 finish), or **Authorize** on the server's row in this tab, plus what else can
 reach the same service meanwhile. Reconnecting never needs a Disconnect
 first.
+
+## Screens from MCP servers (MCP Apps)
+
+Some MCP servers send a screen with a tool: a chart, a diagram or a form that
+draws the result, using the
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps) extension. When a
+server declares one, the chat draws it under the tool call. There is nothing to
+turn on: connect the server as usual and ask the agent to use the tool.
+
+The screen appears in one-to-one chats, at every detail level, with the server
+it came from written underneath. The agent reads the tool's text result as
+before and never sees the screen itself.
+
+**It is view-only.** The screen runs in a sandboxed frame with no network and no
+access to the dashboard, your sign-in or your data beyond that one call's
+arguments and result. Anything it asks Olano to do is refused: calling a tool,
+sending a message, opening a link, downloading a file or reading another
+resource. Buttons that rely on those will not work, and nor will a screen that
+loads scripts, fonts or images from the internet, even if it lists the domains
+it needs.
+
+**When you see no screen:**
+
+- You are in a group chat, or you reloaded the page. Screens are drawn in
+  one-to-one chats while the turn is in the page; they are not restored from the
+  thread history.
+- The result was large (over about 500,000 characters), so only the text is
+  shown.
+- The security scan would have changed the result, so the screen was dropped
+  rather than shown unchecked.
+
+If the chat says the screen could not be drawn, the server did not send it, took
+longer than 20 seconds, sent more than 8 MB, or did not send an MCP Apps screen.
+The tool's text result is unaffected.

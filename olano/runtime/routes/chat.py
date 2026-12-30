@@ -126,7 +126,8 @@ def register_chat_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
             {"type": "steer",          "id": str, "text": str, "sender": str}  # a mid-turn message the model just read (POST /api/chat/steer)
             {"type": "subagent_text",  "text": str, "namespace": [...]}    # subagent output
             {"type": "tool_call",      "id": str, "name": str, "args": str}
-            {"type": "tool_result",    "id": str, "name": str, "content": str}
+            {"type": "tool_result",    "id": str, "name": str, "content": str,
+                                       "ui": {"server": str, "uri": str, "result": {...}}?}  # an MCP Apps screen (core/mcp_ui.py)
             {"type": "status",         "kind": str, "message": str}
             {"type": "usage",          "input_tokens": int, "output_tokens": int, "context_tokens": int, "usd": float,
                                        "credits": float, "model_calls": int, ...}   # credits: Olano-managed turns only (gateway charge)

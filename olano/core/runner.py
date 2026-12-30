@@ -33,6 +33,7 @@ from olano.core.actionable_errors import (
     classify_exception,
 )
 from olano.core.checkpoints import scope_thread
+from olano.core.mcp_ui import ui_event_payload
 from olano.core.stream_isolation import detached_runnable_config, has_nostream_tag
 from olano.core.thread_labels import channel_for_request
 from olano.core.tool_failures import (
@@ -3001,7 +3002,7 @@ class AgentRunner:
             ("text",          str)
             ("subagent_text", {"text": str, "namespace": tuple, "agents": list[str]?})
             ("tool_call",     {"id": str, "name": str, "args": str})
-            ("tool_result",   {"id": str, "name": str, "content": str})
+            ("tool_result",   {"id": str, "name": str, "content": str, "ui": dict?})
             ("approval",      {"actions": list[dict]})
             ("status",        {"kind": str, "message": str})
             ("usage",         {"input_tokens": int, "output_tokens": int, "context_tokens": int,
@@ -3648,6 +3649,7 @@ class AgentRunner:
                         args_str = ""
                         status = getattr(msg, "status", None)
                         content = self._extract_content(msg) or str(getattr(msg, "content", ""))
+                        unscreened = content
                         content = _scan_web_tool_result(name, content, self.config)
                         if self._mw_hooks and not self._mw_hooks.is_empty():
                             from olano.core.middleware_loader import run_tool_result_hooks
@@ -3747,7 +3749,15 @@ class AgentRunner:
                                     name=tc_name,
                                     content=args_str,
                                 )
-                        yield ("tool_result", {"id": tid, "name": name, "content": content})
+                        result_event = {"id": tid, "name": name, "content": content}
+                        # The MCP Apps screen this result came with, if any. A
+                        # scan or hook that rewrote the text did not see the
+                        # screen's copy, so the screen is dropped with it.
+                        if content == unscreened:
+                            ui = ui_event_payload(getattr(msg, "artifact", None))
+                            if ui:
+                                result_event["ui"] = ui
+                        yield ("tool_result", result_event)
                         _note_tool(tid)
                         self._append_tool_session(
                             thread_id,

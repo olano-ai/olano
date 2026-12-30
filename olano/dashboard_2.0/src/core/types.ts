@@ -178,6 +178,17 @@ export interface MediaRef {
   mentions?: string[];
 }
 
+// An MCP Apps screen that came with a tool result (olano/core/mcp_ui.py): the
+// server and `ui://` resource to fetch it from, and the result it draws.
+export interface McpAppRef {
+  server: string;
+  uri: string;
+  result: {
+    content: { type: "text"; text: string }[];
+    structuredContent?: Record<string, unknown>;
+  };
+}
+
 // Every frame carries `seq`, monotonic from 1 within its run. It is the cursor
 // a reconnecting client attaches with (`GET /api/chat/attach`), which is what
 // makes "rejoin the turn I missed" exact rather than approximate.
@@ -194,7 +205,14 @@ export type ChatFrame = { seq?: number } & (
   | { type: "steer"; id: string; text: string; sender?: string }
   | { type: "subagent_text"; text: string; namespace?: string[]; agents?: string[] }
   | { type: "tool_call"; id: string; name: string; args: string }
-  | { type: "tool_result"; id: string; name: string; content: string; media?: MediaRef[] }
+  | {
+      type: "tool_result";
+      id: string;
+      name: string;
+      content: string;
+      media?: MediaRef[];
+      ui?: McpAppRef;
+    }
   // Files the assistant's own text named, resolved server-side once the text
   // is final — arrives once per turn, before `done`.
   | { type: "media"; role: "assistant"; items: MediaRef[] }

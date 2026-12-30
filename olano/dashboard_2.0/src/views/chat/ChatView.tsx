@@ -37,6 +37,7 @@ import { AgentMedia, MessageAttachments, StagedAttachments } from "./AttachmentV
 import { TodoList } from "./TodoList";
 import { fileIndexFor } from "./fileLinks";
 import { buildTurnBlocks } from "./buildTurnBlocks";
+import { McpAppViews } from "./McpAppView";
 import { QueuedChip } from "./QueuedChip";
 import { ingestFile, type Attachment } from "./attachments";
 import { getPrefs, nextDetail, nextMode, savePrefs, type ChatDetail, type ChatMode, type ChatPrefs } from "./prefs";
@@ -2562,6 +2563,7 @@ export function ChatView() {
                 (showSubs && m.subs.length > 0) ||
                 !!m.media?.length ||
                 connects.length > 0 ||
+                m.tools.some((c) => c.ui) ||
                 hasBlocks;
               if (m.role === "assistant" && !streamingThis && !hasVisible) {
                 return null;
@@ -2629,9 +2631,9 @@ export function ChatView() {
                           />
                         </div>
                       ) : (
-                        showTools && (
-                          <Fragment key={`tools-${bi}`}>
-                            {block.tools
+                        <Fragment key={`tools-${bi}`}>
+                          {showTools &&
+                            block.tools
                               .filter((c) => c.name)
                               .map((c) =>
                                 verboseTools ? (
@@ -2663,8 +2665,10 @@ export function ChatView() {
                                   })()
                                 ),
                               )}
-                          </Fragment>
-                        )
+                          {/* A screen is what the call was for, not tool
+                              noise: drawn at every detail level. */}
+                          {current?.name && <McpAppViews agent={current.name} tools={block.tools} />}
+                        </Fragment>
                       ),
                     )}
 

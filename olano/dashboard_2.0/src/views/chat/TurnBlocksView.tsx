@@ -14,6 +14,7 @@ import { Fragment, type ReactNode } from "react";
 import type { MediaRef } from "../../core/types";
 import { Markdown } from "../../ui/Markdown";
 import { fileIndexFor } from "./fileLinks";
+import { McpAppViews } from "./McpAppView";
 import { buildTurnBlocks, type PlacedApproval } from "./buildTurnBlocks";
 import type { ToolCall, TurnSegment } from "./turnText";
 
@@ -23,6 +24,7 @@ export function TurnBlocks({
   body,
   media,
   renderTools,
+  agent,
   approvals,
   renderApproval,
   onNavigate,
@@ -35,6 +37,8 @@ export function TurnBlocks({
   media?: MediaRef[];
   /** How this shell draws a run of tool calls. `null` hides them (Quiet). */
   renderTools: (tools: ToolCall[]) => ReactNode;
+  /** Whose turn it is; draws the MCP Apps screens its tool results came with. */
+  agent?: string;
   /** The turn's approval cards, drawn where each one arrived in the turn. */
   approvals?: readonly PlacedApproval[];
   /** How this shell draws approval card `index` of `approvals`. */
@@ -61,7 +65,10 @@ export function TurnBlocks({
             />
           </div>
         ) : (
-          <Fragment key={`tools-${i}`}>{renderTools(block.tools)}</Fragment>
+          <Fragment key={`tools-${i}`}>
+            {renderTools(block.tools)}
+            {agent && <McpAppViews agent={agent} tools={block.tools} />}
+          </Fragment>
         ),
       )}
     </>
