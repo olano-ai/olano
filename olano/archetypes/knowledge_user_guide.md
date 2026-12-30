@@ -4093,7 +4093,7 @@ Two identical blocks, `speech.stt` (speech to text) and `speech.tts`
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `provider` | `"disabled"` \| `"olano"` \| `"openai"` \| `"groq"` \| `"qwen"` \| `"custom"` | `"disabled"` | |
-| `model` | string | `""` | |
+| `model` | string | `""` | Empty uses the provider's default. |
 | `url` | string | `""` | For `provider: custom`. |
 | `api_key_name` | string | `""` | Which vault entry holds the key. |
 | `voice` | string | `""` | TTS only. |
@@ -4104,6 +4104,20 @@ resolves to `olano` — voice notes transcribe on credits with no setup. An
 explicit `disabled` always wins. `tts` never turns itself on: voice replies
 stay off on every install until you pick a provider here or in Config →
 Speech (on a managed deployment, picking `olano` runs them on credits).
+
+With `provider: openai`, voice replies use `gpt-realtime-2.1-mini` (about
+$0.024 per minute of speech, OpenAI's price on 30 December 2026) and
+transcription uses `gpt-transcribe` ($0.0045 per minute). OpenAI shuts down its
+older speech models (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`) on 6 January 2027
+and its older transcription models (`whisper-1`, `gpt-4o-transcribe`,
+`gpt-4o-mini-transcribe`) on 26 February 2027. You do not have to edit a saved
+setting that names one of them: it uses the current model instead. The voices
+`nova`, `onyx` and `fable` went away with the old models, so a setting that
+names one speaks in the closest current voice (`marin`, `cedar`, `ballad`).
+
+The OpenAI voice model is a conversational one, so Olano compares what it said
+with the text. If it said something else twice in a row, no audio is sent and
+the reply stays as text.
 
 When an agent makes a voice clip itself (the `text_to_speech` tool), the file
 is saved in that agent's workspace: a new file in `audio/` each time, or the
