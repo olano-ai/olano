@@ -76,7 +76,7 @@ SEARCH_HINT = (
 _SHELL_ARTIFACT_SAFE_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 
 # Programs whose output lines are `path:line:text` matches.
-_SEARCH_PROGRAMS = frozenset({"rg", "grep", "egrep", "fgrep", "ag", "ack", "ack-grep"})
+_SEARCH_PROGRAMS = frozenset({"rg", "grep", "egrep", "fgrep", "ag", "ack", "ack-grep", "ast-grep"})
 # Shell operators that start a new simple command.
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "(", ")"})
 _ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -247,7 +247,7 @@ def _shell_preview_block(
 def is_search_command(command: str) -> bool:
     """True when any simple command in ``command`` runs a text search.
 
-    ``rg``/``grep``/``ag``/``ack`` and ``git grep``, also behind env
+    ``rg``/``grep``/``ag``/``ack``/``ast-grep`` and ``git grep``, also behind env
     assignments, ``sudo``/``env``/``timeout``-style prefixes, a path
     (``/usr/bin/rg``) or a pipe. Unparseable shell is not a search.
     """
