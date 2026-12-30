@@ -1,0 +1,14 @@
+[
+  {"id": "dawn-lake", "name": "Dawn on Heron Lake", "about": "Flat water and early light. Good for a first trip.", "price": 48, "offer": {"percent": 10}},
+  {"id": "reed-maze", "name": "The Reed Maze", "about": "Narrow channels with a guide who knows the way out.", "price": 55, "offer": {"percent": 0}},
+  {"id": "otter-run", "name": "Otter Run", "about": "Two hours downstream, with a van back to the dock.", "price": 62, "offer": {"percent": 0}},
+  {"id": "lunch-island", "name": "Lunch Island", "about": "Paddle out, eat well, paddle back.", "price": 74, "offer": {"percent": 15}},
+  {"id": "full-moon", "name": "Full Moon Paddle", "about": "A quiet evening trip with lamps on every boat.", "price": 66, "offer": {"percent": 0}},
+  {"id": "family-bay", "name": "Family Bay", "about": "Double kayaks, shallow water, children from six.", "price": 40, "offer": {"percent": 0}},
+  {"id": "long-loop", "name": "The Long Loop", "about": "A full day and 18 kilometres. Bring gloves.", "price": 95, "offer": {"percent": 0}},
+  {"id": "birding", "name": "Birding by Kayak", "about": "Slow paddling with binoculars and a checklist.", "price": 58, "offer": null},
+  {"id": "sea-caves", "name": "Sea Caves", "about": "Calm days only. Helmets are included.", "price": 110, "offer": {"percent": 0}},
+  {"id": "rolling", "name": "Learn to Roll", "about": "One coach for three people, in warm water.", "price": 85, "offer": {"percent": 20}},
+  {"id": "sunset", "name": "Sunset Crossing", "about": "Across the lake and back before dark.", "price": 52, "offer": {"percent": 0}},
+  {"id": "camp-out", "name": "Overnight Camp", "about": "Two days, one night, and dinner on the beach.", "price": 180, "offer": {"percent": 0}}
+]

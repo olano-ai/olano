@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #17303a; background: #f6f4ee; }
+header { display: flex; justify-content: space-between; padding: 16px 32px; background: #fff; }
+#hero img { display: block; width: 100%; height: 420px; object-fit: cover; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 32px 48px; }
+h1 { margin: 0; }
+#trips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+article { display: flex; flex-direction: column; padding: 16px; background: #fff; border-radius: 10px; }
+article h2 { margin: 0; font-size: 18px; }
+article p { margin: 8px 0; }
+.price { margin-top: auto; font-weight: 700; }
+.price s { font-weight: 400; color: #6b7c82; }
+button { padding: 8px; border: 0; border-radius: 6px; background: #0b6e75; color: #fff; font: inherit; }
