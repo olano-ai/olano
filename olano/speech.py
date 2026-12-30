@@ -13,7 +13,7 @@ audio leaves the box until an operator opts in. Supported providers:
 
 ======== ==================================================================
 disabled default — callers get :class:`SpeechDisabledError`
-openai   api.openai.com (STT ``gpt-4o-mini-transcribe``, TTS ``gpt-4o-mini-tts``)
+openai   api.openai.com (STT ``gpt-transcribe``, TTS ``gpt-realtime-2.1-mini``)
 groq     api.groq.com  (STT ``whisper-large-v3-turbo`` ~9× cheaper; TTS ``playai-tts``)
 qwen     **TTS only** — Alibaba DashScope Qwen-TTS (``qwen3-tts-flash`` by
          default, ``DASHSCOPE_API_KEY``, voice ``Cherry``). #1 on the
@@ -25,7 +25,9 @@ custom   any OpenAI-compatible server — self-hosted Speaches / faster-whisper
 Every provider except ``qwen`` speaks the OpenAI audio API shape
 (``/v1/audio/transcriptions`` multipart, ``/v1/audio/speech`` JSON), which every
 mainstream engine exposes natively or via a shim — that's the portability seam.
-DashScope's Qwen-TTS is the exception: it nests ``input.{text,voice}`` and
+OpenAI's own TTS is one exception: the models behind ``/v1/audio/speech`` shut
+down on 2027-01-06 and their replacement speaks the Realtime API, which
+:mod:`olano.speech_realtime` handles. The other is DashScope's Qwen-TTS: it nests ``input.{text,voice}`` and
 returns an audio *URL* rather than raw bytes, so :func:`synthesize_speech`
 handles that shape internally (there is no Qwen STT here — selecting ``qwen``
 for STT raises :class:`SpeechNotConfiguredError`). API keys resolve per-agent
@@ -46,6 +48,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # httpx stays a call-time import at runtime
     import httpx
 
+from olano import speech_realtime
 from olano.config.system_settings import (
     SPEECH_PROVIDERS,
     SpeechServiceSettings,
@@ -54,6 +57,7 @@ from olano.config.system_settings import (
 from olano.config.system_settings import (
     TTS_AUDIO_FORMATS as TTS_AUDIO_FORMATS,  # re-exported: see the note below
 )
+from olano.speech_realtime import REALTIME_URL, REALTIME_VOICES
 from olano.tools._credentials import get_credential
 
 logger = logging.getLogger(__name__)
@@ -135,7 +139,7 @@ _STT_DEFAULTS: dict[str, tuple[str, str, str]] = {
     "olano": ("", "olano-stt", "OLANO_GATEWAY_KEY"),
     "openai": (
         "https://api.openai.com/v1/audio/transcriptions",
-        "gpt-4o-mini-transcribe",
+        "gpt-transcribe",
         "OPENAI_API_KEY",
     ),
     "groq": (
@@ -147,12 +151,7 @@ _STT_DEFAULTS: dict[str, tuple[str, str, str]] = {
 # provider → (endpoint, default model, default credential name, default voice)
 _TTS_DEFAULTS: dict[str, tuple[str, str, str, str]] = {
     "olano": ("", "olano-tts", "OLANO_GATEWAY_KEY", "nova"),
-    "openai": (
-        "https://api.openai.com/v1/audio/speech",
-        "gpt-4o-mini-tts",
-        "OPENAI_API_KEY",
-        "nova",
-    ),
+    "openai": (REALTIME_URL, "gpt-realtime-2.1-mini", "OPENAI_API_KEY", "marin"),
     "groq": (
         "https://api.groq.com/openai/v1/audio/speech",
         "playai-tts",
@@ -191,6 +190,17 @@ QWEN_TTS_VOICES = (
     "Kiki",
     "Eric",
 )
+# OpenAI models that are gone or going, with what replaces each on api.openai.com:
+# the speech models shut down on 2027-01-06, the transcription ones on 2027-02-26
+# (https://developers.openai.com/api/docs/deprecations). A config that pinned one
+# is resolved to the replacement, so an upgrade is all a deployment needs.
+_OPENAI_RETIRED_TTS = ("gpt-4o-mini-tts", "tts-1")
+_OPENAI_RETIRED_STT = ("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "whisper-1")
+# An `openai` endpoint override (an Azure gateway, a proxy) is not api.openai.com:
+# it keeps the models and the request shape it was set up with.
+_OPENAI_OVERRIDE_STT_MODEL = "gpt-4o-mini-transcribe"
+_OPENAI_OVERRIDE_TTS_MODEL = "gpt-4o-mini-tts"
+_OPENAI_OVERRIDE_TTS_VOICE = "nova"
 # Fallback model names for `custom` endpoints: the lowest-common-denominator
 # names that self-hosted OpenAI-compatible servers accept out of the box.
 _CUSTOM_STT_MODEL = "whisper-1"
@@ -214,33 +224,19 @@ _TTS_MAX_CHARS = 4096
 STT_MODEL_CATALOG: dict[str, tuple[str, ...]] = {
     # The one Olano STT group; what backs it is the gateway's routing decision.
     "olano": ("olano-stt",),
-    "openai": ("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "whisper-1"),
+    "openai": ("gpt-transcribe",),
     "groq": ("whisper-large-v3-turbo", "whisper-large-v3", "distil-whisper-large-v3-en"),
 }
 
 TTS_MODEL_CATALOG: dict[str, tuple[str, ...]] = {
     "olano": ("olano-tts",),
-    "openai": ("gpt-4o-mini-tts", "tts-1", "tts-1-hd"),
+    "openai": ("gpt-realtime-2.1-mini", "gpt-realtime-2.1"),
     "groq": ("playai-tts", "playai-tts-arabic"),
     # Non-realtime HTTP models only (the file-generating path). The realtime
     # `qwen-audio-3.0-tts-*` tiers are WebSocket-streaming and excluded here.
     "qwen": ("qwen3-tts-flash", "qwen-tts-latest", "qwen-tts"),
 }
 
-# OpenAI voices available on the default `gpt-4o-mini-tts` (superset of tts-1's).
-_OPENAI_TTS_VOICES = (
-    "alloy",
-    "ash",
-    "ballad",
-    "coral",
-    "echo",
-    "fable",
-    "nova",
-    "onyx",
-    "sage",
-    "shimmer",
-    "verse",
-)
 # Groq PlayAI ``playai-tts`` (English) voices.
 _GROQ_TTS_VOICES = (
     "Fritz-PlayAI",
@@ -268,7 +264,7 @@ _GROQ_TTS_VOICES = (
 _OLANO_TTS_VOICES = ("alloy", "echo", "fable", "nova", "onyx", "shimmer")
 TTS_VOICE_CATALOG: dict[str, tuple[str, ...]] = {
     "olano": _OLANO_TTS_VOICES,
-    "openai": _OPENAI_TTS_VOICES,
+    "openai": REALTIME_VOICES,
     "groq": _GROQ_TTS_VOICES,
     "qwen": QWEN_TTS_VOICES,
 }
@@ -306,6 +302,26 @@ def _effective_provider(kind: str, configured: str) -> str:
     if override:
         logger.warning("Ignoring unknown %s provider override: %r", kind, override)
     return configured
+
+
+def _resolve_openai(
+    kind: str, settings: SpeechServiceSettings, api_key: str, defaults: tuple[str, str, str]
+) -> ResolvedSpeech:
+    """The ``openai`` provider: current models, whatever the config still names."""
+    url, model, voice = defaults
+    configured = settings.model.strip()
+    override = settings.url.strip()
+    if override:
+        fallback = _OPENAI_OVERRIDE_STT_MODEL if kind == "stt" else _OPENAI_OVERRIDE_TTS_MODEL
+        voice = _OPENAI_OVERRIDE_TTS_VOICE if kind == "tts" else ""
+        url, model = override, configured or fallback
+    elif configured:
+        retired = _OPENAI_RETIRED_STT if kind == "stt" else _OPENAI_RETIRED_TTS
+        # Prefix match: dated snapshots and the ``-hd`` / ``-diarize`` variants
+        # shut down on the same day as the name they extend.
+        model = model if configured.startswith(retired) else configured
+    voice = settings.voice.strip() or voice
+    return ResolvedSpeech("openai", url, model, api_key, voice, _tts_format(kind, settings))
 
 
 def _tts_format(kind: str, settings: SpeechServiceSettings) -> str:
@@ -411,11 +427,12 @@ def _resolve(
             f"speech.{kind}.provider is '{provider}' but the credential "
             f"'{key_name}' is not set (config.env / vault / environment)."
         )
+    if provider == "openai":
+        return _resolve_openai(kind, settings, api_key, (url, default_model, default_voice))
     model = settings.model.strip() or default_model
     voice = settings.voice.strip() or default_voice
     # Built-in providers accept an optional endpoint override (e.g. point `qwen`
-    # at the Beijing `dashscope.aliyuncs.com` host, or `openai` at an Azure
-    # gateway); the model / voice / credential defaults still apply.
+    # at the Beijing `dashscope.aliyuncs.com` host); the model / voice / credential defaults still apply.
     url = settings.url.strip() or url
     return ResolvedSpeech(provider, url, model, api_key, voice, _tts_format(kind, settings))
 
@@ -594,6 +611,17 @@ def synthesize_speech(
 
     if resolved.provider == "qwen":
         audio = _synthesize_qwen(resolved, text, voice, headers)
+        _record_speech_service("tts", resolved.provider)
+        return _write_audio(out, audio)
+
+    if resolved.provider == "openai" and resolved.url == REALTIME_URL:
+        audio = speech_realtime.synthesize(
+            text[:_TTS_MAX_CHARS],
+            model=resolved.model,
+            voice=voice.strip() or resolved.voice,
+            api_key=resolved.api_key,
+            audio_format=requested,
+        )
         _record_speech_service("tts", resolved.provider)
         return _write_audio(out, audio)
 

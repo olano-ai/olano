@@ -1732,7 +1732,8 @@ class SpeechServiceSettings(BaseModel):
 
     ``provider`` picks the backend; the other fields refine it:
 
-    - ``model`` — override the provider's default model (e.g. pin ``whisper-1``).
+    - ``model`` — override the provider's default model (e.g. pin
+      ``whisper-large-v3``). Retired OpenAI names resolve to their replacement..
     - ``url`` — endpoint for ``provider: custom`` (any OpenAI-compatible
       ``/v1/audio/transcriptions`` / ``/v1/audio/speech`` server, e.g. a
       self-hosted Speaches/faster-whisper container).
