@@ -92,3 +92,13 @@ updates:
     groups:
       bridge-deps:
         patterns: ["*"]
+
+  # npm: the agent evals (promptfoo). Pre-1.0 and dev only, so monthly.
+  - package-ecosystem: "npm"
+    directory: "/evals"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      evals-deps:
+        patterns: ["*"]

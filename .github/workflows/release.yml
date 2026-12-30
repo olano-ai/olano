@@ -52,8 +52,23 @@ env:
   BROWSER_IMAGE: ghcr.io/olano-ai/olano-browser
 
 jobs:
+  # Does the agent still answer, use its tools and find its documents? Before
+  # `verify`, because a dispatched release creates its tag there and a version
+  # is released once: an eval that fails after it would burn the number. With
+  # no OPENAI_API_KEY secret the agent half warns and is skipped (evals.yml).
+  evals:
+    name: Agent evals
+    permissions:
+      contents: read
+    uses: ./.github/workflows/evals.yml
+    with:
+      allow_missing_key: true
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
   verify:
     name: Verify the tag
+    needs: evals
     runs-on: ubuntu-latest
     # Room for the gate to wait on checks that are still running (below).
     timeout-minutes: 80

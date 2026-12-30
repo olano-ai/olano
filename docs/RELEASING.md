@@ -43,6 +43,19 @@ refuse on the verdict they settled on. Dispatching the edge build with
 `force=true` skips the gate, wait included, for a commit you know is good;
 a release has no such switch.
 
+## The agent evals
+
+The release workflow first runs `evals/` (promptfoo) on the commit: a real
+agent on a real model, scored on its answers, its tool use and what it finds in
+its documents. A case that fails is run twice more and must pass both times, so
+one unlucky answer does not stop a release and a real regression does. It runs
+before the tag is created, so a failure does not use up the version number.
+
+The agent half needs the repository secret `OPENAI_API_KEY`. Without it the
+release carries on with a warning that the agent was not evaluated. To try a
+branch first: Actions tab, "Agent evals", "Run workflow". Adding a case and
+running locally: `evals/README.md`.
+
 ## Cutting a release
 
 1. **Choose the version.** Semantic versioning: a patch for fixes, a minor for

@@ -804,7 +804,13 @@ def make_rag_tools(rag: RAGMemory):
 
     @tool
     def rag_search(query: str, k: int = 5) -> str:
-        """Search vector memory (all collections) for semantically similar content."""
+        """Search the documents in your knowledge base, by meaning rather than exact words.
+
+        Covers every file added to the knowledge base (policies, manuals, price lists)
+        plus your indexed notes and memory. Search here first when a question could be
+        settled by a document you were given, before answering from general knowledge,
+        saying you do not know, or searching the web.
+        """
         results = rag.search_all(query, k=k)
         if not results:
             return "No relevant content found."
