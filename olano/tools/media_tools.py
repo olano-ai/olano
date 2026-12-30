@@ -619,7 +619,7 @@ def document_to_text(
     file_path: Annotated[
         str,
         "Local path to a document (.pdf, .docx, .pptx, .xlsx, .doc, .xls, .ppt, .odt, "
-        ".ods, .odp, .rtf, .html) or any text file (.txt, .md, .csv, .json, .yaml, code, logs)",
+        ".ods, .odp, .rtf, .html, .epub, .eml, .msg) or any text file (.txt, .md, .csv, .json, .yaml, code, logs)",
     ],
     max_chars: Annotated[
         int,
@@ -633,7 +633,7 @@ def document_to_text(
 
     Supports PDF (with OCR for scanned ones), Word, PowerPoint and Excel, their
     older and OpenDocument formats (.doc/.xls/.ppt/.odt/.ods/.odp/.rtf, converted
-    with LibreOffice), HTML, and any text file whatever its extension.
+    with LibreOffice), HTML, EPUB books, email (.eml, Outlook .msg), and any text file whatever its extension.
     """
     try:
         path = _resolve_local_path(file_path)
@@ -663,6 +663,12 @@ def document_to_text(
             return _limit_text(
                 _xlsx_to_text(path, max_sheets, max_rows_per_sheet), max_chars, path.name
             )
+
+        if suffix in (".epub", ".eml", ".msg"):
+            from olano.documents import document_text
+
+            text = document_text(path) or f"No text found in {path.name}."
+            return _limit_text(text, max_chars, path.name)
 
         target = _LIBREOFFICE_TARGETS.get(suffix)
         if target:

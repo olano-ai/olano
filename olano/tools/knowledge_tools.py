@@ -58,11 +58,9 @@ def kb_add_file(
     """
     Add a file to a knowledge base store.
 
-    Supported formats (no config needed):
-      Plain text, Markdown, code (.py/.js/.ts/…), JSON, YAML, CSV, HTML
-    Optional extras (install to enable):
-      PDF  → uv add pypdf
-      DOCX → uv add docx2txt
+    Supported formats: plain text, Markdown, code (.py/.js/.ts/…), JSON, YAML,
+    CSV, HTML, PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), EPUB, and
+    email (.eml, Outlook .msg). Convert .doc/.xls/.ppt/.odt files first.
 
     Files are hash-checked — unchanged files are skipped automatically.
     """
