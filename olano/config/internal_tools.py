@@ -368,7 +368,7 @@ class InternalTool:
 # keep keys in sync with ops_defaults (a new name there shows up here blank, and
 # the test suite flags catalog entries with no description).
 _DOCUMENT_TOOL_DESCRIPTIONS: dict[str, str] = {
-    "document_to_text": "Convert local documents (.pdf/.docx/.pptx/.xlsx/…) to plain text.",
+    "document_to_text": "Convert local documents (.pdf/.docx/.pptx/.xlsx/.epub/.eml/…) to plain text.",
     "pdf_to_text": "Extract the text of a local or downloaded PDF file.",
     "data_query": (
         "Answer questions about CSV, Excel, Parquet and JSON files with read-only SQL over "

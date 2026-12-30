@@ -75,9 +75,9 @@ VIDEO_EXTENSIONS = frozenset(
 INLINE_IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 #: Images a provider will not take inline (HEIC from an iPhone, BMP, TIFF).
 OTHER_IMAGE_EXTENSIONS = frozenset({".heic", ".heif", ".bmp", ".tif", ".tiff", ".ico"})
-#: Documents ``document_to_text`` converts. HTML is excluded: it is text, and
-#: agents read and edit their pages with ``read_file``.
-CONVERTED_DOCUMENT_EXTENSIONS = DOCUMENT_EXTENSIONS - {".html", ".htm"}
+#: Documents ``document_to_text`` converts. HTML and ``.eml`` are excluded:
+#: they are text, and agents read and edit their own with ``read_file``.
+CONVERTED_DOCUMENT_EXTENSIONS = DOCUMENT_EXTENSIONS - {".html", ".htm", ".eml"}
 
 #: Largest image ``read_file`` returns inline. Providers reject a single image
 #: of a few MB (Anthropic's limit is 5 MB), and base64 adds a third.

@@ -62,7 +62,17 @@ logger = logging.getLogger(__name__)
 DOC_INJECT_MAX_CHARS = 60_000
 # Binary document formats we extract text from. Plain-text formats (.txt/.md/
 # .csv/…) are already inlined by the platform adapters themselves.
-_DOC_EXTRACT_EXTENSIONS = {".pdf", ".docx", ".pptx", ".xlsx", ".html", ".htm"}
+_DOC_EXTRACT_EXTENSIONS = {
+    ".pdf",
+    ".docx",
+    ".pptx",
+    ".xlsx",
+    ".html",
+    ".htm",
+    ".epub",
+    ".eml",
+    ".msg",
+}
 # Skip audio-track transcription for videos larger than this (long videos =
 # slow ffmpeg + expensive STT); the saved-path note still tells the agent.
 VIDEO_TRANSCRIBE_MAX_BYTES = 64 * 1024 * 1024
@@ -528,6 +538,10 @@ def _document_text(
             from olano.tools.media_tools import _html_to_text
 
             text = _html_to_text(p)
+        elif ext in (".epub", ".eml", ".msg"):
+            from olano.documents import document_text
+
+            text = document_text(p)
         else:
             return None
     except Exception as exc:

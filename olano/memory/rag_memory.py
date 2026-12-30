@@ -21,8 +21,9 @@ Design decisions
   chunk_size=1500 chars (~300 tokens), overlap=200 chars.
 - Chroma: cosine distance (correct for normalized embeddings).
 - Hash index: persisted to <persist_dir>/hashes.json — skip unchanged files.
-- File loaders: format-aware with graceful fallbacks to plain text.
-  PDF needs pypdf, DOCX needs docx2txt — installed lazily, not required at boot.
+- File loaders: format-aware. Office, EPUB and email files go through
+  olano/documents.py; a binary file no loader reads is refused, never embedded
+  as raw bytes.
 - Search modes: 'similarity' (default) or 'mmr' (diverse results).
 """
 
@@ -123,15 +124,57 @@ _TEXT_LIKE = {
 }
 
 
+# Office formats with no in-process reader (`document_to_text` converts them with
+# LibreOffice in the agent's sandbox, which a background ingest does not have).
+_UNREADABLE_DOCUMENTS = {".doc", ".xls", ".ppt", ".odt", ".ods", ".odp", ".rtf"}
+
+# Bump when these formats' extraction changes: it is part of their hash, so the
+# next sync reads them again. Releases before this one embedded their raw bytes.
+_DOCUMENT_READER_VERSION = b"olano-documents-1"
+_VERSIONED_EXTENSIONS = _UNREADABLE_DOCUMENTS | {
+    ".docx",
+    ".pptx",
+    ".xlsx",
+    ".xlsm",
+    ".epub",
+    ".eml",
+    ".msg",
+}
+
+
 # ── File loading ──────────────────────────────────────────────────────────────
 
 
-def _load_documents(path: Path) -> list[Document]:
+def _load_documents(path: Path, chunk_size: int = CHUNK_SIZE) -> list[Document]:
     """
     Load a file and return a list of LangChain Documents.
-    Uses the best available loader for each format; falls back to plain text.
+    Uses the best available loader for each format; any other text file is read
+    as plain text. Raises ValueError for a file whose text cannot be extracted:
+    its bytes embedded as text would be searchable noise.
     """
+    from olano.documents import (
+        EMAIL_EXTENSIONS,
+        MARKITDOWN_EXTENSIONS,
+        WORKBOOK_EXTENSIONS,
+        document_text,
+        workbook_blocks,
+    )
+
     ext = path.suffix.lower()
+
+    # ── Office, EPUB, email ───────────────────────────────────────────────────
+    if ext in MARKITDOWN_EXTENSIONS | EMAIL_EXTENSIONS | WORKBOOK_EXTENSIONS:
+        try:
+            if ext in WORKBOOK_EXTENSIONS:
+                texts = workbook_blocks(path, chunk_size)
+            else:
+                texts = [document_text(path)]
+        except Exception as e:
+            raise ValueError(f"Cannot read {path.name}: {e}") from e
+        docs = [Document(page_content=t) for t in texts if t.strip()]
+        if not docs:
+            raise ValueError(f"No text found in {path.name}")
+        return docs
 
     # ── PDF ───────────────────────────────────────────────────────────────────
     if ext == ".pdf":
@@ -144,18 +187,6 @@ def _load_documents(path: Path) -> list[Document]:
             logger.debug("pypdf not installed, reading PDF as raw text")
         except Exception as e:
             logger.warning("PyPDFLoader failed for %s: %s", path.name, e)
-
-    # ── Word / DOCX ───────────────────────────────────────────────────────────
-    elif ext in (".docx", ".doc"):
-        try:
-            from langchain_community.document_loaders import Docx2txtLoader
-
-            loader = Docx2txtLoader(str(path))
-            return cast(list[Document], loader.load())
-        except ImportError:
-            logger.debug("docx2txt not installed, reading DOCX as raw text")
-        except Exception as e:
-            logger.warning("Docx2txtLoader failed for %s: %s", path.name, e)
 
     # ── HTML ──────────────────────────────────────────────────────────────────
     elif ext in (".html", ".htm"):
@@ -181,6 +212,18 @@ def _load_documents(path: Path) -> list[Document]:
 
     # ── Plain text / code (all other extensions) ──────────────────────────────
     try:
+        with path.open("rb") as fh:
+            head = fh.read(8192)
+    except OSError as e:
+        raise ValueError(f"Cannot read file {path}: {e}") from e
+    # A NUL byte means a binary format (or UTF-16, which reads as noise here
+    # too). Not the stricter `looks_like_text`: a Latin-1 file is still text.
+    if ext in _UNREADABLE_DOCUMENTS or head.startswith(b"%PDF-") or b"\x00" in head:
+        raise ValueError(
+            f"{path.name} is a format the knowledge base cannot read. Convert it to "
+            "PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) or text first."
+        )
+    try:
         text = path.read_text(encoding="utf-8", errors="replace")
         return [Document(page_content=text, metadata={"source": str(path)})]
     except Exception as e:
@@ -202,6 +245,8 @@ def _get_splitter(chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERL
 
 def _file_hash(path: Path) -> str:
     h = hashlib.md5(path.read_bytes(), usedforsecurity=False)
+    if path.suffix.lower() in _VERSIONED_EXTENSIONS:
+        h.update(_DOCUMENT_READER_VERSION)
     return h.hexdigest()
 
 
@@ -384,12 +429,9 @@ class RAGMemory:
         """
         Load a file, split into chunks, and embed into a collection.
 
-        Supported formats (with optional extras):
-          Plain text / code / markdown / JSON / YAML — always
-          PDF (.pdf)        — requires pypdf        (uv add pypdf)
-          Word  (.docx)     — requires docx2txt     (uv add docx2txt)
-          HTML  (.html)     — requires beautifulsoup4 (uv add beautifulsoup4)
-          CSV   (.csv)      — always (via langchain_community)
+        Supported formats: plain text, code, Markdown, JSON, YAML, CSV, HTML,
+        PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx, .xlsm), EPUB, and
+        email (.eml, .msg). Raises ValueError for a file it cannot read.
 
         Skips unchanged files (hash-checked, index persisted across restarts).
         Returns number of chunks indexed (0 = skipped).
@@ -406,7 +448,14 @@ class RAGMemory:
             logger.debug("RAG: unchanged, skipping %s", p.name)
             return 0
 
-        docs = _load_documents(p)
+        try:
+            docs = _load_documents(p, self.chunk_size)
+        except ValueError:
+            # Drop what an earlier version of the file (or of the reader) left
+            # behind, so the store never answers from a file it cannot read.
+            if source_id in self._hash_index:
+                self.delete_source(source_id, collection=col)
+            raise
         split = _get_splitter(self.chunk_size, self.chunk_overlap)
         chunks = split.split_documents(docs)
 
