@@ -136,7 +136,28 @@ BUNDLE_REQUIREMENTS: dict[str, Requirements] = {
         "guidance": "Run `playwright install chromium` once after installing the package.",
     },
     # ── Search & extraction ──
-    "knowledge": {"packages": ["chromadb", "tiktoken"]},
+    # Both optional: kb_add_url / kb_add_site have a built-in reader.
+    "knowledge": {
+        "env_vars": [
+            _ev(
+                "CRAWL4AI_URL",
+                optional=True,
+                doc_url="https://github.com/unclecode/crawl4ai",
+                guidance=(
+                    "Address of your own Crawl4AI server, e.g. http://crawler:11235. Adding "
+                    "web pages works without it; with it, pages are rendered in a real "
+                    "browser, so sites that need JavaScript can be read too."
+                ),
+            ),
+            _ev(
+                "CRAWL4AI_API_TOKEN",
+                optional=True,
+                doc_url="https://github.com/unclecode/crawl4ai",
+                guidance="The CRAWL4AI_API_TOKEN value your Crawl4AI server was started with.",
+            ),
+        ],
+        "packages": ["chromadb", "tiktoken"],
+    },
     # ── GitHub ──
     "github": {
         "env_vars": [
