@@ -3007,7 +3007,7 @@ never go in this file — they live in the vault.</p>
 <td><code>sandbox_tool_sets</code></td>
 <td>string[]</td>
 <td><code>[]</code></td>
-<td>Extra tool bundles to install into the sandbox your agents run commands in. Empty means none — agents still get the standard toolkit (git, Python, Node, jq, sqlite3, ripgrep, tmux, ffmpeg, pandoc, PDF tools, and the GitHub command-line tool <code>gh</code> — present but not signed in, see <a href="#sandbox-tool-bundles">Sandbox tool bundles</a>). Accepts <code>"chinese"</code> (Alibaba, Tencent, Qiniu and Baidu cloud + storage SDKs, WeChat official APIs, Bilibili, <code>yt-dlp</code>) and <code>"coding"</code> (the <code>claude</code> and <code>codex</code> coding-agent command-line tools, each needing its own sign-in). A bundle installs <strong>once</strong>, in the background, into a shared area every agent sees, and stays there across restarts — so it costs its download size on your disk (the <code>chinese</code> bundle is around 740 MB). Turning a bundle back off stops future installs but does not delete what it already installed. Edited in <code>config.yaml</code> directly — no dashboard form yet. See <a href="#sandbox-tool-bundles">Sandbox tool bundles</a>.</td>
+<td>Extra tool bundles to install into the sandbox your agents run commands in. Empty means none — agents still get the standard toolkit (git, Python, Node, jq, sqlite3, ripgrep, ast-grep, tmux, ffmpeg, pandoc, PDF tools, and the GitHub command-line tool <code>gh</code> — present but not signed in, see <a href="#sandbox-tool-bundles">Sandbox tool bundles</a>). Accepts <code>"chinese"</code> (Alibaba, Tencent, Qiniu and Baidu cloud + storage SDKs, WeChat official APIs, Bilibili, <code>yt-dlp</code>) and <code>"coding"</code> (the <code>claude</code> and <code>codex</code> coding-agent command-line tools, each needing its own sign-in). A bundle installs <strong>once</strong>, in the background, into a shared area every agent sees, and stays there across restarts — so it costs its download size on your disk (the <code>chinese</code> bundle is around 740 MB). Turning a bundle back off stops future installs but does not delete what it already installed. Edited in <code>config.yaml</code> directly — no dashboard form yet. See <a href="#sandbox-tool-bundles">Sandbox tool bundles</a>.</td>
 </tr>
 <tr>
 <td><code>sandbox</code></td>
@@ -3060,14 +3060,17 @@ to <code>sqlite</code> for a zero-configuration single-machine install.</p>
 <p>When an agent runs a shell command on a managed deployment, it runs inside an
 isolated sandbox rather than on the machine itself. That sandbox comes with a
 standard toolkit — git, Python and pip, Node and npm, <code>jq</code>, <code>sqlite3</code>,
-ripgrep, <code>tmux</code>, <code>ffmpeg</code>, <code>pandoc</code>, PDF tools, <code>zstd</code>, and the GitHub (<code>gh</code>)
+ripgrep, <code>ast-grep</code>, <code>tmux</code>, <code>ffmpeg</code>, <code>pandoc</code>, PDF tools, <code>zstd</code>, and the GitHub (<code>gh</code>)
 and Google (<code>gog</code>) command-line tools, present but not signed in (see below) —
 which covers most of what agents actually do. (<code>tmux</code> is there so a long job
 outlives the command that started it: an agent can start a build in a detached
 session and read its output back on a later turn, and you can do the same from
 the Terminal tab without a browser reconnect killing it. <code>zstd</code> is there so
 <code>tar --zstd</code> can unpack the <code>.tar.zst</code> archives many projects now ship
-releases as.) The everyday shell commands are there too: <code>zip</code> and <code>unzip</code>,
+releases as. <code>ast-grep</code> searches and rewrites code by its structure instead of
+its text, so an agent can find every call to a function, or rename it across a
+project, without touching comments or strings. It runs as a shell command, so
+an agent whose shell needs your approval asks before a rewrite too.) The everyday shell commands are there too: <code>zip</code> and <code>unzip</code>,
 <code>7z</code>, <code>.tar.xz</code> and <code>.tar.bz2</code> support, <code>file</code>, <code>less</code>, <code>tree</code>, <code>ps</code>, <code>top</code>,
 <code>htop</code>, <code>free</code>, <code>pkill</code>, <code>ip</code>, <code>ping</code>, <code>dig</code>, <code>nc</code>, <code>ssh</code>, <code>scp</code>, <code>rsync</code> and
 <code>make</code>. Both <code>python</code> and <code>python3</code> work, so a command copied from
