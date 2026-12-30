@@ -32,6 +32,7 @@ export interface BundledServer {
   runCommand?: string | null;
   exampleJson?: string | null;
   notes?: string | null;
+  tags?: string[];
   featured?: boolean;
 }
 
@@ -370,6 +371,23 @@ export const BUNDLED_SERVERS: BundledServer[] = [
     "homepageUrl": "https://learn.microsoft.com",
     "docsUrl": "https://learn.microsoft.com/training/support/mcp",
     "notes": "Public server — no authentication required."
+  },
+  {
+    "slug": "context7",
+    "name": "Context7",
+    "description": "Current, version-specific library docs: documentation and code examples for programming libraries and frameworks",
+    "kind": "preset",
+    "category": "Docs & Knowledge",
+    "transport": "http",
+    "url": "https://mcp.context7.com/mcp",
+    "logoUrl": "https://www.google.com/s2/favicons?domain=context7.com&sz=128",
+    "homepageUrl": "https://context7.com",
+    "docsUrl": "https://github.com/upstash/context7",
+    "notes": "By Upstash. Library documentation, with no account needed for public libraries; keyless use has a monthly allowance. For your own allowance, add https://mcp.context7.com/mcp/oauth as a custom server and choose OAuth, or add https://mcp.context7.com/mcp with the header Authorization: Bearer and your Context7 API key. The library names and questions the agent looks up are sent to Context7, so keep private code out of them.",
+    "tags": [
+      "documentation",
+      "no-login"
+    ]
   },
   {
     "slug": "supabase",
