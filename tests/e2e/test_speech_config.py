@@ -68,14 +68,14 @@ def test_changing_provider_resets_model_and_voice(page, dashboard) -> None:
     # Switch to OpenAI → both refinements reset to "" (Provider default), and the
     # qwen-only "Ethan" voice is gone from the options entirely.
     provider.select_option("openai")
-    o_model = speech.locator("select:has(option[value='gpt-4o-mini-tts'])").first
-    o_voice = speech.locator("select:has(option[value='nova'])").first
+    o_model = speech.locator("select:has(option[value='gpt-realtime-2.1-mini'])").first
+    o_voice = speech.locator("select:has(option[value='marin'])").first
     o_model.wait_for(state="visible", timeout=10_000)
     o_voice.wait_for(state="visible", timeout=10_000)
     assert o_model.input_value() == ""
     assert o_voice.input_value() == ""
     o_voices = set(_option_values(o_voice))
-    assert "nova" in o_voices and "Ethan" not in o_voices
+    assert "marin" in o_voices and "Ethan" not in o_voices
 
 
 def test_switching_to_custom_starts_blank(page, dashboard) -> None:
