@@ -8,7 +8,7 @@
 //                                                       on every cut and a small pop on every cue are mixed in,
 //                                                       both synthesised here and kept well under the voice
 //
-// 1. voice   one gpt-4o-mini-tts take of the whole script (audio/<id>/voice.mp3), transcribed once with
+// 1. voice   one gpt-realtime-2.1-mini take (../speak.mjs) of the whole script (audio/<id>/voice.mp3), transcribed once with
 //            whisper-1 for word timestamps (audio/<id>/words.json). Both are reused until the text or
 //            the style changes, so a rebuild needs no API key.
 // 2. timing  the transcription is aligned onto the script's own words (lib/voice.mjs); captions,

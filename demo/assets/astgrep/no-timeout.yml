@@ -1,0 +1,8 @@
+id: no-timeout
+language: Python
+message: requests.post without a timeout
+rule:
+  pattern: requests.post($URL, $$$REST)
+  not:
+    has: {kind: keyword_argument, regex: "^timeout=", stopBy: end}
+fix: requests.post($URL, timeout=10, $$$REST)

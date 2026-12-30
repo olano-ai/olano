@@ -45,7 +45,7 @@ DEMO=<demo> demo/clips.sh                    # one clip per chapter
 
 A take runs the page at 1/SLOW speed. Run takes **one at a time** (`pgrep -fc "[r]ecord.mjs"` must be
 0 or 1 before you start); parallel takes on one machine drop frames and clobber each other.
-Voice is `gpt-4o-mini-tts`, voice `marin`, a few cents per video. No music (the owner asked for
+Voice is `gpt-realtime-2.1-mini` (`demo/speak.mjs`; behind the proxy it needs `NODE_USE_ENV_PROXY=1`), voice `marin`, a few cents per video. No music (the owner asked for
 voice only); `MUSIC=1` exists but is off.
 
 ## The rules that make the videos honest (non-negotiable)

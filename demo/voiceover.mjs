@@ -5,9 +5,9 @@
 // One line per step of the flow (record.mjs marks), the last one over the end card.
 import fs from 'node:fs';
 import path from 'node:path';
+import { speak } from './speak.mjs';
 
-const KEY = process.env.OPENAI_API_KEY;
-if (!KEY) { console.error('OPENAI_API_KEY is not set'); process.exit(1); }
+if (!process.env.OPENAI_API_KEY) { console.error('OPENAI_API_KEY is not set'); process.exit(1); }
 const VOICE = process.env.VOICE || 'marin';
 const STYLE = `Voice: a calm, confident woman in her thirties narrating a short product film for a software platform.
 Tone: clear, friendly and matter-of-fact; quietly assured, never salesy or excited.
@@ -96,11 +96,6 @@ fs.mkdirSync(DIR, { recursive: true });
 const only = process.argv.slice(3).map(Number);
 for (const [i, input] of LINES[DEMO].entries()) {
   if (only.length && !only.includes(i)) continue;
-  const r = await fetch('https://api.openai.com/v1/audio/speech', {
-    method: 'POST', headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: VOICE, input, instructions: STYLE, response_format: 'mp3' }),
-  });
-  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()));
-  fs.writeFileSync(path.join(DIR, `vo${i}.mp3`), Buffer.from(await r.arrayBuffer()));
+  fs.writeFileSync(path.join(DIR, `vo${i}.mp3`), await speak(input, STYLE, VOICE));
   console.log(`vo${i}.mp3`, input);
 }

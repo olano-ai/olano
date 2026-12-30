@@ -13,7 +13,7 @@ about a minute with no API calls once its voice exists.
 The engine lives in this repo's `demo/reels/`.
 
 ```
-scripts/<id>.mjs ─► make.mjs ─► voice (gpt-4o-mini-tts) ─► words (whisper-1, aligned to the script)
+scripts/<id>.mjs ─► make.mjs ─► voice (gpt-realtime-2.1-mini) ─► words (whisper-1, aligned to the script)
                               ─► reel.html + components.js, window.seek(t) per frame, Playwright, 30 fps
                               ─► ffmpeg: pauses trimmed, -14 LUFS, sfx mixed ─► out/olano-reel-<id>.mp4
 ```
