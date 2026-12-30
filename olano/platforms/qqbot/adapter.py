@@ -1581,7 +1581,7 @@ class QQAdapter(BasePlatformAdapter):
                         "base_url": base_url,
                         "api_key": api_key,
                         "model": model
-                        or ("glm-asr" if provider in ("zai", "glm") else "whisper-1"),
+                        or ("glm-asr" if provider in ("zai", "glm") else "gpt-transcribe"),
                     }
 
         # 2. QQ-specific env vars (set by `olano setup gateway` / `olano platforms`)
