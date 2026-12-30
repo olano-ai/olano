@@ -5072,7 +5072,7 @@ wheels = [
 
 [[package]]
 name = "olano"
-version = "1.2.2"
+version = "1.2.3"
 source = { editable = "." }
 dependencies = [
     { name = "a2a-sdk" },
