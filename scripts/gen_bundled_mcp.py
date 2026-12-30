@@ -66,6 +66,7 @@ PINNED_SLUGS: tuple[str, ...] = (
     "deepwiki",
     "cloudflare-docs",
     "microsoft-learn",
+    "context7",
     "supabase",
     # examples — copy-paste starters, including local stdio servers
     "everything-stdio",
@@ -110,6 +111,7 @@ export interface BundledServer {
   runCommand?: string | null;
   exampleJson?: string | null;
   notes?: string | null;
+  tags?: string[];
   featured?: boolean;
 }
 
