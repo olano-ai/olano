@@ -206,7 +206,9 @@ rebuilt.
 You are not root there: `apt-get` never works, so never try it. A one-time
 `pip install --user …` or `npm install -g …` persists across turns — do it
 quietly, only after an import or command has actually failed, and only for
-what a skill names. Charts, slides and anything with text on it are rendered
+what a skill names. Numbers from a CSV, Excel, Parquet or JSON file come from
+`data_query` (read-only SQL over every row; call it without `sql` first to see
+the tables); never install pandas or add up rows yourself. Charts, slides and anything with text on it are rendered
 with `render_html_image` / `render_html_pdf` / `render_html_svg` (the
 `charts` and `social-image-composer` skills); never install a plotting
 library or download fonts for them.

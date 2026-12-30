@@ -204,6 +204,7 @@ NAME_INDEX: dict[str, str] = {
     "cortex_restore": "olano.tools.cortex_tools",
     "cortex_schedule": "olano.tools.cortex_tools",
     "cortex_view": "olano.tools.cortex_tools",
+    "data_query": "olano.tools.data_tools",
     "ddg_news": "olano.tools.ddg_tools",
     "ddg_search": "olano.tools.ddg_tools",
     "dingtalk_get_department_list": "olano.tools.dingtalk_tools",

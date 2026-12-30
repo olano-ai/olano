@@ -155,6 +155,8 @@ _TOOLKITS: dict[str, str] = {
     # to "image": a model paints the scene, this paints the text.
     "render": "olano.tools.render_tools",
     "media": "olano.tools.media_tools",
+    # Read-only SQL over data files in the workspace (DuckDB).
+    "data": "olano.tools.data_tools",
     "fileops": "olano.tools.fileops_tools",
     "workspace_files": "olano.tools.workspace_files_tools",
     "gcloud": "olano.tools.gcloud_tools",

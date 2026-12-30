@@ -54,6 +54,7 @@ def _wav(path: Path, seconds: float = 1.0) -> Path:
         ("clip.mp4", "video_to_text"),
         ("screen.mkv", "video_to_text"),
         ("report.pdf", "document_to_text"),
+        ("events.parquet", "data_query"),
         ("deck.pptx", "document_to_text"),
         ("letter.docx", "document_to_text"),
         ("photo.heic", "image_describe"),

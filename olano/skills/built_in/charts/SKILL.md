@@ -37,6 +37,10 @@ the skill was loaded). Claude Code users without the render tools open the HTML 
 table (at most ~25 rows; otherwise top-N plus an "Other" row) with the source, the
 as-of time and any data-quality notes — nulls become "Unspecified", "US" and "USA" are
 merged, partial periods are named. The table is the contract the chart must match.
+When the numbers come from a CSV, Excel, Parquet or JSON file and you have the
+`data_query` tool, aggregate there and pass `save_path="scratch/<name>.chart.json"`: that
+file is a recipe with `categories` and `series` filled in, so you add the title, type and
+story fields and never retype a number.
 
 **(b) Propose, then wait.** Offer one or two chart forms with a one-line reason each
 (see `references/choosing-a-form.md`) and name the destination, which fixes the preset

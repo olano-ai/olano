@@ -60,7 +60,8 @@ or WebP it can still look at directly, up to about 3.7 MB each; larger ones go
 through its vision tool.
 
 Because saved files are the real files, the agent works on every row and formula
-of a spreadsheet, not a summary. A saved file shows as a card in your message
+of a spreadsheet, not a summary. For totals, rankings and comparisons it queries
+CSV, Excel, Parquet and JSON files directly, without changing them. A saved file shows as a card in your message
 with **Download** and **Open in Files**. Team members with read-only access
 cannot save into the agent's workspace, so for them the text of a document or
 text file is read once and added to the message instead, and other types arrive

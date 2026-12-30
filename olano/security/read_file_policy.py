@@ -30,6 +30,7 @@ from pathlib import Path
 from olano.uploads import (
     ARCHIVE_EXTENSIONS,
     DOCUMENT_EXTENSIONS,
+    PARQUET_EXTENSIONS,
     TEXT_SNIFF_BYTES,
     human_size,
     looks_like_text,
@@ -111,6 +112,8 @@ def read_file_refusal(path: Path) -> str:
             f"read_file does not open {suffix} documents. Call "
             f'document_to_text(file_path="{path}") to read {name} as text.'
         )
+    if suffix in PARQUET_EXTENSIONS:
+        return f'{name} is a Parquet data file. Call data_query(files=["{path}"]) to read it.'
     if suffix in OTHER_IMAGE_EXTENSIONS:
         return (
             f"read_file cannot show a {suffix} image. Call "

@@ -50,7 +50,9 @@ from olano.platforms import inbound
 from olano.uploads import (
     KIND_LABEL,
     MEDIA_GUIDANCE_NOTE,
+    PARQUET_EXTENSIONS,
     UPLOADS_DIRNAME,
+    data_query_hint,
     file_category,
     human_size,
     sanitize_filename,
@@ -109,16 +111,25 @@ def _document_note(name: str, path: Path | str, mime: str, size: int, data: byte
     """
     where = f"saved to {path} ({mime or 'unknown type'}, {human_size(size)})"
     category = file_category(path, data[:8192])
+    hint = data_query_hint(path)
+    table = f" {hint[0].upper()}{hint[1:]}." if hint else ""
+    if Path(path).suffix.lower() in PARQUET_EXTENSIONS:
+        return (
+            f"[Data file attached: {name}, {where}. Its contents are NOT shown inline: read "
+            "it with data_query (leave sql empty first to see its columns).]"
+        )
     if category == "document":
         return (
             f"[Document attached: {name}, {where}. Its contents are NOT shown inline: "
             "to read it, call document_to_text with this path (it converts older Office "
-            "formats and runs OCR on scanned PDFs); use a document skill to edit it.]"
+            "formats and runs OCR on scanned PDFs); use a document skill to edit it."
+            f"{table}]"
         )
     if category == "text":
         return (
             f"[Attachment: {name}, {where}. It is a text file, NOT shown inline: read it "
-            "with read_file, paging through it with offset and limit if it is long.]"
+            "with read_file, paging through it with offset and limit if it is long."
+            f"{table}]"
         )
     if category == "archive":
         return (

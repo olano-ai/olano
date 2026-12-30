@@ -73,7 +73,7 @@
   //   Universal defaults that don't belong in a support conversation:
   //   wait_n_seconds exists for agent-to-agent polling, which this bot never
   //   does, and a paused turn reads as a dead bot to a customer;
-  //   document_to_text / pdf_to_text parse whatever file a stranger uploads —
+  //   document_to_text / pdf_to_text / data_query parse whatever file a stranger uploads —
   //   an untrusted-input surface with no purpose here, since the prompt already
   //   forbids turning customer documents into deliverables.
   "disabled_tools": [
@@ -105,7 +105,7 @@
     "cortex_list", "cortex_view", "cortex_add", "cortex_edit",
     "cortex_discard", "cortex_restore", "cortex_promote", "cortex_explore",
     // universal defaults with no place in a customer conversation
-    "wait_n_seconds", "document_to_text", "pdf_to_text",
+    "wait_n_seconds", "document_to_text", "pdf_to_text", "data_query",
     // HTML rendering (charts, slides, social graphics) — deliverables this
     // bot is told not to make; the render tools are universal defaults now,
     // so they are named here like every other implicit grant it declines.

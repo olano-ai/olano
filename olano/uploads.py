@@ -100,6 +100,17 @@ DOCUMENT_EXTENSIONS = frozenset(
 ARCHIVE_EXTENSIONS = frozenset(
     {".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".jar"}
 )
+# Rows and columns: `data_query` answers questions over every row of these.
+# Parquet is the only one with no other reader.
+PARQUET_EXTENSIONS = frozenset({".parquet", ".pq"})
+TABULAR_EXTENSIONS = PARQUET_EXTENSIONS | {".csv", ".tsv", ".jsonl", ".ndjson", ".xlsx", ".xlsm"}
+
+
+def data_query_hint(path: Path | str) -> str:
+    """What to add to a saved file's note when it is a table, else ``""``."""
+    if Path(path).suffix.lower() not in TABULAR_EXTENSIONS:
+        return ""
+    return "for totals, rankings or comparisons over all its rows, use data_query"
 
 
 def looks_like_text(sample: bytes) -> bool:

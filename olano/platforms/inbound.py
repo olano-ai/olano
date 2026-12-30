@@ -566,17 +566,18 @@ def _reader_hint(path: Path | str) -> str:
     ``document_to_text``; text of any extension reads with ``read_file``; other
     binaries need the shell. Never raises: a hint is optional.
     """
-    from olano.uploads import file_category
+    from olano.uploads import data_query_hint, file_category
 
     try:
         category = file_category(path)
     except Exception:  # pragma: no cover - defensive
         return ""
+    table = data_query_hint(path)
     return {
         "document": "; read it with document_to_text",
         "text": "; a text file, read it with read_file",
         "archive": "; an archive, list or unpack it with the shell if you have one",
-    }.get(category, "")
+    }.get(category, "") + (f"; {table}" if table else "")
 
 
 async def _video_transcript_segments(path: str) -> list[str]:

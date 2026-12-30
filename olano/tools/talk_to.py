@@ -628,6 +628,7 @@ _INFRA_TOOLKITS: frozenset[str] = frozenset(
         "chat_directory",
         "image",
         "render",
+        "data",
         "media",
         "fileops",
         "workspace_files",
