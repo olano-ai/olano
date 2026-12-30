@@ -63,10 +63,10 @@ dependencies = [
     # accepting that group alone silently downgrades the floor deepagents needs.
     # Raise these together with the deepagents pin, never separately.
     "deepagents==0.7.23",
-    "langchain>=1.6.0",
-    "langchain-core>=1.9.1",
+    "langchain>=1.7.1",
+    "langchain-core>=1.9.7",
     "langchain-community>=0.4.2",
-    "langgraph>=1.2.25",
+    "langgraph>=1.3.6",
     "langgraph-checkpoint>=4.3.2",
     # LLM providers — all included by default.
     # Every provider in olano/models/PROVIDERS ships in the BASE install so the
@@ -77,7 +77,7 @@ dependencies = [
     # deployment — so it lives here, not there. The per-provider extras below are
     # kept only as back-compat aliases.
     "langchain-openai>=1.8.9",
-    "langchain-anthropic>=1.9.1",
+    "langchain-anthropic>=1.9.3",
     "langchain-ollama>=1.2.0",
     "langchain-google-genai>=4.4.0",
     "langchain-google-vertexai>=3.3.0",
@@ -86,7 +86,7 @@ dependencies = [
     "langchain-deepseek>=1.2.1",
     "langchain-xai>=1.4.1",
     "langchain-cohere>=0.6.0",
-    "langchain-fireworks>=1.8.1",
+    "langchain-fireworks>=1.8.3",
     "langchain-together>=0.2.0",
     "langchain-aws>=1.10.3",
     "langchain-nvidia-ai-endpoints>=1.5.0",
@@ -94,7 +94,7 @@ dependencies = [
     # Moved out of optional-dependencies so cloud (DO) deploys get them too —
     # openrouter + litellm are in the PROVIDERS catalog and were previously
     # unreachable on any base-deps install (ImportError at model build).
-    "langchain-openrouter>=0.3.0",
+    "langchain-openrouter>=0.3.1",
     "langchain-litellm>=0.11.0",
     # Hugging Face serverless / TGI endpoints (torch-free without the [full] extra;
     # only needs huggingface-hub + tokenizers). init_chat_model routes "huggingface:".
@@ -220,9 +220,9 @@ groq = ["langchain-groq>=1.2.1"]
 mistral = ["langchain-mistralai>=1.2.1"]
 deepseek = ["langchain-deepseek>=1.2.1"]
 xai = ["langchain-xai>=1.4.1"]
-openrouter = ["langchain-openrouter>=0.3.0"]
+openrouter = ["langchain-openrouter>=0.3.1"]
 cohere = ["langchain-cohere>=0.6.0"]
-fireworks = ["langchain-fireworks>=1.8.1"]
+fireworks = ["langchain-fireworks>=1.8.3"]
 together = ["langchain-together>=0.2.0"]
 aws = ["langchain-aws>=1.10.3"]
 nvidia = ["langchain-nvidia-ai-endpoints>=1.5.0"]
@@ -259,11 +259,11 @@ all-providers = [
     "langchain-deepseek>=1.2.1",
     "langchain-xai>=1.4.1",
     "langchain-cohere>=0.6.0",
-    "langchain-fireworks>=1.8.1",
+    "langchain-fireworks>=1.8.3",
     "langchain-together>=0.2.0",
     "langchain-nvidia-ai-endpoints>=1.5.0",
     "langchain-perplexity>=1.5.0",
-    "langchain-openrouter>=0.3.0",
+    "langchain-openrouter>=0.3.1",
     "langchain-litellm>=0.11.0",
     "langchain-huggingface>=1.3.0",
     "langchain-qwq>=0.4.0",
