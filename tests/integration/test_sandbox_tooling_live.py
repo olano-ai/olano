@@ -207,6 +207,55 @@ def test_managed_box_with_no_live_sandbox_refuses_instead_of_using_the_host(
     assert refused.returncode == 126 and "isolated sandbox" in refused.stderr
 
 
+# ── structural code search, as the codebase-inspection skill teaches it ──────
+
+
+def test_ast_grep_previews_then_applies_a_rewrite(managed_turn, monkeypatch):
+    """The skill's search, preview and apply steps, through the lane an agent
+    turn takes: a multi-line call is found, a comment and a string are not, the
+    preview writes nothing, and `-U` edits the mounted workspace as the sandbox
+    user."""
+    import olano.security.deepagents_middleware as mw
+    from olano.config.agent_config import AgentConfig
+
+    backend, ws, _tools = managed_turn
+    _no_host_processes(monkeypatch)
+    source = ws / "proj" / "calls.py"
+    original = '# old_call(1)\nS = "old_call(2)"\nold_call(\n    3,\n)\n'
+    source.write_text(original, encoding="utf-8")
+    source.chmod(0o666)
+
+    def run(command: str) -> str:
+        msg = mw._run_shell_command(
+            tool_name="execute",
+            args={"command": f"cd {ws / 'proj'} && {command}", "timeout": 30},
+            config=AgentConfig(name=AGENT, system_prompt="x"),
+            workspace_root=ws,
+            mounts=[],
+            tool_call_id="live-ast-grep",
+            backend=backend,
+        )
+        assert msg.status == "success", msg.content
+        return str(msg.content)
+
+    out = run("ast-grep outline hello.js calls.py")
+    assert "calls.py" in out, out
+
+    search = "ast-grep run -l py -p 'old_call($$$A)'"
+    out = run(f"{search} calls.py")
+    assert "calls.py:3:" in out and "calls.py:1:" not in out and "calls.py:2:" not in out, out
+
+    rewrite = f"{search} -r 'new_call($$$A)'"
+    assert "new_call" in run(f"{rewrite} calls.py")
+    assert source.read_text(encoding="utf-8") == original
+
+    assert "Applied 1 change" in run(f"{rewrite} -U calls.py")
+    after = source.read_text(encoding="utf-8")
+    assert after.startswith('# old_call(1)\nS = "old_call(2)"\nnew_call('), after
+    # Debian's setgid `sg` is still the one on PATH.
+    assert "/usr/bin/sg" in run("command -v sg")
+
+
 # ── installing tools, the first thing an agent does in a fresh sandbox ───────
 
 

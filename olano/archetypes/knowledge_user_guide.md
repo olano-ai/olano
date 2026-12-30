@@ -3460,7 +3460,7 @@ never go in this file — they live in the vault.
 | `archetype_dirs` | string[] | `[]` | Extra directories to search for agent templates. |
 | `egress_allow` | string[] | `[]` | Domains every agent's tools may reach — bare domains like `api.github.com`, a domain covering its subdomains. Empty means every public destination is allowed. An agent whose own `egress_allow` is non-empty uses its list instead; an agent with an empty list inherits this one. Governs every outbound request a tool makes — web and HTTP tools, the headless browser, remote-agent calls and every integration toolkit — but not the sandbox shell. Edited in **Config → Outbound access**; applies to the next tool call. See [`agent.json5` reference](#security). |
 | `egress_deny` | string[] | `[]` | Domains no agent's tools may reach, same format. Checked before the allow list. Every agent's own `egress_deny` is added to this list — an agent can block more, never less. Edited in **Config → Outbound access**. |
-| `sandbox_tool_sets` | string[] | `[]` | Extra tool bundles to install into the sandbox your agents run commands in. Empty means none — agents still get the standard toolkit (git, Python, Node, jq, sqlite3, ripgrep, tmux, ffmpeg, pandoc, PDF tools, and the GitHub command-line tool `gh` — present but not signed in, see [Sandbox tool bundles](#sandbox-tool-bundles)). Accepts `"chinese"` (Alibaba, Tencent, Qiniu and Baidu cloud + storage SDKs, WeChat official APIs, Bilibili, `yt-dlp`) and `"coding"` (the `claude` and `codex` coding-agent command-line tools, each needing its own sign-in). A bundle installs **once**, in the background, into a shared area every agent sees, and stays there across restarts — so it costs its download size on your disk (the `chinese` bundle is around 740 MB). Turning a bundle back off stops future installs but does not delete what it already installed. Edited in `config.yaml` directly — no dashboard form yet. See [Sandbox tool bundles](#sandbox-tool-bundles). |
+| `sandbox_tool_sets` | string[] | `[]` | Extra tool bundles to install into the sandbox your agents run commands in. Empty means none — agents still get the standard toolkit (git, Python, Node, jq, sqlite3, ripgrep, ast-grep, tmux, ffmpeg, pandoc, PDF tools, and the GitHub command-line tool `gh` — present but not signed in, see [Sandbox tool bundles](#sandbox-tool-bundles)). Accepts `"chinese"` (Alibaba, Tencent, Qiniu and Baidu cloud + storage SDKs, WeChat official APIs, Bilibili, `yt-dlp`) and `"coding"` (the `claude` and `codex` coding-agent command-line tools, each needing its own sign-in). A bundle installs **once**, in the background, into a shared area every agent sees, and stays there across restarts — so it costs its download size on your disk (the `chinese` bundle is around 740 MB). Turning a bundle back off stops future installs but does not delete what it already installed. Edited in `config.yaml` directly — no dashboard form yet. See [Sandbox tool bundles](#sandbox-tool-bundles). |
 | `sandbox` | object | `{}` | Resource ceilings for the sandbox each agent runs shell commands in: `memory` (a size like `4g` or `2048m`, minimum `6m`) and `cpus` (cores, `0.1`–`64`; `0.5` is half a core). Leave either unset for the automatic limit — 25% of the machine's RAM and 50% of its cores, never below 512m and half a core — so a bigger machine gives every agent more room with nothing to configure. These are ceilings, not reservations: an idle agent uses nothing. A single agent can override both in its own `agent.json5`, and the `LIONCLAW_SANDBOX_MEMORY` / `LIONCLAW_SANDBOX_CPUS` environment variables (also accepted as `OLANO_SANDBOX_MEMORY` / `OLANO_SANDBOX_CPUS`; lionclaw is Olano's previous name) override everything. Edited in **Config → Sandbox resources**. Changing a limit rebuilds each agent's sandbox on its next start: workspaces and installed tool bundles are kept, anything installed by hand inside the sandbox is not. |
 | `checkpoint_backend` | `"postgres"` \| `"sqlite"` | `"postgres"` | Where conversation state is stored. |
 | `checkpoint_db_url` | string \| null | `null` | Required when using `postgres`. |
@@ -3478,14 +3478,17 @@ to `sqlite` for a zero-configuration single-machine install.
 When an agent runs a shell command on a managed deployment, it runs inside an
 isolated sandbox rather than on the machine itself. That sandbox comes with a
 standard toolkit — git, Python and pip, Node and npm, `jq`, `sqlite3`,
-ripgrep, `tmux`, `ffmpeg`, `pandoc`, PDF tools, `zstd`, and the GitHub (`gh`)
+ripgrep, `ast-grep`, `tmux`, `ffmpeg`, `pandoc`, PDF tools, `zstd`, and the GitHub (`gh`)
 and Google (`gog`) command-line tools, present but not signed in (see below) —
 which covers most of what agents actually do. (`tmux` is there so a long job
 outlives the command that started it: an agent can start a build in a detached
 session and read its output back on a later turn, and you can do the same from
 the Terminal tab without a browser reconnect killing it. `zstd` is there so
 `tar --zstd` can unpack the `.tar.zst` archives many projects now ship
-releases as.) The everyday shell commands are there too: `zip` and `unzip`,
+releases as. `ast-grep` searches and rewrites code by its structure instead of
+its text, so an agent can find every call to a function, or rename it across a
+project, without touching comments or strings. It runs as a shell command, so
+an agent whose shell needs your approval asks before a rewrite too.) The everyday shell commands are there too: `zip` and `unzip`,
 `7z`, `.tar.xz` and `.tar.bz2` support, `file`, `less`, `tree`, `ps`, `top`,
 `htop`, `free`, `pkill`, `ip`, `ping`, `dig`, `nc`, `ssh`, `scp`, `rsync` and
 `make`. Both `python` and `python3` work, so a command copied from
