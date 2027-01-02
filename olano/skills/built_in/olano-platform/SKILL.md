@@ -194,8 +194,8 @@ opinion; the deployment default applies when it doesn't.*
   isolated container with a standard toolkit and optional bundles. The
   command-line tools there (`gh`, `gog`, …) are present but unsupported and
   unauthenticated: Olano never signs them in, and a sign-in a person does in
-  the Terminal is their own and lasts until the sandbox is rebuilt. Private
-  git goes through the `git` toolkit instead.
+  the Terminal is their own, kept in that agent's home folder across updates
+  until an admin resets it on the Terminal page. Private git goes through the `git` toolkit instead.
 - **Coding agents** — the `coding_agents` toolkit hands a programming job to
   OpenCode, working on one project folder of the agent's workspace inside the
   agent's sandbox. `coding_agent_list` says which model a run would use and

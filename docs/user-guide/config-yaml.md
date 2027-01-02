@@ -37,7 +37,7 @@ never go in this file — they live in the vault.
 | `egress_allow` | string[] | `[]` | Domains every agent's tools may reach — bare domains like `api.github.com`, a domain covering its subdomains. Empty means every public destination is allowed. An agent whose own `egress_allow` is non-empty uses its list instead; an agent with an empty list inherits this one. Governs every outbound request a tool makes — web and HTTP tools, the headless browser, remote-agent calls and every integration toolkit — but not the sandbox shell. Edited in **Config → Outbound access**; applies to the next tool call. See [`agent.json5` reference](agent-json5.md#security). |
 | `egress_deny` | string[] | `[]` | Domains no agent's tools may reach, same format. Checked before the allow list. Every agent's own `egress_deny` is added to this list — an agent can block more, never less. Edited in **Config → Outbound access**. |
 | `sandbox_tool_sets` | string[] | `[]` | Extra tool bundles to install into the sandbox your agents run commands in. Empty means none — agents still get the standard toolkit (git, Python, Node, jq, sqlite3, ripgrep, ast-grep, tmux, ffmpeg, pandoc, PDF tools, and the GitHub command-line tool `gh` — present but not signed in, see [Sandbox tool bundles](#sandbox-tool-bundles)). Accepts `"chinese"` (Alibaba, Tencent, Qiniu and Baidu cloud + storage SDKs, WeChat official APIs, Bilibili, `yt-dlp`) and `"coding"` (the `claude` and `codex` coding-agent command-line tools, each needing its own sign-in). A bundle installs **once**, in the background, into a shared area every agent sees, and stays there across restarts — so it costs its download size on your disk (the `chinese` bundle is around 740 MB). Turning a bundle back off stops future installs but does not delete what it already installed. Edited in `config.yaml` directly — no dashboard form yet. See [Sandbox tool bundles](#sandbox-tool-bundles). |
-| `sandbox` | object | `{}` | Resource ceilings for the sandbox each agent runs shell commands in: `memory` (a size like `4g` or `2048m`, minimum `6m`) and `cpus` (cores, `0.1`–`64`; `0.5` is half a core). Leave either unset for the automatic limit — 25% of the machine's RAM and 50% of its cores, never below 512m and half a core — so a bigger machine gives every agent more room with nothing to configure. These are ceilings, not reservations: an idle agent uses nothing. A single agent can override both in its own `agent.json5`, and the `LIONCLAW_SANDBOX_MEMORY` / `LIONCLAW_SANDBOX_CPUS` environment variables (also accepted as `OLANO_SANDBOX_MEMORY` / `OLANO_SANDBOX_CPUS`; lionclaw is Olano's previous name) override everything. Edited in **Config → Sandbox resources**. Changing a limit rebuilds each agent's sandbox on its next start: workspaces and installed tool bundles are kept, anything installed by hand inside the sandbox is not. |
+| `sandbox` | object | `{}` | Resource ceilings for the sandbox each agent runs shell commands in: `memory` (a size like `4g` or `2048m`, minimum `6m`) and `cpus` (cores, `0.1`–`64`; `0.5` is half a core). Leave either unset for the automatic limit — 25% of the machine's RAM and 50% of its cores, never below 512m and half a core — so a bigger machine gives every agent more room with nothing to configure. These are ceilings, not reservations: an idle agent uses nothing. A single agent can override both in its own `agent.json5`, and the `LIONCLAW_SANDBOX_MEMORY` / `LIONCLAW_SANDBOX_CPUS` environment variables (also accepted as `OLANO_SANDBOX_MEMORY` / `OLANO_SANDBOX_CPUS`; lionclaw is Olano's previous name) override everything. Edited in **Config → Sandbox resources**. Changing a limit rebuilds each agent's sandbox on its next start: workspaces, installed tools and each agent's [home folder](#the-sandbox-home-folder) are kept. |
 | `checkpoint_backend` | `"postgres"` \| `"sqlite"` | `"postgres"` | Where conversation state is stored. |
 | `checkpoint_db_url` | string \| null | `null` | Required when using `postgres`. |
 | `store_backend` | `"postgres"` \| `"sqlite"` | `"postgres"` | |
@@ -119,13 +119,37 @@ keeps a stray command from reading a token it should never see. Whatever is
 installed in the sandbox beyond the standard toolkit is yours: unsupported,
 unauthenticated, and used at your own risk. You may sign a tool in yourself
 from the **Terminal** tab (`gh auth login`, say); that sign-in is your own, it
-is stored inside the sandbox only, and it lasts until the sandbox is rebuilt —
-a resource-limit change or an update does that. An agent will never do it for
+is stored in that agent's [home folder](#the-sandbox-home-folder) only, and it
+lasts until you sign out or reset the folder. An agent will never do it for
 you and will never ask you for a token to do it. For everything the sandbox's
 tools would have reached, use the built-in integrations instead: the GitHub
 tools for repositories, issues and pull requests, the `git` toolkit for
 cloning and pushing private repositories ([`agent.json5` reference](agent-json5.md#tools)), and the
 **Connections** page (account menu → Setup) to sign in once for all of them.
+
+### The sandbox home folder
+
+Each agent has its own home folder inside its sandbox (`~` in the
+[Terminal](dashboard/terminal.md)). Command-line tools save their settings and
+sign-ins there, for example in `~/.config`. The folder is private to that
+agent and is kept on the server, so it is still there after an update, a
+restart or a resource-limit change.
+
+- **The first update to a version that keeps it** copies the folder out of the
+  agent's old sandbox and checks the copy before that sandbox is replaced. An
+  agent with a large home folder takes longer to start that one time. Temporary
+  files in `~/.cache` are not copied.
+- **If the copy fails**, the agent keeps its previous sandbox, nothing is
+  deleted, and a notification says what to do.
+- **To start over**, an admin presses **Reset home folder** on the Terminal
+  page. Deleting an agent deletes its home folder too.
+- **Anything changed elsewhere in the sandbox**, outside the home folder, the
+  workspace, the shared folders and the installed tools, is still replaced with
+  the sandbox.
+- **An agent you configured with your own sandbox image** has a kept home
+  folder only if that image has one at `/home/sandbox`.
+
+It counts towards disk use, under `sandbox/homes` in the Olano home.
 
 ## `cognition:` — Cortex defaults for the fleet
 

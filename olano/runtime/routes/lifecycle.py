@@ -31,6 +31,32 @@ def register_lifecycle_routes(app: FastAPI, runtime: Any, closures: dict[str, An
     async def restart_agent(name: str) -> dict:
         return await agent_lifecycle.restart_agent(runtime, name)
 
+    @app.post("/api/agents/{name}/sandbox/home/reset")
+    async def reset_sandbox_home(name: str) -> dict:
+        """Put the agent's sandbox home folder back to what the image ships.
+
+        Deletes the sign-ins and settings command-line tools saved there; the
+        workspace and installed tools are untouched. The agent restarts only
+        when its container does not use the kept folder yet."""
+        from olano.backends.sandbox_home import SandboxHomeError
+        from olano.core.builder import get_sandbox_backend
+
+        auth_layer.assert_admin()
+        backend = get_sandbox_backend(name)
+        if backend is None:
+            raise HTTPException(
+                status_code=409, detail=f"{name} has no running sandbox. Start the agent first."
+            )
+        try:
+            live = await asyncio.to_thread(backend.reset_home)
+        except SandboxHomeError as exc:
+            raise HTTPException(
+                status_code=500, detail=f"The home folder could not be reset: {exc}"
+            ) from exc
+        if not live:
+            await agent_lifecycle.restart_agent(runtime, name)
+        return {"ok": True, "restarted": not live}
+
     @app.post("/api/agents/{name}/prompt/refresh")
     async def refresh_agent_prompt(name: str) -> dict[str, Any]:
         """Fingerprint-check one running agent's stable prompt sections against

@@ -227,7 +227,7 @@ def test_critical_runs_default_actions_in_registry_order(tmp_path):
     # default set now, running between the dangling-only image prune and npm.
     assert calls == [
         ["docker", "image", "prune", "-f"],
-        ["docker", "system", "prune", "-af"],
+        ["docker", "system", "prune", "-af", "--filter", "label!=lionclaw.signature"],
         ["npm", "cache", "clean", "--force"],
         ["journalctl", "--vacuum-size=200M"],
     ]
@@ -249,7 +249,14 @@ def test_docker_prune_never_runs_when_deselected(tmp_path):
     _, _, report = tick(
         settings, dm.default_state(), tmp_path, usage_fn=usage_at(90), run_fn=run_fn
     )
-    assert ["docker", "system", "prune", "-af"] not in calls
+    assert [
+        "docker",
+        "system",
+        "prune",
+        "-af",
+        "--filter",
+        "label!=lionclaw.signature",
+    ] not in calls
     assert ["npm", "cache", "clean", "--force"] in calls
     assert not any(r.name == "docker_prune" for r in report.results)
 
@@ -263,7 +270,7 @@ def test_docker_prune_runs_when_selected(tmp_path):
         settings, dm.default_state(), tmp_path, usage_fn=usage_at(90), run_fn=run_fn
     )
     assert calls == [
-        ["docker", "system", "prune", "-af"],
+        ["docker", "system", "prune", "-af", "--filter", "label!=lionclaw.signature"],
         ["npm", "cache", "clean", "--force"],
     ]
     docker = next(r for r in report.results if r.name == "docker_prune")
@@ -397,7 +404,7 @@ def test_docker_actions_run_inside_a_container_when_socket_is_mounted(tmp_path):
         in_container_fn=lambda: True,
         docker_fn=lambda: True,
     )
-    assert calls == [["docker", "system", "prune", "-af"]]
+    assert calls == [["docker", "system", "prune", "-af", "--filter", "label!=lionclaw.signature"]]
     assert report.results[0].status == "ok"
 
 

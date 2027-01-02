@@ -187,9 +187,11 @@ def delete_agent(name: str, *, purge_sessions: bool = True) -> dict[str, Any]:
         from olano.core.checkpoints import delete_agent_threads
 
         purged_threads = delete_agent_threads(name)
+    from olano.core.builder import forget_sandbox_home
     from olano.runtime import notifications
     from olano.security import approval_requests
 
+    forget_sandbox_home(name)
     notifications.forget_agent(name)
     approval_requests.forget_agent(name)
     return {

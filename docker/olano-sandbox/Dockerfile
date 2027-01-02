@@ -148,8 +148,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # GitHub CLI (`gh`) from the official apt repo. Present for people who sign it
 # in THEMSELVES in the dashboard Terminal, at their own risk: Olano never signs
-# it in, never writes its store, and a login done here lives on the container's
-# writable layer until the sandbox is rebuilt (ADR-002, decision 6). Agents do
+# it in, never writes its store, and a login done here lives in that agent's own
+# home folder, which the runtime keeps across rebuilds (ADR-002, decision 6). Agents do
 # not use it — they reach GitHub through the `github` toolkit and clone/push
 # private repos through the `git` toolkit, whose credential never enters this
 # container.

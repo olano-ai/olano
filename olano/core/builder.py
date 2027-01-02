@@ -732,6 +732,10 @@ def _start_and_register_sandbox(
                 return shared
 
         backend = OlanoDockerBackend(sandbox_cfg)
+        if sandbox_cfg.persistent:
+            from olano.config.home import get_olano_paths
+
+            backend.keep_home_under(get_olano_paths().sandbox_homes_dir)
         # The sandbox runs as uid 1000; the runtime creates the workspace AND
         # seeds it (AGENTS.md, MEMORY.md, memories/, system/…) as root, and a
         # bind mount preserves host ownership — so re-own the whole tree (best
@@ -757,10 +761,11 @@ def _start_and_register_sandbox(
                 backend.container_ref(),
             )
         network = _sandbox_network_report(backend)
+        held = _report_sandbox_home(sandbox_owner or agent_name, backend)
         _record_sandbox_status(
             agent_name,
             SANDBOX_STARTED,
-            _sandbox_started_reason(network),
+            held or _sandbox_started_reason(network),
             container=backend.container_ref(),
             role=role,
             network=network,
@@ -982,6 +987,52 @@ def _sandbox_network_report(backend: Any) -> dict[str, Any]:
         return dict(report) if isinstance(report, dict) else {}
     except Exception:
         return {}
+
+
+def _report_sandbox_home(agent_name: str | None, backend: Any) -> str | None:
+    """Tell the operator when an update was held to protect an agent's files.
+
+    Returns the status line for a held sandbox, else None. Never raises.
+    """
+    try:
+        from olano.runtime import notifications
+
+        report = backend.home_report()
+        key = f"sandbox_home_held:{agent_name}"
+        if not report.get("held"):
+            if report.get("kept"):
+                notifications.resolve(key)
+            return None
+        detail = str(report.get("detail") or "unknown error")
+        notifications.notify(
+            kind="sandbox_home_held",
+            level="warn",
+            title=f"{agent_name}'s sandbox was not updated",
+            body=(
+                "Its home folder could not be copied to the server first, so the previous "
+                f"sandbox was kept and no files were lost ({detail}). Free some disk space and "
+                "restart the agent to try again. If nothing in that folder matters, use Reset "
+                "home folder on the Terminal page, then restart the agent."
+            ),
+            agent=agent_name,
+            dedupe_key=key,
+        )
+        return f"running on the previous sandbox: its home folder could not be copied ({detail})"
+    except Exception:
+        logger.debug("sandbox home report failed", exc_info=True)
+        return None
+
+
+def forget_sandbox_home(agent_name: str) -> None:
+    """Delete a deleted agent's kept home folder: it holds its sign-ins."""
+    try:
+        from olano.backends import sandbox_home
+        from olano.config.home import get_olano_paths
+
+        homes = get_olano_paths().sandbox_homes_dir
+        sandbox_home.forget_agent(homes, agent_name, image=_default_sandbox_image())
+    except Exception:
+        logger.warning("could not remove %r's sandbox home folder", agent_name, exc_info=True)
 
 
 def _sandbox_started_reason(network: dict[str, Any]) -> str:

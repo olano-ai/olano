@@ -1672,6 +1672,9 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
             _api.logger.debug(
                 "Failed to purge checkpoint history for deleted agent '%s'", name, exc_info=True
             )
+        from olano.core.builder import forget_sandbox_home
+
+        await asyncio.to_thread(forget_sandbox_home, name)
         # Drop the human↔agent access grants too, so they don't outlive the
         # agent — a stale grant on a recreated (or default-fallback) name would
         # otherwise leak access. Best-effort; single-user installs have none.
