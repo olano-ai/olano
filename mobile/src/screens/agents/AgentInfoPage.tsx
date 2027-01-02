@@ -29,6 +29,7 @@ import { alarmOutline, chatbubblesOutline, folderOpenOutline } from "ionicons/ic
 import { useState } from "react";
 
 import { agentHealth } from "../../agents/health.ts";
+import { mayChangeFace } from "../../agents/mascot.ts";
 import { modelLabel } from "../../chat/models.ts";
 import { haptic } from "../../native/haptics.ts";
 import { messageOf } from "../../native/shell.ts";
@@ -163,7 +164,7 @@ export function AgentInfoPage() {
               <IonNote className="olano-list-note">Ask an admin of this deployment to start it.</IonNote>
             )}
 
-            {admin && <MascotSection agent={agent} />}
+            {mayChangeFace(me, name) && <MascotSection agent={agent} />}
 
             <IonList inset>
               {agent.model && (

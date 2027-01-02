@@ -144,3 +144,48 @@ def test_every_way_to_create_an_agent_gives_it_a_look(client, lionclaw_home: Pat
     install_archetype("merli", "three", overwrite=True)
     again = json.loads((lionclaw_home / "agents" / "three" / "agent.json5").read_text())["mascot"]
     assert again == look
+
+
+def test_owners_change_their_agents_face_and_members_do_not(client, lionclaw_home: Path) -> None:
+    """Through the real sign-in and middleware: an owner may change the mascot and
+    the photo of their own agent only, and generating a picture stays admin-only."""
+    from olano.runtime.auth import set_multi_user_enabled
+    from olano.users.store import get_user_store, reset_user_store
+
+    reset_user_store()
+    set_multi_user_enabled(True)
+    for name in ("nova", "atlas"):
+        _write_agent(lionclaw_home, name)
+    store = get_user_store()
+    store.create_user(email="admin@x.com", password="pw", name="Admin", is_admin=True)
+    for who, role in (("owner", "owner"), ("member", "member")):
+        user = store.create_user(email=f"{who}@x.com", password="pw", name=who)
+        store.db.grant_access(user.id, "nova", role=role)
+        store.db.grant_access(user.id, "atlas", role="member")
+    photo = BytesIO()
+    Image.effect_noise((64, 64), 50).save(photo, "PNG")
+
+    def codes(agent: str) -> list[int]:
+        base = f"/api/agents/{agent}"
+        return [
+            client.put(f"{base}/mascot", json={"shape": "star"}).status_code,
+            client.post(
+                f"{base}/avatar", content=photo.getvalue(), headers={"content-type": "image/png"}
+            ).status_code,
+            client.delete(f"{base}/avatar").status_code,
+        ]
+
+    def sign_in(who: str) -> None:
+        client.cookies.clear()
+        body = {"email": f"{who}@x.com", "password": "pw"}
+        assert client.post("/api/auth/login", json=body).status_code == 200
+
+    assert codes("nova") == [401] * 3
+    sign_in("member")
+    assert codes("nova") == [403] * 3
+    sign_in("owner")
+    assert codes("nova") == [200] * 3
+    assert codes("atlas") == [403] * 3
+    assert client.post("/api/agents/nova/avatar/generate", json={}).status_code == 403
+    sign_in("admin")
+    assert codes("atlas") == [200] * 3

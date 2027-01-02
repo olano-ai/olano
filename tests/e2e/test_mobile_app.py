@@ -3371,6 +3371,36 @@ def test_mascot_picker(phone: Any, mobile_app: MobileApp) -> None:
     wait_face("/api/mascots/")
 
 
+@pytest.mark.parametrize("role", ["owner", "member"])
+def test_mascot_picker_is_for_the_agents_owners(
+    phone: Any, mobile_app: MobileApp, role: str
+) -> None:
+    """Someone who is not an admin sees the picker on an agent they own, and not
+    on one they only chat with. Starting and stopping stays with the admins."""
+    page = phone
+
+    def as_member(route: Any) -> None:
+        me = route.fetch().json()
+        me["user"] = {**me["user"], "is_admin": False}
+        me["multi_user"] = True
+        me["agents"] = [{"agent_name": "nova", "role": role}]
+        route.fulfill(json=me)
+
+    page.route("**/api/auth/me", as_member)
+    _connect(page, mobile_app)
+    _open_agent(page, "nova")
+    _active(page).get_by_label("About nova").click()
+    info = _active(page)
+    info.get_by_text("Scheduled Tasks").wait_for()
+    if role == "owner":
+        info.get_by_role("button", name="Triangle").click()
+        info.locator('button[aria-label="Triangle"][aria-pressed="true"]').wait_for()
+    else:
+        page.wait_for_timeout(1000)
+        assert info.get_by_role("button", name="Triangle").count() == 0
+    assert info.get_by_role("button", name="Stop").count() == 0
+
+
 def test_add_an_agent_to_a_chat(phone: Any, mobile_app: MobileApp) -> None:
     """A one-to-one conversation becomes a group with a second agent, and the
     conversation so far comes along."""

@@ -488,7 +488,8 @@ def _member_forbidden(request: Request) -> bool:
     # Agent configuration is admin-only; a member's own threads, the
     # access-grant endpoints, and the agent-scoped vault overrides
     # (/api/agents/{name}/vault/… — owner-or-admin, checked in-handler via
-    # assert_agent_admin) are exempt. "/vault/" with both slashes so the
+    # assert_agent_admin) are exempt, and so are its mascot and photo
+    # (_is_agent_face_path). "/vault/" with both slashes so the
     # admin-only POST /api/agents/{name}/reload-vault stays blocked.
     is_agent_mutation = request.method in ("POST", "PUT", "PATCH", "DELETE") and (
         path == "/api/agents" or path.startswith("/api/agents/")
@@ -515,6 +516,7 @@ def _member_forbidden(request: Request) -> bool:
         and "/access" not in path
         and "/vault/" not in path
         and not _is_agent_customers_path(path)
+        and not _is_agent_face_path(path)
     )
 
 
@@ -526,6 +528,16 @@ def _is_agent_customers_path(path: str) -> bool:
     """
     parts = path.split("/")
     return len(parts) > 5 and parts[1:3] == ["api", "agents"] and parts[4] == "customers"
+
+
+def _is_agent_face_path(path: str) -> bool:
+    """``/api/agents/{name}/mascot`` and ``…/avatar``: owner-or-admin, checked in-handler.
+
+    Exactly those two: generating a picture or a character (``…/avatar/generate``,
+    ``…/character/generate``) spends credits and stays admin-only.
+    """
+    parts = path.split("/")
+    return len(parts) == 5 and parts[1:3] == ["api", "agents"] and parts[4] in ("mascot", "avatar")
 
 
 # ── dependencies ─────────────────────────────────────────────────────────────

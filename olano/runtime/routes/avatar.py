@@ -21,6 +21,7 @@ from olano.mascots import (
     resolve_mascot,
 )
 from olano.runtime import api as _api
+from olano.runtime import auth as auth_layer
 from olano.runtime import avatar_media
 from olano.security.safe_paths import UnsafePathError, contained_path
 
@@ -121,7 +122,8 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
         """Change an agent's mascot: any of ``shape``, ``color``, ``enabled``.
 
         Fields left out keep their value. An uploaded picture still wins over
-        the mascot; remove it with ``DELETE …/avatar``."""
+        the mascot; remove it with ``DELETE …/avatar``. Admins and the agent's owners."""
+        auth_layer.assert_agent_admin(name)
         try:
             data = await _api._read_agent_config_for_update(name)
         except FileNotFoundError:
@@ -179,7 +181,8 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
     async def upload_agent_avatar(name: str, request: Request) -> dict:
         """Accept a multipart-form upload OR raw bytes and persist it as the
         agent's avatar. Updates the agent.json5 with the avatar_url so the
-        dashboard / runtime see it on next read."""
+        dashboard / runtime see it on next read. Admins and the agent's owners."""
+        auth_layer.assert_agent_admin(name)
         try:
             cfg_path = _api._agent_config_path(name)
         except FileNotFoundError:
@@ -250,6 +253,8 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
 
     @app.delete("/api/agents/{name}/avatar")
     async def delete_agent_avatar(name: str) -> dict:
+        """Remove the picture, so the mascot shows again. Admins and the agent's owners."""
+        auth_layer.assert_agent_admin(name)
         try:
             cfg_path = _api._agent_config_path(name)
         except FileNotFoundError:

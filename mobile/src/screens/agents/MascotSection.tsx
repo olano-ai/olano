@@ -1,6 +1,6 @@
 /**
  * The agent's mascot on its page: pick its shape and color, take a random one,
- * or show the emoji instead. Admins only, like every change to an agent.
+ * or show the emoji instead. For admins and the agent's owners.
  *
  * The shapes, the suggested colors and the drawings come from the deployment
  * (`GET /api/mascots`); one from before mascots answers 404 and the section is
@@ -104,7 +104,7 @@ export function MascotSection({ agent }: { agent: Agent }) {
     }
     void alert({
       header: "Use a mascot instead?",
-      message: `This removes ${displayName(agent)}'s photo. An admin can upload it again in the dashboard.`,
+      message: `This removes ${displayName(agent)}'s photo. Photos are uploaded in the dashboard.`,
       buttons: [
         { text: "Cancel", role: "cancel" },
         {

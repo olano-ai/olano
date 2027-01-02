@@ -48,8 +48,9 @@ or press **Surprise me** for a random one. Each change saves at once and needs n
 restart. **Upload photo** puts a picture in the mascot's place, and **Use a
 mascot** removes the picture again. **Use the emoji instead** shows the agent's
 emoji. In the simple view the same pickers are under **Edit** in an agent's
-profile, and in the phone app administrators find them on
-[the agent's page](../feature-guides/mobile-app.md#an-agents-page).
+profile, and in the phone app they are on
+[the agent's page](../feature-guides/mobile-app.md#an-agents-page). Administrators
+and the agent's owners can change the mascot and the photo.
 
 The Overview tab also carries an **Observability (Langfuse)** card: whether
 this agent's turns are traced, what each trace contains and the share of turns

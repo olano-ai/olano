@@ -1231,8 +1231,9 @@ or press **Surprise me** for a random one. Each change saves at once and needs n
 restart. **Upload photo** puts a picture in the mascot's place, and **Use a
 mascot** removes the picture again. **Use the emoji instead** shows the agent's
 emoji. In the simple view the same pickers are under **Edit** in an agent's
-profile, and in the phone app administrators find them on
-[the agent's page](#an-agents-page).
+profile, and in the phone app they are on
+[the agent's page](#an-agents-page). Administrators
+and the agent's owners can change the mascot and the photo.
 
 The Overview tab also carries an **Observability (Langfuse)** card: whether
 this agent's turns are traced, what each trace contains and the share of turns
@@ -7636,6 +7637,9 @@ example), or **Stopped** when someone stopped it. Administrators also get:
 - **Stop**: the agent stops answering messages, channels and scheduled tasks
   until someone starts it again, and it stays stopped if the deployment
   restarts.
+
+Administrators and the agent's owners also get:
+
 - **Mascot**: the face the agent wears when it has no photo. Tap a shape (star,
   circle, square, triangle, flower or spark) and a color, or use the last circle
   for a color of your own. **Surprise Me** picks a random one, and **Use the
@@ -7643,7 +7647,8 @@ example), or **Stopped** when someone stopped it. Administrators also get:
   Mascot**, which removes the photo after asking. Each change saves at once and
   shows everywhere, in the dashboard too.
 
-Members see the status and the reason, without the buttons or the mascot picker. The page also
+Everyone else who can chat with the agent sees the status and the reason, without
+the buttons or the mascot picker. The page also
 leads to the agent's conversations, files and scheduled tasks.
 
 #### Files and sharing into Olano
