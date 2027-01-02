@@ -1,16 +1,26 @@
 /**
  * The Inbox's Issues: every issue on the deployment's tracker, not only the
- * ones an alert pointed at. Open ones first by default, the ones assigned to
- * you, or all of them including closed; tap one to read it, comment, hand it
- * to an agent or close it (IssuePage).
+ * ones an alert pointed at. The open ones by default, the closed ones or all
+ * of them, held by anyone or by the people and agents picked (AssigneeSheet);
+ * tap one to read it, comment, hand it to an agent or close it (IssuePage).
  */
 
-import { IonChip, IonItem, IonLabel, IonList, IonNote, IonSkeletonText } from "@ionic/react";
-import { checkmarkCircleOutline } from "ionicons/icons";
+import { IonChip, IonIcon, IonItem, IonLabel, IonList, IonNote, IonSkeletonText } from "@ionic/react";
+import { checkmarkCircleOutline, chevronDown } from "ionicons/icons";
 import { useState } from "react";
 
-import { bareName, issueQuery, myPrincipal, principalKind, type IssueFilter } from "../../inbox/issues.ts";
-import type { Issue } from "../../net/types.ts";
+import {
+  ISSUE_STATUSES,
+  assigneeLabel,
+  bareName,
+  issueListKey,
+  mergeIssues,
+  myPrincipal,
+  principalKind,
+  type IssueFilter,
+  type IssueStatus,
+} from "../../inbox/issues.ts";
+import type { Issue, IssuePeople } from "../../net/types.ts";
 import { useResource } from "../../state/resources.ts";
 import { currentApi, session } from "../../state/session.ts";
 import { useStore } from "../../state/store.ts";
@@ -18,32 +28,43 @@ import { displayName } from "../../ui/Avatar.tsx";
 import { Empty, ErrorNote } from "../../ui/Empty.tsx";
 import { ago } from "../../ui/time.ts";
 import { useAgents } from "../chats/AgentsPage.tsx";
+import { AssigneeSheet } from "./AssigneeSheet.tsx";
 
-const FILTERS: { id: IssueFilter; label: string }[] = [
-  { id: "open", label: "Open" },
-  { id: "mine", label: "Assigned to me" },
-  { id: "all", label: "All" },
-];
+const LABELS: Record<IssueStatus, string> = { open: "Open", closed: "Closed", all: "All" };
 
-const EMPTY: Record<IssueFilter, { title: string; body: string }> = {
+const EMPTY: Record<IssueStatus, { title: string; body: string }> = {
   open: { title: "No open issues", body: "When an agent or a person files an issue, it shows up here." },
-  mine: { title: "Nothing assigned to you", body: "Issues assigned to you show up here, and you get an alert when one is." },
+  closed: { title: "No closed issues", body: "An issue moves here when you or an agent closes it." },
   all: { title: "No issues yet", body: "Agents and people file issues to track work; they show up here." },
 };
 
+/** With people picked, an empty list says nothing about everyone else's issues. */
+const PICKED_BODY = "Nobody you picked under Assigned to has one. Pick Everyone to see them all.";
+const EMPTY_PICKED: Record<IssueStatus, { title: string; body: string }> = {
+  open: { title: "No open issues", body: PICKED_BODY },
+  closed: { title: "No closed issues", body: PICKED_BODY },
+  all: { title: "No issues", body: PICKED_BODY },
+};
+
 export function useIssues(filter: IssueFilter) {
-  const me = myPrincipal(useStore(session).me);
-  const query = issueQuery(filter, me);
   return useResource<Issue[]>(
-    `issues:list:${filter}`,
-    async () => (await currentApi().issues(query.state, query.assignee)).issues ?? [],
+    issueListKey(filter),
+    async () => {
+      const api = currentApi();
+      // The tracker filters by one assignee, so several are one request each.
+      const lists = await Promise.all((filter.assignees.length ? filter.assignees : [""]).map((who) => api.issues(filter.status, who)));
+      return mergeIssues(lists.map((l) => l.issues ?? []));
+    },
     30000,
   );
 }
 
 export function IssuesList() {
-  const [filter, setFilter] = useState<IssueFilter>("open");
-  const [issues, reload] = useIssues(filter);
+  const [status, setStatus] = useState<IssueStatus>("open");
+  const [assignees, setAssignees] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [issues, reload] = useIssues({ status, assignees });
+  const [people, reloadPeople] = useResource<IssuePeople>("issues:people", () => currentApi().issuePeople(), 300000);
   const [agents] = useAgents();
   const me = myPrincipal(useStore(session).me);
 
@@ -54,24 +75,34 @@ export function IssuesList() {
       const agent = agents.data?.find((a) => a.name === bareName(principal));
       if (agent) return displayName(agent);
     }
-    return bareName(principal);
+    return people.data?.display_names?.[principal] || bareName(principal);
   };
 
   return (
     <>
       <div className="olano-filters">
         <div className="olano-chips" role="group" aria-label="Show issues">
-          {FILTERS.map((f) => (
+          {ISSUE_STATUSES.map((id) => (
             <IonChip
-              key={f.id}
-              outline={filter !== f.id}
-              color={filter === f.id ? "primary" : undefined}
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
+              key={id}
+              outline={status !== id}
+              color={status === id ? "primary" : undefined}
+              aria-pressed={status === id}
+              onClick={() => setStatus(id)}
             >
-              <IonLabel>{f.label}</IonLabel>
+              <IonLabel>{LABELS[id]}</IonLabel>
             </IonChip>
           ))}
+          <IonChip
+            className="olano-assignee-chip"
+            outline={!assignees.length}
+            color={assignees.length ? "primary" : undefined}
+            aria-haspopup="dialog"
+            onClick={() => setPicking(true)}
+          >
+            <IonLabel>{assigneeLabel(assignees, (who) => (who === me ? "you" : name(who)))}</IonLabel>
+            <IonIcon icon={chevronDown} aria-hidden="true" />
+          </IonChip>
         </div>
       </div>
 
@@ -90,7 +121,7 @@ export function IssuesList() {
         </IonList>
       )}
 
-      {issues.data && issues.data.length === 0 && <Empty icon={checkmarkCircleOutline} {...EMPTY[filter]} />}
+      {issues.data && issues.data.length === 0 && <Empty icon={checkmarkCircleOutline} {...(assignees.length ? EMPTY_PICKED[status] : EMPTY[status])} />}
 
       {issues.data && issues.data.length > 0 && (
         <IonList inset>
@@ -114,6 +145,18 @@ export function IssuesList() {
           ))}
         </IonList>
       )}
+
+      <AssigneeSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        people={people}
+        onRetry={reloadPeople}
+        agents={agents.data ?? []}
+        me={me}
+        name={name}
+        picked={assignees}
+        onChange={setAssignees}
+      />
     </>
   );
 }
