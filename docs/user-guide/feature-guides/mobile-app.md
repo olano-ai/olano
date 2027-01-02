@@ -888,7 +888,7 @@ on to start with:
 | Kind | When it notifies | Who receives it |
 |---|---|---|
 | **Replies** | An agent finished answering a message you sent, and you were not looking at that conversation (the app was in the background and no browser had it open). Not sent for a reply you stopped. | You, the person who sent the message. |
-| **Messages from agents** | An agent decided to tell you something, for example because you asked it to let you know when a long job is done. At most 12 an hour from one agent. | The person the agent is talking to. From a scheduled run or other background work, administrators. |
+| **Messages from agents** | An agent decided to tell you something, for example because you asked it to let you know when a long job is done. At most 12 an hour from one agent. | The person the agent is talking to. From a scheduled run or other background work, administrators. Never because a customer on a messenger asked for it. |
 | **Scheduled tasks** | A scheduled task finished with something to say, failed, or was skipped. A task that runs often notifies about its results at most once every 30 minutes. | Administrators only. |
 | **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
 | **Issues** | An issue was assigned to you. | You, the person it was assigned to. |

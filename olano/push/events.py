@@ -522,11 +522,19 @@ def _take_announced(thread_id: str) -> bool:
 
 
 def _agent_push_audience() -> set[str]:
-    """Who an agent's own push reaches in this turn."""
+    """Who an agent's own push reaches in this turn.
+
+    Nobody when a stranger is behind it (a customer on a messenger, a caller
+    over MCP or A2A): they must not be able to talk an agent into writing to
+    the administrators' phones.
+    """
     from olano.security.request_context import PUSH_USER_KEY, get_request_context
 
-    user_id = str((get_request_context().metadata or {}).get(PUSH_USER_KEY) or "")
-    return {user_id} if user_id else admin_audience()
+    ctx = get_request_context()
+    user_id = str((ctx.metadata or {}).get(PUSH_USER_KEY) or "")
+    if user_id:
+        return {user_id}
+    return admin_audience() if ctx.is_owner else set()
 
 
 def phones_in_reach() -> tuple[str | None, list[Any]]:

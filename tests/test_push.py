@@ -700,6 +700,17 @@ class TestAgentTool:
         assert msg.entries()[0]["body"] == "Invoice paid"
         assert msg.data["thread_id"] == "t1" and msg.data["sender"] == "maria"
 
+    def test_a_stranger_cannot_reach_the_administrators(self, recorder) -> None:
+        from olano.security.request_context import PUSH_USER_KEY, push_request_context
+
+        _register("owner")
+        with push_request_context(source="channel", is_owner=False, metadata={PUSH_USER_KEY: ""}):
+            assert "nobody this conversation is for" in self._send()
+        assert recorder.messages == []
+        # The same turn from the owner does reach that phone.
+        with push_request_context(source="scheduled", is_owner=True, metadata={PUSH_USER_KEY: ""}):
+            assert "queued" in self._send()
+
     def test_a_muted_phone_and_a_looping_agent(self, recorder) -> None:
         dev = _register("u-member")
         for _ in range(push_events.AGENT_PUSHES_PER_HOUR):
