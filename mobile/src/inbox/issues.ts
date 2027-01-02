@@ -6,7 +6,7 @@
  * Pure: no DOM, no network, so `node --test` covers it.
  */
 
-import type { IssueEvent } from "../net/types.ts";
+import type { Issue, IssueEvent } from "../net/types.ts";
 
 export function principalKind(principal: string): "human" | "agent" | "other" {
   if (principal.startsWith("human-")) return "human";
@@ -56,10 +56,25 @@ export function myPrincipal(me: { user?: { username?: string } } | null | undefi
   return `human-${me?.user?.username || "owner"}`;
 }
 
-export type IssueFilter = "open" | "mine" | "all";
+export type IssueFilter = "open" | "closed" | "all" | "mine";
+
+export const ISSUE_FILTERS: IssueFilter[] = ["open", "closed", "all", "mine"];
 
 /** What each filter asks the tracker for. */
-export function issueQuery(filter: IssueFilter, me: string): { state: "open" | "all"; assignee: string } {
+export function issueQuery(filter: IssueFilter, me: string): { state: "open" | "closed" | "all"; assignee: string } {
   if (filter === "mine") return { state: "open", assignee: me };
-  return { state: filter === "all" ? "all" : "open", assignee: "" };
+  return { state: filter, assignee: "" };
+}
+
+/**
+ * A filter's list after `issue` changed, so a closed issue leaves the open
+ * ones at once instead of when the list is next loaded. Most recently updated
+ * first, as the tracker sorts them. A list not loaded yet stays that way.
+ */
+export function withIssue(list: Issue[] | undefined, filter: IssueFilter, issue: Issue, me: string): Issue[] | undefined {
+  if (!list) return undefined;
+  const query = issueQuery(filter, me);
+  const belongs = (query.state === "all" || issue.state === query.state) && (!query.assignee || issue.assignee === query.assignee);
+  const others = list.filter((i) => i.id !== issue.id);
+  return belongs ? [issue, ...others] : others;
 }

@@ -158,6 +158,9 @@ def issue_close(issue_id: int, reason: str = "") -> str:
             int(issue_id), actor=_actor(), state="closed", reason=reason
         )
         _publish(issue, "close")
+        from olano.issues.delivery import settle_closed
+
+        settle_closed(issue)
         return f"Closed {_format_issue(issue)}"
     except IssueError as exc:
         return f"[tool-error] {exc}"

@@ -1,15 +1,15 @@
 /**
  * The Inbox's Issues: every issue on the deployment's tracker, not only the
- * ones an alert pointed at. Open ones first by default, the ones assigned to
- * you, or all of them including closed; tap one to read it, comment, hand it
- * to an agent or close it (IssuePage).
+ * ones an alert pointed at. The open ones by default, the closed ones, all of
+ * them, or the open ones assigned to you; tap one to read it, comment, hand
+ * it to an agent or close it (IssuePage).
  */
 
 import { IonChip, IonItem, IonLabel, IonList, IonNote, IonSkeletonText } from "@ionic/react";
 import { checkmarkCircleOutline } from "ionicons/icons";
 import { useState } from "react";
 
-import { bareName, issueQuery, myPrincipal, principalKind, type IssueFilter } from "../../inbox/issues.ts";
+import { ISSUE_FILTERS, bareName, issueQuery, myPrincipal, principalKind, type IssueFilter } from "../../inbox/issues.ts";
 import type { Issue } from "../../net/types.ts";
 import { useResource } from "../../state/resources.ts";
 import { currentApi, session } from "../../state/session.ts";
@@ -19,14 +19,11 @@ import { Empty, ErrorNote } from "../../ui/Empty.tsx";
 import { ago } from "../../ui/time.ts";
 import { useAgents } from "../chats/AgentsPage.tsx";
 
-const FILTERS: { id: IssueFilter; label: string }[] = [
-  { id: "open", label: "Open" },
-  { id: "mine", label: "Assigned to me" },
-  { id: "all", label: "All" },
-];
+const LABELS: Record<IssueFilter, string> = { open: "Open", closed: "Closed", all: "All", mine: "Assigned to me" };
 
 const EMPTY: Record<IssueFilter, { title: string; body: string }> = {
   open: { title: "No open issues", body: "When an agent or a person files an issue, it shows up here." },
+  closed: { title: "No closed issues", body: "An issue moves here when you or an agent closes it." },
   mine: { title: "Nothing assigned to you", body: "Issues assigned to you show up here, and you get an alert when one is." },
   all: { title: "No issues yet", body: "Agents and people file issues to track work; they show up here." },
 };
@@ -61,15 +58,15 @@ export function IssuesList() {
     <>
       <div className="olano-filters">
         <div className="olano-chips" role="group" aria-label="Show issues">
-          {FILTERS.map((f) => (
+          {ISSUE_FILTERS.map((id) => (
             <IonChip
-              key={f.id}
-              outline={filter !== f.id}
-              color={filter === f.id ? "primary" : undefined}
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
+              key={id}
+              outline={filter !== id}
+              color={filter === id ? "primary" : undefined}
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
             >
-              <IonLabel>{f.label}</IonLabel>
+              <IonLabel>{LABELS[id]}</IonLabel>
             </IonChip>
           ))}
         </div>

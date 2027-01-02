@@ -206,11 +206,15 @@ def register_issues_routes(app: Any) -> None:
     async def close_issue(issue_id: int, body: dict | None = None) -> dict:
         reason = str((body or {}).get("reason") or "")
         actor = _actor()
-        return await _mutate(
+        result = await _mutate(
             issue_id,
             "close",
             lambda store: store.set_state(issue_id, actor=actor, state="closed", reason=reason),
         )
+        from olano.issues.delivery import settle_closed
+
+        settle_closed(result["issue"])
+        return result
 
     @app.post("/api/issues/{issue_id}/reopen")
     async def reopen_issue(issue_id: int, body: dict | None = None) -> dict:

@@ -127,7 +127,7 @@ function AlertHint({ note, isAdmin, agentLabel }: { note: Notification; isAdmin:
   if (first.kind === "dashboard") return <p className="olano-alert-hint dashboard">Fixed on the dashboard: {first.label}</p>;
   const text =
     first.kind === "issue"
-      ? `Open issue #${first.id}`
+      ? `View issue #${first.id}`
       : first.kind === "repair_skills"
         ? "Repair the folders"
         : first.kind === "ask_agent"
@@ -204,7 +204,7 @@ export function InboxPage() {
   function actionText(action: AlertAction): string {
     switch (action.kind) {
       case "issue":
-        return `Open Issue #${action.id}`;
+        return `View Issue #${action.id}`;
       case "repair_skills":
         return "Repair Skill Folders";
       case "ask_agent":

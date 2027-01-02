@@ -6159,7 +6159,8 @@ people match you get an error naming both rather than a guess.
 **Delivery differs by kind.** Assign an issue to an agent and it picks it up on
 its own poll (default every 15 minutes) and starts working. Assign one to a
 person and they get a dashboard notification — click the row, in the bell or in
-the Overview list, and it opens that issue's own page. Set
+the Overview list, and it opens that issue's own page. Closing the issue clears
+that notification. Set
 `issues.auto_process: false` on an agent for manual mode, where issues wait
 until a human prompts the agent or a scheduled job runs.
 
@@ -7522,11 +7523,14 @@ it. See [Cortex and Pulse](#cortex-and-pulse).
   cards that need an approval. Answer each with **Approve** or **Decline**.
 - **Alerts**: the deployment's notifications, the same list as the bell in the
   dashboard. The line under an alert says what tapping it does; swipe one to
-  dismiss it. See [Alerts](#alerts).
+  dismiss it. The alert for an issue assigned to you goes away by itself when
+  the issue is closed. See [Alerts](#alerts).
 - **Issues**: the issue tracker, every issue you can see, not only those an
-  alert pointed at. **Open** (the default), **Assigned to me** or **All**,
-  closed ones included; tap one to read it, comment, hand it to an agent or
-  close it (see [Alerts](#alerts) for what an issue screen offers).
+  alert pointed at. The filter at the top shows **Open** ones (the default),
+  **Closed** ones, **All** of them, or the open ones **Assigned to me**. Tap an
+  issue to read it, comment, hand it to an agent or close it (see
+  [Alerts](#alerts) for what an issue screen offers). Closing one moves it from
+  **Open** to **Closed** straight away.
 
 The agents' Pulse findings are in the Cortex tab.
 
@@ -7703,7 +7707,7 @@ dashboard's Scheduler.
 The Alerts part of the Inbox lists the deployment's notifications. Most of them
 come with a fix, and the line under each one says what tapping it does:
 
-- **Open issue**: an issue assigned to you opens in the app. Read it and its
+- **View issue**: an issue assigned to you opens in the app. Read it and its
   comments, add a comment, or use the **...** button to **Hand to an Agent**
   (it picks the issue up the next time it checks its issues, and comments as it
   works), **Talk It Over with an Agent** (a new conversation about it), or

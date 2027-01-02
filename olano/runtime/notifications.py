@@ -97,6 +97,28 @@ def _restored_action(row: Notification) -> dict[str, str] | None:
     return issue_action(match.group(1))
 
 
+def _about_closed_issue(row: Notification) -> bool:
+    """Whether *row* announces an issue that has been closed since.
+
+    Closing an issue clears its alert (``issues.delivery.settle_closed``), but
+    a bell can hold rows from before it did, or for an issue closed by another
+    process, so the same rule is applied when the store is read from disk.
+    """
+    if row.kind != "issue_assigned":
+        return False
+    match = _ISSUE_ASSIGNED_KEY.match(row.dedupe_key or "")
+    if match is None:
+        return False
+    try:
+        from olano.issues.store import get_issue_store
+
+        issue = get_issue_store().get(int(match.group(1)))
+    except Exception:
+        logger.debug("Could not read the issue of a notification", exc_info=True)
+        return False
+    return issue is not None and issue["state"] == "closed"
+
+
 class _Store:
     """Thread-safe notification list with write-through persistence.
 
@@ -139,6 +161,8 @@ class _Store:
                 item = Notification(**row)
             except TypeError:
                 continue  # a row from a newer/older shape — skip it, don't crash
+            if _about_closed_issue(item):
+                continue
             if item.action is None:
                 item.action = _restored_action(item)
             items.append(item)

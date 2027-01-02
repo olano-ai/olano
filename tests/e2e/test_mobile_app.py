@@ -3171,7 +3171,7 @@ def test_alerts_offer_their_fix(phone: Any, mobile_app: MobileApp) -> None:
     page.locator("ion-tab-button", has_text="Inbox").click()
     _active(page).locator("ion-segment-button", has_text="Alerts").click()
     alerts = _active(page)
-    alerts.get_by_text(f"Open issue #{issue['id']}").wait_for()
+    alerts.get_by_text(f"View issue #{issue['id']}").wait_for()
     alerts.get_by_text("Ask aria to fix it").wait_for()
     alerts.get_by_text("Repair the folders").wait_for()
     _shot(page, "47-actionable-alerts")
@@ -3198,6 +3198,9 @@ def test_alerts_offer_their_fix(phone: Any, mobile_app: MobileApp) -> None:
 
     # A broken connection: ask the agent, with the message ready to send.
     _active(page).locator("ion-back-button").click()
+    _active(page).get_by_text("aria's WhatsApp is not connected").wait_for()
+    # The closed issue no longer asks for anyone.
+    _active(page).get_by_text(f"Issue #{issue['id']} assigned to owner").wait_for(state="detached")
     _active(page).get_by_text("aria's WhatsApp is not connected").click()
     _sheet_choice(page, "Ask aria to Fix It")
     box = _active(page).locator("ion-textarea textarea")
@@ -3226,6 +3229,45 @@ def test_alerts_offer_their_fix(phone: Any, mobile_app: MobileApp) -> None:
     _shot(page, "49-inbox-issues")
     row.click()
     _active(page).locator(".olano-issue-state.closed").wait_for()
+
+
+def test_closed_issues_leave_the_open_list(phone: Any, mobile_app: MobileApp) -> None:
+    """The Issues filter starts on Open, and an issue closed on its own screen
+    is gone from that list on the way back, without the deployment's live
+    events (a phone's connection can lose them)."""
+    from olano.issues.store import get_issue_store
+
+    store = get_issue_store()
+    for title in ("Renew the domain", "Order the badges"):
+        store.create(title=title, body="", author="ai-nova", assignee="human-owner")
+
+    page = phone
+    page.route("**/api/stream", lambda route: route.abort())
+    _connect(page, mobile_app)
+    page.locator("ion-tab-button", has_text="Inbox").click()
+    _active(page).locator("ion-segment-button", has_text="Issues").click()
+    chip = _active(page).locator(".olano-chips ion-chip.ion-color-primary")
+    assert chip.inner_text().strip() == "Open"
+    row = _active(page).locator("ion-item", has_text="Renew the domain")
+    other = _active(page).locator("ion-item", has_text="Order the badges")
+    other.wait_for()
+    _shot(page, "50-issues-open")
+    row.click()
+    _active(page).get_by_role("button", name="Issue actions").click()
+    _sheet_choice(page, "Close Issue")
+    _active(page).locator(".olano-issue-state.closed").wait_for()
+    _active(page).locator("ion-back-button").click()
+    other.wait_for()
+    row.wait_for(state="detached", timeout=3000)
+    _shot(page, "51-issues-after-close")
+
+    _active(page).locator(".olano-chips ion-chip", has_text="Closed").click()
+    row.locator(".olano-issue-closed").wait_for()
+    other.wait_for(state="detached")
+    _shot(page, "52-issues-closed")
+    _active(page).locator(".olano-chips ion-chip", has_text="All").click()
+    row.wait_for()
+    other.wait_for()
 
 
 def test_agent_files(phone: Any, mobile_app: MobileApp, tmp_path: Path) -> None:

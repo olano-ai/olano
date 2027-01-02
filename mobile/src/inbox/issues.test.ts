@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { IssueEvent } from "../net/types.ts";
-import { agentPrincipal, bareName, eventLine, issueDraft, issueQuery, myPrincipal, principalKind } from "./issues.ts";
+import type { Issue, IssueEvent } from "../net/types.ts";
+import { agentPrincipal, bareName, eventLine, issueDraft, issueQuery, myPrincipal, principalKind, withIssue } from "./issues.ts";
 
 const event = (kind: string, payload: IssueEvent["payload"] = {}, actor = "human-carlos"): IssueEvent => ({
   id: 1,
@@ -36,10 +36,30 @@ test("asking an agent about an issue names it", () => {
   assert.equal(issueDraft({ id: 56, title: "Fix login" }), 'Let\'s talk about issue #56, "Fix login". Read it with its comments first.');
 });
 
-test("the issue filters ask the tracker for open ones, mine, or all", () => {
+test("the issue filters ask the tracker for open, closed, all, or mine", () => {
   assert.equal(myPrincipal({ user: { username: "carlos" } }), "human-carlos");
   assert.equal(myPrincipal(null), "human-owner");
   assert.deepEqual(issueQuery("open", "human-carlos"), { state: "open", assignee: "" });
   assert.deepEqual(issueQuery("mine", "human-carlos"), { state: "open", assignee: "human-carlos" });
   assert.deepEqual(issueQuery("all", "human-carlos"), { state: "all", assignee: "" });
+  assert.deepEqual(issueQuery("closed", "human-carlos"), { state: "closed", assignee: "" });
+});
+
+test("a changed issue moves between the filters' lists at once", () => {
+  const me = "human-carlos";
+  const issue = (id: number, state: Issue["state"], assignee = me) => ({ id, state, assignee }) as Issue;
+  const ids = (list: Issue[] | undefined) => list?.map((i) => i.id);
+  const open = [issue(3, "open"), issue(2, "open"), issue(1, "open")];
+  const closed = issue(2, "closed");
+  assert.deepEqual(ids(withIssue(open, "open", closed, me)), [3, 1]);
+  assert.deepEqual(ids(withIssue(open, "mine", closed, me)), [3, 1]);
+  assert.deepEqual(ids(withIssue([issue(9, "closed")], "closed", closed, me)), [2, 9]);
+  const all = withIssue(open, "all", closed, me);
+  assert.deepEqual(ids(all), [2, 3, 1]);
+  assert.equal(all?.[0].state, "closed");
+  // Reopened: back among the open ones. Handed to an agent: no longer mine.
+  assert.deepEqual(ids(withIssue([issue(3, "open")], "open", issue(2, "open"), me)), [2, 3]);
+  assert.deepEqual(ids(withIssue(open, "mine", issue(3, "open", "ai-nova"), me)), [2, 1]);
+  // Not loaded yet: one issue must not pass for the whole list.
+  assert.equal(withIssue(undefined, "closed", closed, me), undefined);
 });

@@ -238,6 +238,56 @@ class TestHumanDelivery:
         assert calls == []
 
 
+class TestClosedIssueAlerts:
+    """The alert asks someone to act on the issue, so it goes when the issue
+    does, whichever surface closed it."""
+
+    @pytest.fixture
+    def assigned(self, as_agent, monkeypatch):
+        import olano.runtime.notifications as notifications
+
+        monkeypatch.setattr("olano.issues.principals._agent_roster", lambda: ["scout"])
+        monkeypatch.setattr("olano.issues.principals._human_roster", lambda: ["carlos"])
+        notifications.reset_for_tests()
+        # Eleven issues, so that closing #1 would catch a prefix match on #11.
+        for n in range(11):
+            issue_tools.issue_create.func(
+                title=f"unrelated topic {n}", assignee="carlos", allow_duplicate=True
+            )
+        yield notifications
+        notifications.reset_for_tests()
+
+    @staticmethod
+    def _issues(notifications):
+        return {r["dedupe_key"].split("-")[1] for r in notifications.list_notifications()}
+
+    def test_an_agent_closing_it_clears_only_its_alert(self, assigned):
+        assert len(self._issues(assigned)) == 11
+        assert "Closed" in issue_tools.issue_close.func(1)
+        assert self._issues(assigned) == {str(n) for n in range(2, 12)}
+
+    def test_closing_it_over_the_api_clears_its_alert(self, assigned):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from olano.runtime.issues_routes import register_issues_routes
+
+        app = FastAPI()
+        register_issues_routes(app)
+        client = TestClient(app)
+        assert client.post("/api/issues/1/comment", json={"body": "hi"}).status_code == 200
+        assert "1" in self._issues(assigned)
+        closed = client.post("/api/issues/1/close", json={})
+        assert closed.json()["issue"]["state"] == "closed"
+        assert self._issues(assigned) == {str(n) for n in range(2, 12)}
+
+    def test_alerts_left_by_earlier_closes_go_on_restart(self, assigned):
+        get_issue_store().set_state(3, actor="human-carlos", state="closed")
+        assert "3" in self._issues(assigned)
+        assigned.reset_for_tests()  # a fresh process reading the file
+        assert self._issues(assigned) == {str(n) for n in range(1, 12)} - {"3"}
+
+
 class TestIssuePoll:
     """Dedicated delivery poll — decoupled from the heartbeat by design."""
 
