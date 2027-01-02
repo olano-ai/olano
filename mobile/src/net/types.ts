@@ -50,6 +50,15 @@ export interface Agent {
   color?: string | null;
 }
 
+/** `GET /api/agents/{name}`: the agent's configuration, as far as its page shows it. */
+export interface AgentDetail {
+  name: string;
+  display_name?: string;
+  title?: string;
+  description?: string;
+  system_prompt?: string;
+}
+
 export interface ThreadSummary {
   id: string;
   name?: string;

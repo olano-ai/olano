@@ -760,7 +760,7 @@ nothing here applies to them.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `enabled` | boolean | `true` | When `true` (the default), a non-admin member may create an agent for themselves. They become its **owner**, so they can edit and delete the one they made — and nothing else changes about what a member may do. Set `false` to make agent creation admin-only. |
+| `enabled` | boolean | `true` | When `true` (the default), a non-admin member may create an agent for themselves. They become its **owner**, so they can change its name, description, system prompt and emoji — and nothing else changes about what a member may do. Set `false` to make agent creation admin-only. |
 | `max_per_user` | integer | `3` | How many agents one person may own before further creation is refused. Clamped to 1–100. Admins are not counted or limited. |
 | `allowed_archetypes` | string[] | `[]` | Which templates a member may build from. **Empty means any template**, which is the default. A non-empty list is strict: only those templates, and building from scratch is refused too — so use it when you want people choosing from a menu you curated rather than describing a bot freehand. Names are the template ids shown in the New bot picker. |
 

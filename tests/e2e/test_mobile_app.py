@@ -3472,6 +3472,117 @@ def test_agent_page_and_admin_controls(phone: Any, mobile_app: MobileApp) -> Non
     info.get_by_text("Scheduled Tasks", exact=True).wait_for()
 
 
+def _agent_config(name: str) -> dict[str, Any]:
+    path = Path(os.environ["LIONCLAW_HOME"]) / "agents" / name / "agent.json5"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _give_nova_a_prompt() -> str:
+    prompt = "You are Nova, a research analyst.\n\n" + "\n".join(
+        f"{n}. Check every figure against its source before you report it." for n in range(1, 13)
+    )
+    path = Path(os.environ["LIONCLAW_HOME"]) / "agents" / "nova" / "agent.json5"
+    path.write_text(json.dumps({**_agent_config("nova"), "system_prompt": prompt}))
+    return prompt
+
+
+def test_an_admin_reads_and_edits_who_an_agent_is(phone: Any, mobile_app: MobileApp) -> None:
+    """The agent's page shows its name, description and system prompt, and an
+    admin's edit lands in the agent's configuration, touching nothing else."""
+    _give_nova_a_prompt()
+    before = _agent_config("nova")
+    page = phone
+    _connect(page, mobile_app)
+    _open_agent(page, "nova")
+    _active(page).get_by_label("About nova").click()
+
+    info = _active(page)
+    about = info.locator(".olano-about")
+    about.get_by_text(before["description"]).wait_for(timeout=20000)
+    _shot(page, "47-agent-about")
+    about.get_by_text("You are Nova, a research analyst.").click()
+    reader = page.locator("ion-modal:visible")
+    reader.get_by_text("12. Check every figure").wait_for()
+    _shot(page, "48-agent-prompt")
+    reader.get_by_role("button", name="Done").click()
+    reader.wait_for(state="hidden")
+
+    edit = info.get_by_role("button", name="Edit name, description and system prompt")
+    edit.click()
+    editor = page.locator("ion-modal:visible")
+    save = editor.get_by_role("button", name="Save")
+    editor.locator("ion-input input").fill("Nova the Analyst")
+    _shot(page, "49-agent-edit")
+    # Leaving with changes asks first, and Discard leaves the agent as it was.
+    editor.get_by_role("button", name="Cancel").click()
+    _sheet_choice(page, "Discard Changes")
+    editor.wait_for(state="hidden")
+    assert _agent_config("nova") == before
+
+    edit.click()
+    assert editor.locator("ion-input input").input_value() == ""
+    editor.locator("ion-input input").fill("Nova the Analyst")
+    editor.locator("ion-textarea textarea").last.fill("You are Nova. Be brief.")
+    save.click()
+    editor.wait_for(state="hidden")
+    info.get_by_role("heading", name="Nova the Analyst", level=2).wait_for()
+    about.get_by_text("You are Nova. Be brief.").wait_for()
+    assert _agent_config("nova") == {
+        **before,
+        "display_name": "Nova the Analyst",
+        "system_prompt": "You are Nova. Be brief.",
+    }
+
+
+@pytest.mark.parametrize("role", ["member", "owner"])
+def test_who_an_agent_is_for_its_owner_and_a_member(
+    phone: Any, mobile_app: MobileApp, role: str
+) -> None:
+    """Neither is an admin: the agent's owner edits who it is, a member reads
+    it with no Edit, and the deployment refuses a member's save."""
+    from olano.config.home import update_home_config
+    from olano.users.store import get_user_store
+
+    _give_nova_a_prompt()
+    update_home_config({"multi_user_enabled": True})
+    store = get_user_store()
+    member = store.create_user("kim@example.com", "correct horse battery", name="Kim Lee")
+    store.db.grant_access(member.id, "nova", role=role)
+
+    page = phone
+    page.get_by_text("Connect to your Olano").wait_for()
+    page.locator("ion-input input").fill(mobile_app.base_url)
+    page.get_by_role("button", name="Continue").click()
+    page.locator("ion-input input[type='email']").fill("kim@example.com")
+    page.locator("ion-input input[type='password']").fill("correct horse battery")
+    page.get_by_role("button", name="Sign in").click()
+    _active(page).get_by_text("nova", exact=True).wait_for(timeout=20000)
+    _open_agent(page, "nova")
+    _active(page).get_by_label("About nova").click()
+
+    info = _active(page)
+    info.get_by_text("You are Nova, a research analyst.").wait_for(timeout=20000)
+    _shot(page, f"50-agent-about-{role}")
+    edit = info.get_by_role("button", name="Edit name, description and system prompt")
+    if role == "owner":
+        edit.click()
+        editor = page.locator("ion-modal:visible")
+        editor.locator("ion-textarea textarea").last.fill("You are Nova. Be brief.")
+        editor.get_by_role("button", name="Save").click()
+        editor.wait_for(state="hidden")
+        info.get_by_text("You are Nova. Be brief.").wait_for()
+        assert _agent_config("nova")["system_prompt"] == "You are Nova. Be brief."
+        return
+    info.get_by_text("Only an admin or this agent's owner can change these.").wait_for()
+    assert edit.count() == 0
+    answer = page.evaluate(
+        """async () => (await fetch('/api/agents/nova', {method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({system_prompt: 'x'})})).status"""
+    )
+    assert answer == 403
+
+
 def test_mascot_picker(phone: Any, mobile_app: MobileApp) -> None:
     """An admin changes an agent's mascot on its page: the shape, a suggested
     color, a color of their own, the emoji and back. The deployment keeps it."""

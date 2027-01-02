@@ -4288,7 +4288,7 @@ nothing here applies to them.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `enabled` | boolean | `true` | When `true` (the default), a non-admin member may create an agent for themselves. They become its **owner**, so they can edit and delete the one they made — and nothing else changes about what a member may do. Set `false` to make agent creation admin-only. |
+| `enabled` | boolean | `true` | When `true` (the default), a non-admin member may create an agent for themselves. They become its **owner**, so they can change its name, description, system prompt and emoji — and nothing else changes about what a member may do. Set `false` to make agent creation admin-only. |
 | `max_per_user` | integer | `3` | How many agents one person may own before further creation is refused. Clamped to 1–100. Admins are not counted or limited. |
 | `allowed_archetypes` | string[] | `[]` | Which templates a member may build from. **Empty means any template**, which is the default. A non-empty list is strict: only those templates, and building from scratch is refused too — so use it when you want people choosing from a menu you curated rather than describing a bot freehand. Names are the template ids shown in the New bot picker. |
 
@@ -4945,7 +4945,10 @@ per-agent access grants. Without it, Olano runs single-user: everyone who can
 reach the dashboard is the owner. Managed deployments have it on by default.
 
 How access works: one or more **admins** configure everything and manage users.
-Each agent has an owner plus a flat list of members who may chat with it. Admins
+Each agent has an owner plus a flat list of members who may chat with it. An
+agent's owner can change its display name, description, system prompt and emoji,
+in the dashboard and the phone app, without being an admin; its model, tools,
+channels and every other setting stay with admins. Members only read them. Admins
 can reach every agent without holding an explicit grant — so the per-agent
 access list under-reports who can administer an agent, and the **Admin** page's
 access overview (account menu → Admin) is the complete picture. Bulk actions apply a role across many
@@ -7697,8 +7700,18 @@ example), or **Stopped** when someone stopped it. Administrators also get:
   until someone starts it again, and it stays stopped if the deployment
   restarts.
 
+**About** shows who the agent is: its name, its handle (the permanent
+identifier other agents use), its description, and its system prompt, the
+standing instructions it follows. Tap the system prompt to read all of it.
+Everyone who can chat with the agent can read these, as in the dashboard.
+
 Administrators and the agent's owners also get:
 
+- **Edit**, next to About, which changes the name, the description and the
+  system prompt. The handle never changes. A running agent picks up a new name
+  or system prompt within a few seconds, without a restart. These are the same
+  fields as the agent's **Overview** tab in the dashboard, so a change made in
+  one place shows in the other.
 - **Mascot**: the face the agent wears when it has no photo. Tap a shape (star,
   circle, square, triangle, flower or spark) and a color, or use the last circle
   for a color of your own. **Surprise Me** picks a random one, and **Use the
@@ -7707,7 +7720,7 @@ Administrators and the agent's owners also get:
   shows everywhere, in the dashboard too.
 
 Everyone else who can chat with the agent sees the status and the reason, without
-the buttons or the mascot picker. The page also
+the buttons, **Edit** or the mascot picker. The page also
 leads to the agent's conversations, files and scheduled tasks.
 
 #### Files and sharing into Olano

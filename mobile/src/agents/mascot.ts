@@ -9,18 +9,6 @@
  * Pure, so `node --test` covers it.
  */
 
-import type { Me } from "../net/types.ts";
-
-/**
- * Whether this person may change the agent's face: an administrator, or an
- * owner of that agent. The deployment checks every save itself
- * (`assert_agent_admin`); this only decides what the app draws.
- */
-export function mayChangeFace(me: Me | null, agent: string): boolean {
-  if (!me) return false;
-  return !!me.user?.is_admin || me.multi_user === false || !!me.agents?.some((a) => a.agent_name === agent && a.role === "owner");
-}
-
 export interface MascotOptions {
   shapes: string[];
   /** Suggested colors, `#rrggbb`. Any other hex color is accepted too. */
