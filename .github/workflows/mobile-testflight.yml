@@ -45,6 +45,11 @@ permissions:
 jobs:
   testflight:
     name: Build, sign and upload to TestFlight
+    # Only the owner releases the app. Running a workflow already needs write
+    # access to the repository; this narrows it to one account, re-runs
+    # included (triggering_actor is whoever pressed the button this time).
+    # Anyone else's run is skipped before a runner or a secret is touched.
+    if: github.triggering_actor == 'cchacons'
     runs-on: xcode-27
     timeout-minutes: 60
     env:

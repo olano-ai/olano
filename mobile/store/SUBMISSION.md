@@ -101,6 +101,8 @@ demo).
 ### 1.3 A build
 
 - [ ] Actions tab, **Mobile TestFlight**, Run workflow on the release commit.
+      Only the owner's GitHub account (`cchacons`) can run it or **Mobile
+      Google Play**; a run started by anyone else is skipped.
       It builds with Xcode on macOS, signs automatically with the API key,
       numbers the build `100 + run number` and uploads. Wait for Apple's
       processing email (10 to 30 minutes).
