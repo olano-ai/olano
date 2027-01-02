@@ -17,6 +17,7 @@ import type {
   ServiceUsage,
   Issue,
   IssueEvent,
+  IssuePeople,
   Agent,
   CascadeState,
   CortexItemDetail,
@@ -453,6 +454,7 @@ export class Api {
     this.get<{ issues: Issue[] }>(
       `/api/issues?state=${state}&sort=updated&limit=200${assignee ? `&assignee=${encodeURIComponent(assignee)}` : ""}`,
     );
+  issuePeople = () => this.get<IssuePeople>("/api/issues/meta");
   issue = (id: number) => this.get<{ issue: Issue; events: IssueEvent[] }>(`/api/issues/${id}`);
   commentIssue = (id: number, body: string) => this.post<{ issue: Issue }>(`/api/issues/${id}/comment`, { body });
   closeIssue = (id: number) => this.post<{ issue: Issue }>(`/api/issues/${id}/close`, {});

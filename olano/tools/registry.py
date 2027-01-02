@@ -324,6 +324,7 @@ _COMPOSITE_BUNDLES: dict[str, list[str]] = {
         "pulse_reject",
         "pulse_defer",
         "pulse_clear_expired",
+        "ask_user",
         "approvals_list",
         "approvals_approve",
         "approvals_reject",
@@ -552,13 +553,6 @@ def apply_tool_tags(tools: Any) -> None:
 # them in — so resolve_tools skips them silently instead of crying "unknown tool".
 _BACKEND_BUILTIN_TOOLS: frozenset[str] = frozenset({"ls", "read_file", "write_file", "edit_file"})
 
-# Tools that no longer exist. Migration 0023 strips them from agent.json5 on
-# upgrade, but an archetype installed afterwards from an older pack can still
-# list one, and "unknown tool" on every boot would be noise about a name the
-# operator cannot act on. ``ask_user`` drew a picker on the terminal chat,
-# which was removed.
-_RETIRED_TOOLS: frozenset[str] = frozenset({"ask_user"})
-
 
 def resolve_tools(tool_names: list[str]) -> list[Any]:
     """Resolve a list of tool name strings into callable tool objects.
@@ -585,7 +579,7 @@ def resolve_tools(tool_names: list[str]) -> list[Any]:
         if tool is None:
             # Backend-provided builtins are added by the deepagents backend, not
             # here — skip quietly rather than warning about a non-issue.
-            if name not in _BACKEND_BUILTIN_TOOLS and name not in _RETIRED_TOOLS:
+            if name not in _BACKEND_BUILTIN_TOOLS:
                 print(f"Warning: unknown tool '{name}', skipping.")
             continue
         resolved.append(tool)

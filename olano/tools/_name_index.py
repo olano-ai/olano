@@ -116,6 +116,7 @@ NAME_INDEX: dict[str, str] = {
     "asana_list_tasks": "olano.tools.asana_tools",
     "asana_move_task": "olano.tools.asana_tools",
     "asana_update_task": "olano.tools.asana_tools",
+    "ask_user": "olano.tools.pulse_tools",
     "audio_to_text": "olano.tools.media_tools",
     "av_get_commodity": "olano.tools.alpha_vantage_tools",
     "av_get_company_overview": "olano.tools.alpha_vantage_tools",

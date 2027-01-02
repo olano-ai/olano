@@ -27,13 +27,13 @@ import {
 import { arrowUp, ellipsisHorizontal } from "ionicons/icons";
 import { useState } from "react";
 
-import { agentPrincipal, bareName, eventLine, issueDraft, principalKind } from "../../inbox/issues.ts";
+import { agentPrincipal, bareName, eventLine, issueDraft, issueListFilter, principalKind, withIssue } from "../../inbox/issues.ts";
 import { haptic } from "../../native/haptics.ts";
 import { startDraft } from "../../native/shareIn.ts";
 import { messageOf } from "../../native/shell.ts";
 import type { Issue, IssueEvent } from "../../net/types.ts";
 import { useRouteParams } from "../../routeParams.ts";
-import { invalidate, useResource } from "../../state/resources.ts";
+import { invalidate, patchResources, useResource } from "../../state/resources.ts";
 import { currentApi } from "../../state/session.ts";
 import { Avatar, displayName } from "../../ui/Avatar.tsx";
 import { ErrorNote } from "../../ui/Empty.tsx";
@@ -67,10 +67,19 @@ export function IssuePage() {
   async function change(run: () => Promise<{ issue: Issue }>, done?: string) {
     setBusy(true);
     try {
-      await run();
+      const changed = (await run()).issue;
+      // The Inbox's lists now, not when the deployment's live event arrives
+      // (it may not, on a phone's connection).
+      patchResources<Issue[] | undefined>("issues:list:", (list, listKey) => {
+        const filter = issueListFilter(listKey);
+        return filter ? withIssue(list, filter, changed) : list;
+      });
       void haptic("success");
       if (done) void toast({ message: done, duration: 2500 });
       invalidate(key);
+      invalidate("issues:list:");
+      // Closing an issue clears the alert that announced it.
+      if (changed.state === "closed") invalidate("notifications");
       return true;
     } catch (e) {
       void toast({ message: messageOf(e), duration: 4000, color: "danger" });

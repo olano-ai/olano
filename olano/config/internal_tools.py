@@ -420,7 +420,11 @@ _OPS_TOOL_DESCRIPTIONS: dict[str, str] = {
     "pulse_reject": "Reject a PULSE item.",
     "pulse_undo": "Undo an autonomous artifact by restoring its backup.",
     "pulse_clear_expired": "Clear expired curated PULSE items.",
-    "approvals_list": "List items waiting for approval.",
+    "ask_user": (
+        "Ask a person for a yes or no: the request waits in Approvals until someone answers, "
+        "and the answer starts the agent again."
+    ),
+    "approvals_list": "List items waiting for approval, this agent's own requests included.",
     "approvals_approve": "Approve an approval item and run its action.",
     "approvals_reject": "Reject an approval item.",
     "approvals_defer": "Defer an approval item for a number of hours.",

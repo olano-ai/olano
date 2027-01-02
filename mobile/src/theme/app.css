@@ -634,6 +634,12 @@ ion-button[fill="clear"] ion-spinner[slot="start"] {
   color: var(--ion-color-danger);
 }
 
+/* An agent's own request explains itself over several lines. */
+.olano-approval-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .olano-approval-buttons {
   display: flex;
   justify-content: flex-end;
@@ -3111,6 +3117,8 @@ ion-footer.olano-composer::before {
 
 .olano-pick-mark.on {
   background: var(--ion-color-primary);
+  /* Dark on the Volt theme's lime. */
+  color: var(--ion-color-primary-contrast);
   box-shadow: none;
 }
 
@@ -4180,6 +4188,22 @@ ion-footer.olano-composer::before {
 }
 
 /* The Inbox's issue list. */
+.olano-assignee-chip ion-icon {
+  margin: 0 -2px 0 4px;
+  font-size: 14px;
+  color: inherit;
+}
+
+.olano-assignee-picture {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-end: 12px;
+  color: var(--olano-muted);
+  font-size: 22px;
+}
+
 .olano-issue-number {
   color: var(--olano-muted);
   font-weight: 500;

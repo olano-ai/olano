@@ -205,6 +205,10 @@ export interface PulseItem {
 
 export interface HitlPending {
   id: string;
+  /** "request": the agent asked with ask_user (title + details). Absent on an older runtime. */
+  kind?: "action" | "request";
+  title?: string;
+  details?: string;
   agent: string;
   action: string;
   description?: string;
@@ -341,6 +345,14 @@ export interface Issue {
   closed_at?: string | null;
   /** In lists only. */
   comment_count?: number;
+}
+
+/** Who can hold an issue (part of `/api/issues/meta`), as principals. */
+export interface IssuePeople {
+  agents: string[];
+  humans: string[];
+  /** Only the people whose name differs from their handle. */
+  display_names?: Record<string, string>;
 }
 
 /** What happened to an issue, oldest first: comments, assignments, closes and reopens. */

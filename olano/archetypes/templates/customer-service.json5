@@ -131,7 +131,7 @@
     "pulse_list", "pulse_generate", "pulse_accept", "pulse_defer", "pulse_reject",
     "pulse_undo", "pulse_clear_expired",
     "approvals_list", "approvals_approve", "approvals_reject", "approvals_defer",
-    "approvals_clear_expired",
+    "approvals_clear_expired", "ask_user",
     "ops_list", "ops_reject", "ops_defer", "ops_clear_expired",
   ],
 

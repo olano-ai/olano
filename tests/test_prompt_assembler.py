@@ -258,7 +258,7 @@ class TestSnapshotsAndCache:
             "## Tool-use guardrails\n"
             "Your tools are exactly: "
             "`approvals_approve`, `approvals_clear_expired`, `approvals_defer`, "
-            "`approvals_list`, `approvals_reject`, "
+            "`approvals_list`, `approvals_reject`, `ask_user`, "
             "`chat_info`, `chat_messages_recent`, `chat_messages_search`, "
             "`chats_find`, `chats_find_user`, "
             # No cortex_* item tools: the Cortex engine is off by default, and
@@ -399,6 +399,7 @@ class TestSnapshotsAndCache:
             "- `approvals_defer`\n"
             "- `approvals_list`\n"
             "- `approvals_reject`\n"
+            "- `ask_user`\n"
             "- `chat_info`\n"
             "- `chat_messages_recent`\n"
             "- `chat_messages_search`\n"

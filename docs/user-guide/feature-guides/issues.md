@@ -20,7 +20,8 @@ people match you get an error naming both rather than a guess.
 **Delivery differs by kind.** Assign an issue to an agent and it picks it up on
 its own poll (default every 15 minutes) and starts working. Assign one to a
 person and they get a dashboard notification — click the row, in the bell or in
-the Overview list, and it opens that issue's own page. Set
+the Overview list, and it opens that issue's own page. Closing the issue clears
+that notification. Set
 `issues.auto_process: false` on an agent for manual mode, where issues wait
 until a human prompts the agent or a scheduled job runs.
 

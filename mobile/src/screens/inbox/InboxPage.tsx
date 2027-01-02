@@ -106,7 +106,7 @@ function ApprovalCard({
         <IonNote>{ago(when)}</IonNote>
       </div>
       <h3>{title}</h3>
-      {body && <p>{body}</p>}
+      {body && <p className="olano-approval-body">{body}</p>}
       <div className="olano-approval-buttons">
         <ActionButton fill="outline" color="medium" busy={busy === "decline"} busyLabel="Declining…" disabled={busy !== null} onClick={() => void answer(false)}>
           Decline
@@ -127,7 +127,7 @@ function AlertHint({ note, isAdmin, agentLabel }: { note: Notification; isAdmin:
   if (first.kind === "dashboard") return <p className="olano-alert-hint dashboard">Fixed on the dashboard: {first.label}</p>;
   const text =
     first.kind === "issue"
-      ? `Open issue #${first.id}`
+      ? `View issue #${first.id}`
       : first.kind === "repair_skills"
         ? "Repair the folders"
         : first.kind === "ask_agent"
@@ -204,7 +204,7 @@ export function InboxPage() {
   function actionText(action: AlertAction): string {
     switch (action.kind) {
       case "issue":
-        return `Open Issue #${action.id}`;
+        return `View Issue #${action.id}`;
       case "repair_skills":
         return "Repair Skill Folders";
       case "ask_agent":
@@ -330,8 +330,8 @@ export function InboxPage() {
             {hitl.data?.map((item) => (
               <ApprovalCard
                 key={`h${item.id}`}
-                title={item.description || item.action}
-                body={item.description ? item.action : undefined}
+                title={item.title || item.description || item.action}
+                body={item.kind === "request" ? item.details : item.description ? item.action : undefined}
                 agent={item.agent}
                 risk={item.risk}
                 when={item.created_at}

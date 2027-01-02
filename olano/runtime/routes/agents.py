@@ -1683,6 +1683,9 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
         from olano.runtime import notifications
 
         await asyncio.to_thread(notifications.forget_agent, name)
+        from olano.security import approval_requests
+
+        await asyncio.to_thread(approval_requests.forget_agent, name)
         _api._push_event("agent_deleted", {"name": name})
         _api._broadcast_roster_changed(name)
         return {"ok": True, "name": name}

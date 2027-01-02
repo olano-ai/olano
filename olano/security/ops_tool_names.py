@@ -45,6 +45,7 @@ OPS_TOOL_NAMES: list[str] = [
     "pulse_undo",
     "pulse_clear_expired",
     # Approvals workflow
+    "ask_user",
     "approvals_list",
     "approvals_approve",
     "approvals_reject",

@@ -258,11 +258,15 @@ it. See [Cortex and Pulse](cortex-and-pulse.md).
   cards that need an approval. Answer each with **Approve** or **Decline**.
 - **Alerts**: the deployment's notifications, the same list as the bell in the
   dashboard. The line under an alert says what tapping it does; swipe one to
-  dismiss it. See [Alerts](#alerts).
+  dismiss it. The alert for an issue assigned to you goes away by itself when
+  the issue is closed. See [Alerts](#alerts).
 - **Issues**: the issue tracker, every issue you can see, not only those an
-  alert pointed at. **Open** (the default), **Assigned to me** or **All**,
-  closed ones included; tap one to read it, comment, hand it to an agent or
-  close it (see [Alerts](#alerts) for what an issue screen offers).
+  alert pointed at. The filter at the top shows **Open** ones (the default),
+  **Closed** ones or **All** of them. **Assigned to** next to it narrows the
+  list to the people and agents you tick, one or several; **Everyone** (the
+  default) shows all issues, unassigned ones included. Tap an issue to read it, comment, hand it to an agent or close it (see
+  [Alerts](#alerts) for what an issue screen offers). Closing one moves it from
+  **Open** to **Closed** straight away.
 
 The agents' Pulse findings are in the Cortex tab.
 
@@ -439,7 +443,7 @@ dashboard's Scheduler.
 The Alerts part of the Inbox lists the deployment's notifications. Most of them
 come with a fix, and the line under each one says what tapping it does:
 
-- **Open issue**: an issue assigned to you opens in the app. Read it and its
+- **View issue**: an issue assigned to you opens in the app. Read it and its
   comments, add a comment, or use the **...** button to **Hand to an Agent**
   (it picks the issue up the next time it checks its issues, and comments as it
   works), **Talk It Over with an Agent** (a new conversation about it), or
@@ -890,7 +894,7 @@ on to start with:
 | **Replies** | An agent finished answering a message you sent, and you were not looking at that conversation (the app was in the background and no browser had it open). Not sent for a reply you stopped. | You, the person who sent the message. |
 | **Messages from agents** | An agent decided to tell you something, for example because you asked it to let you know when a long job is done. At most 12 an hour from one agent. | The person the agent is talking to. From a scheduled run or other background work, administrators. Never because a customer on a messenger asked for it. |
 | **Scheduled tasks** | A scheduled task finished with something to say, failed, or was skipped. A task that runs often notifies about its results at most once every 30 minutes. | Administrators only. |
-| **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
+| **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent, or a question the agent asks you itself). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
 | **Issues** | An issue was assigned to you. | You, the person it was assigned to. |
 | **Cortex** | Cortex wants approval for a change to an agent, or found something urgent. Ordinary findings wait in the Cortex tab. | Administrators and members with access to that agent. |
 | **Alerts** | A warning or error appeared on the bell, such as a channel that cannot start. Each problem notifies at most once every six hours. | Administrators only. |
@@ -913,14 +917,17 @@ Android. The phone asks to be unlocked first, then the app answers without
 opening: the approval is decided, or your reply goes into that conversation as
 your next message, and the agent's answer arrives as another notification. An
 action marked high risk has no buttons, so that it is always looked at in the
-app first, and a reply that ran into a problem has no Reply field. If answering
+app first, and a reply that ran into a problem has no Reply field. A question an
+agent asks you itself has the buttons only on a phone with **Show message text**
+on, because without it the notification cannot say what the question is. If answering
 does not work (the deployment cannot be reached, or you need to sign in again),
 a notification says so; tap it to open the app. A reply sent while the agent is
 still working on your last message is not sent; the notification says so.
 
 An approval nobody answers is rejected when the agent's approval timeout runs
 out, five minutes unless the agent sets `security.hitl_timeout_seconds`
-(see [Human in the loop and approvals](human-in-the-loop.md)). Keep
+(see [Human in the loop and approvals](human-in-the-loop.md)). A question an
+agent asks you itself has no time limit. Keep
 **Approvals** on if you rely on answering them from your phone.
 
 ### What a notification contains

@@ -74,6 +74,26 @@ def issue_action(issue_id: int | str) -> dict[str, str]:
     return {"label": "Open issue", "href": f"/issues?issue={issue_id}"}
 
 
+def settle_closed(issue: dict) -> None:
+    """Clear the assignment alerts of an issue that was closed. Never raises.
+
+    The alert asks a person to act on the issue, so it goes when the issue
+    does; left behind, the bell and the phone's Alerts listed finished work as
+    if it still waited. A reopened issue is back on the Issues lists.
+    """
+    if issue.get("state") != "closed":
+        return
+    try:
+        from olano.runtime.notifications import resolve_where
+
+        prefix = f"issue-{issue['id']}-assign-"
+        resolve_where(
+            lambda n: n.kind == "issue_assigned" and (n.dedupe_key or "").startswith(prefix)
+        )
+    except Exception:
+        logger.debug("could not clear a closed issue's alerts", exc_info=True)
+
+
 def notify_assignment(issue: dict, actor: str) -> None:
     """Best-effort, never raises. No-op unless the assignee is a human."""
     assignee = str(issue.get("assignee") or "")

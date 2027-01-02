@@ -41,7 +41,8 @@ UTC = timezone.utc
 #: config-schedule path so both autonomous entry points say the same thing.
 AUTONOMOUS_DIRECTIVE = (
     "[Autonomous scheduled task — execute directly and completely. "
-    "Do NOT ask the user for confirmation or approval before acting.]"
+    "Do NOT ask the user for confirmation or approval before acting, "
+    "unless the task below tells you to.]"
 )
 
 #: A run that starts this much after its due time tells the agent so. Under

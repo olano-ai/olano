@@ -16,6 +16,10 @@ import { subscribeResume, shouldRefetch } from "../../core/lifecycle";
 
 export interface PendingApproval {
   id: string;
+  /** "request": the agent's own question (ask_user), read as title + details. */
+  kind?: "action" | "request";
+  title?: string;
+  details?: string;
   agent: string;
   action: string;
   description: string;

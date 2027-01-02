@@ -310,6 +310,40 @@ def inbox_approval_needed(*, request_id: str, agent: str, action: str, risk: str
         return False
 
 
+def approval_requested(*, request_id: str, agent: str, title: str = "") -> bool:
+    """An agent asked a person for a yes or no (``ask_user``).
+
+    The question is the agent's own text, so only a phone that shows message
+    text gets it; without it nobody can tell what they would be approving, and
+    the Approve / Decline buttons are left off.
+    """
+    if not _active():
+        return False
+    try:
+        devices = _devices(agent_audience(agent), "approvals")
+        if not devices:
+            return False
+        label = _agent_label(agent)
+        return _submit(
+            PushMessage(
+                devices=devices,
+                title=label,
+                subtitle="Asks for your approval",
+                body="A question waits for your yes or no in Approvals.",
+                preview=_preview(title),
+                previews=_settings().previews,
+                data=_agent_data("inbox_approval", agent, label, item_id=request_id),
+                collapse_key=f"inbox:{request_id}"[:64],
+                channel="approvals",
+                category="approval",
+                category_needs_text=True,
+            )
+        )
+    except Exception:
+        logger.debug("push: approval_requested failed", exc_info=True)
+        return False
+
+
 def browser_check_needed(*, agent: str, site: str) -> bool:
     """The agent's browser is waiting for a person to pass a site's
     "verify you are human" check. Goes to everyone who can open the agent's

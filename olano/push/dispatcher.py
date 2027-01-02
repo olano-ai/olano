@@ -78,6 +78,9 @@ class PushMessage:
     #: The app's button set: "approval" shows Approve and Decline, "reply" a
     #: Reply field.
     category: str = ""
+    #: Leave the buttons off on phones that get the fixed body: nobody can answer
+    #: a question they cannot read.
+    category_needs_text: bool = False
     priority: str = "high"
     #: Messages sharing a throttle key within ``throttle_seconds`` are dropped
     #: after the first. Empty means never throttled.
@@ -115,7 +118,9 @@ class PushMessage:
                 for d in self.devices
                 if self.shows_text(d) is shown
             ]
-            content = {**base, "body": text[:BODY_MAX]} if text else base
+            content = {**base, "body": text[:BODY_MAX]} if text else dict(base)
+            if self.category_needs_text and not shown:
+                content.pop("category", None)
             for i in range(0, len(devs), MAX_DEVICES_PER_NOTIFICATION):
                 out.append({**content, "devices": devs[i : i + MAX_DEVICES_PER_NOTIFICATION]})
         return out
