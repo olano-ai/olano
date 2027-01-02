@@ -3481,8 +3481,8 @@ receive; these keys are the deployment-wide limits. See
 <tr>
 <td><code>previews</code></td>
 <td>boolean</td>
-<td><code>false</code></td>
-<td>Put the start of a reply, or a Cortex finding's title, into the notification. Off, a notification names the agent and the reason ("Replied to your message.") and nothing anyone wrote. On, that text passes through Apple's or Google's notification service on its way to the phone. Applies to the next notification.</td>
+<td>not set</td>
+<td>Whether notifications may carry message text: the start of what an agent wrote, a Cortex finding's title, the name of a task or an issue. Not set, each phone decides with <strong>Show message text</strong> (off until the person turns it on). <code>true</code>: shown on every phone that has not switched it off. <code>false</code>: never, and the switch on the phone is locked. Without it, a notification names the agent and the reason and nothing anyone wrote. With it, that text passes through Apple's or Google's notification service on its way to the phone. Applies to the next notification.</td>
 </tr>
 <tr>
 <td><code>cortex_min_priority</code></td>
