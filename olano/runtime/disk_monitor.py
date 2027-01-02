@@ -320,7 +320,9 @@ ACTION_REGISTRY: dict[str, ActionSpec] = {
             kind="command",
             safe=False,
             binary="docker",
-            argv=("docker", "system", "prune", "-af"),
+            # Never an agent's sandbox: one that is stopped may be mid-copy, or
+            # kept because its home folder could not be copied out yet.
+            argv=("docker", "system", "prune", "-af", "--filter", "label!=lionclaw.signature"),
             timeout_seconds=900,
             needs_docker_daemon=True,
         ),

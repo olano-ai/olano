@@ -222,8 +222,9 @@ def _container_signature(
     extra_mounts: list[tuple[str, str, str]],
     memory: str,
     cpus: float,
+    home: str | None = None,
 ) -> str:
-    payload = {
+    payload: dict[str, Any] = {
         # Bump when _base_run_args changes what a container gets beyond these
         # inputs (mounts, env, hardening), OR when the image's baked content
         # must reach containers that already exist. The signature otherwise
@@ -259,6 +260,10 @@ def _container_signature(
         "memory": memory,
         "cpus": cpus,
     }
+    # Only when there is one, so a container without a kept home (an operator's
+    # own image) keeps the signature it already has.
+    if home:
+        payload["home"] = home
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -1213,6 +1218,11 @@ class OlanoDockerBackend(BaseSandbox):
         self._agent_name: str | None = None
         self._workspace_root: Path | None = None
         self._extra_mounts: list[tuple[str, str, str]] = []  # (host_path, container_path, mode)
+        #: Where agents' home folders are kept (``None`` = this backend's home
+        #: lives and dies with its container); see ``keep_home_under``.
+        self._homes_dir: Path | None = None
+        self._home_mount: str | None = None
+        self._home_report: dict[str, Any] = {"kept": False, "held": False, "detail": ""}
         self._network: str | None = None  # resolved lazily; see _effective_network
         # This agent's own egress lists, read once per backend instance. An
         # edit in the dashboard reloads the agent, which builds a new backend,
@@ -1233,6 +1243,34 @@ class OlanoDockerBackend(BaseSandbox):
     def workspace_root(self) -> Path | None:
         """The host workspace bind-mounted into this container (``None`` before ``start``)."""
         return self._workspace_root
+
+    def keep_home_under(self, homes_dir: Path) -> None:
+        """Keep this agent's home folder on the host. Call before ``start``."""
+        self._homes_dir = homes_dir
+
+    def home_report(self) -> dict[str, Any]:
+        """``kept``: the home outlives the container. ``held``: a replacement
+        was called off because the home could not be copied out of the old one."""
+        return dict(self._home_report)
+
+    def reset_home(self) -> bool:
+        """Put the home folder back to what the image ships.
+
+        Returns True when it took effect in the running container, False when
+        the agent must restart first (its container still has the old, unkept
+        home, which the next start replaces).
+        """
+        from olano.backends import sandbox_home
+
+        if self._homes_dir is None or not self._container_name:
+            raise sandbox_home.SandboxHomeError("this sandbox keeps no home folder")
+        sandbox_home.reset(
+            self._homes_dir,
+            self._container_name,
+            image=self._config.image,
+            agent=self._agent_name or "agent",
+        )
+        return self._home_mount is not None
 
     # ── lifecycle ──────────────────────────────────────────────────────────────
 
@@ -1329,13 +1367,18 @@ class OlanoDockerBackend(BaseSandbox):
 
     def _base_run_args(self) -> list[str]:
         assert self._workspace_root is not None
-        return hardened_run_args(
+        args = hardened_run_args(
             network=self._effective_network(),
             memory=self._effective_memory(),
             cpus=self._effective_cpus(),
             workspace_root=self._workspace_root,
             extra_mounts=self._extra_mounts,
         )
+        if self._home_mount:
+            from olano.backends.sandbox_home import CONTAINER_HOME
+
+            args += ["-v", f"{self._home_mount}:{CONTAINER_HOME}:rw"]
+        return args
 
     def _start_ephemeral(self) -> None:
         args = self._base_run_args()
@@ -1464,20 +1507,116 @@ class OlanoDockerBackend(BaseSandbox):
             extra_mounts=self._extra_mounts,
             memory=self._effective_memory(),
             cpus=self._effective_cpus(),
+            home=self._home_mount,
         )
+
+    def _prepare_home(self, name: str, existing: dict[str, Any] | None) -> bool:
+        """Settle where this agent's home lives, BEFORE its container may go.
+
+        Returns False when the container must not be replaced: its home holds
+        the only copy of the agent's files and could not be copied out. True in
+        every other case, with ``_home_mount`` set when the home is kept.
+        """
+        from olano.backends import sandbox_home
+
+        homes = self._homes_dir
+        if homes is None:
+            return True
+        agent = self._agent_name or "agent"
+        image = self._config.image
+        try:
+            if not sandbox_home.exists(homes, name):
+                folder = str(sandbox_home.home_dir(homes.resolve(), name))
+                mounts = (existing or {}).get("Mounts") or []
+                if existing and any(m.get("Source") == folder for m in mounts):
+                    # Somebody deleted the kept folder; the container only ever
+                    # had a view of it. Start over, and read as out of date.
+                    sandbox_home.seed_from_image(homes, name, image=image, agent=agent)
+                    existing.clear()
+                elif existing is not None:
+                    # Stopped, so nothing writes while the copy reads.
+                    _run(["docker", "stop", "-t", "3", name], timeout=30)
+                    existing["State"] = {"Status": "exited"}
+                    sandbox_home.adopt_from_container(homes, name, image=image, agent=agent)
+                else:
+                    sandbox_home.seed_from_image(homes, name, image=image, agent=agent)
+        except sandbox_home.ImageHasNoHome:
+            self._home_report["detail"] = "the sandbox image has no home folder to keep"
+            return True
+        except (sandbox_home.SandboxHomeError, OSError, subprocess.SubprocessError) as exc:
+            self._home_report["detail"] = str(exc)[:300]
+            if existing is None:
+                # Nothing to lose yet; the next start copies out of the container.
+                logger.warning("sandbox %r: home folder is not kept yet: %s", name, exc)
+                return True
+            logger.error(
+                "sandbox %r NOT replaced: its home folder could not be copied out (%s)", name, exc
+            )
+            return False
+        self._home_mount = str(sandbox_home.home_dir(homes, name).resolve())
+        self._home_report = {"kept": True, "held": False, "detail": ""}
+        return True
+
+    def _hold_container(self, name: str, existing: dict[str, Any]) -> None:
+        """Keep running the container whose home could not be copied out.
+
+        Only while it grants no more than the one that would replace it: a share
+        or a fleet grant that was taken away must stay taken away, so a container
+        that still mounts one stays stopped (intact) and the agent gets no shell.
+        """
+        assert self._workspace_root is not None
+        ws = str(self._workspace_root.resolve())
+        allowed = {("/workspace", ws): True, (ws, ws): True}
+        for host, container, mode in self._extra_mounts:
+            allowed[(container, host)] = mode != "ro"
+        network = str((existing.get("HostConfig") or {}).get("NetworkMode") or "")
+        wanted = self._effective_network()
+        extra = [
+            str(m.get("Destination"))
+            for m in existing.get("Mounts") or []
+            if (key := (str(m.get("Destination")), str(m.get("Source")))) not in allowed
+            or (m.get("RW") and not allowed[key])
+        ]
+        if extra or (network != wanted and "none" in (network, wanted)) or network == "host":
+            raise RuntimeError(
+                f"sandbox '{name}' needs replacing, but its home folder could not be copied out "
+                f"({self._home_report['detail']}) and it still has access that was since removed. "
+                "It was stopped and kept; free some disk space and restart the agent"
+            )
+        started = _run(["docker", "start", name], timeout=30)
+        if started.returncode != 0:
+            raise RuntimeError(
+                f"sandbox '{name}' was kept because its home folder could not be copied out "
+                f"({self._home_report['detail']}), and it did not start: {started.stderr.strip()}"
+            )
+        self._home_report["held"] = True
+        self._network_is_usable(name)
 
     def _start_persistent(self) -> None:
         assert self._agent_name is not None and self._workspace_root is not None
         name = _persistent_container_name(self._agent_name, self._workspace_root)
         self._container_name = name
-        network = self._effective_network()
-        sig = self._signature_for(network)
 
         # Inspect existing container
         inspect = _run(["docker", "inspect", name], timeout=10)
+        existing: dict[str, Any] | None = None
         if inspect.returncode == 0:
             try:
-                payload = json.loads(inspect.stdout)[0]
+                existing = json.loads(inspect.stdout)[0]
+            except (ValueError, IndexError):
+                existing = {}
+        elif self._homes_dir is not None and "no such" not in inspect.stderr.lower():
+            # Not "there is no container": docker did not answer. Going on would
+            # start a fresh home beside a container that may hold the real one.
+            raise RuntimeError(f"could not inspect sandbox '{name}': {inspect.stderr.strip()}")
+        if not self._prepare_home(name, existing):
+            self._hold_container(name, existing or {})
+            return
+        network = self._effective_network()
+        sig = self._signature_for(network)
+        if existing is not None:
+            try:
+                payload = existing
                 existing_sig = (payload.get("Config", {}).get("Labels") or {}).get(_LABEL_KEY)
                 is_running = payload.get("State", {}).get("Status") == "running"
                 if existing_sig == sig:

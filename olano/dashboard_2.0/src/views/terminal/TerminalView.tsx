@@ -4,6 +4,9 @@ import { useCurrentAgent } from "../../core/currentAgent";
 import { useCapability } from "../../core/capabilities";
 import { useT } from "../../core/i18n";
 import { useMediaQuery, MOBILE_BREAKPOINT_PX } from "../../core/useMediaQuery";
+import { api } from "../../core/api";
+import { useAuth } from "../../core/auth";
+import { useConfirm } from "../../ui/confirm";
 import { useToast } from "../../ui/toast";
 import { ContextMenu, type MenuState } from "../../ui/ContextMenu";
 import { TerminalIcon, PlusIcon, CloseIcon } from "../../ui/icons";
@@ -44,6 +47,9 @@ function suggestStyle(
 export function TerminalView() {
   const t = useT(STR);
   const toast = useToast();
+  const confirm = useConfirm();
+  const isAdmin = !!useAuth().user?.is_admin;
+  const [resetting, setResetting] = useState(false);
   // The "workspace agent": the sidebar's selection, repeated in this view's own
   // header because a terminal is per agent — its shell runs in that agent's
   // workspace or sandbox — and the strip below shows only that agent's tabs.
@@ -148,6 +154,27 @@ export function TerminalView() {
     if (text) await terminalStore.paste(text);
   }, [t]);
 
+  async function resetHome() {
+    const ok = await confirm({
+      title: t("home.title", { agent }),
+      message: t("home.message", { agent }),
+      confirmLabel: t("home.confirm"),
+      danger: true,
+    });
+    if (!ok) return;
+    setResetting(true);
+    try {
+      const res = await api.post<{ restarted: boolean }>(
+        `/api/agents/${encodeURIComponent(agent)}/sandbox/home/reset`,
+      );
+      toast.push(t(res.restarted ? "home.doneRestarted" : "home.done", { agent }), "success");
+    } catch (e) {
+      toast.push((e as Error).message, "error");
+    } finally {
+      setResetting(false);
+    }
+  }
+
   if (enabled === undefined) {
     return (
       <div className="page">
@@ -192,6 +219,17 @@ export function TerminalView() {
           <span className="term-header-hint muted" data-testid="term-posture">
             {t(sandbox ? "header.sandbox" : "header.host", { agent })}
           </span>
+        )}
+        {sandbox && isAdmin && (
+          <button
+            className="btn sm"
+            data-testid="term-reset-home"
+            disabled={resetting}
+            title={t("home.hint", { agent })}
+            onClick={() => void resetHome()}
+          >
+            {t(resetting ? "home.busy" : "home.reset")}
+          </button>
         )}
       </div>
       <div className="term-tabs" role="tablist" aria-label={t("tabs.aria", { agent })}>

@@ -1198,7 +1198,7 @@ answer — normally 25% of the machine's RAM and 50% of its cores (see the
 the one agent that runs heavy builds or data jobs; the limits are ceilings, so
 an agent that sits idle costs nothing regardless of what you set here.
 Changing a value rebuilds that agent's sandbox on its next start: its workspace
-survives, anything installed by hand inside the sandbox does not.
+and its [home folder](config-yaml.md#the-sandbox-home-folder) are kept.
 
 ## Runtime knobs
 

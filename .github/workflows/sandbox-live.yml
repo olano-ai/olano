@@ -107,6 +107,8 @@ jobs:
       # writes DOCKER-USER rules, which needs root. The venv interpreter is
       # called directly so nothing root-owned lands in uv's cache.
       - name: Run tests/integration
+        env:
+          LIONCLAW_HOME_TEST_IMAGE: olano-sandbox:latest
         run: |
           set -o pipefail
           sudo --preserve-env .venv/bin/python -m pytest tests/integration \
@@ -117,7 +119,7 @@ jobs:
       # nothing. Those skips fail the job; any other skip is reported as is.
       - name: Fail on prerequisite skips
         run: |
-          if grep -E "live sandbox( egress)? unavailable|iptables/DOCKER-USER not usable|live browser unavailable" pytest.log; then
+          if grep -E "live sandbox( egress| home)? unavailable|iptables/DOCKER-USER not usable|live browser unavailable" pytest.log; then
             echo "::error::the live suite skipped for a missing prerequisite (see above)"
             exit 1
           fi

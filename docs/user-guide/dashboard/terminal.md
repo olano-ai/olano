@@ -47,3 +47,10 @@ Two additions on top of the shell itself:
   row under the terminal: Copy (the selection, or the visible screen when
   nothing is selected), Paste, Tab, ↑, ↓, Esc, Ctrl+C and Enter. If your browser
   refuses clipboard access, Paste falls back to asking for the text.
+
+**Reset home folder** (admins only, shown when the shell runs in a sandbox)
+empties the selected agent's [home folder](../config-yaml.md#the-sandbox-home-folder),
+the place where command-line tools keep their sign-ins and settings. Use it when
+a tool is stuck on a broken sign-in or setting. It asks first, because it cannot
+be undone: the agent has to sign in to those tools again. Workspace files and
+installed tools are not touched.

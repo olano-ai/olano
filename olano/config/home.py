@@ -238,6 +238,11 @@ class OlanoHomePaths:
         return self.root / "skills"
 
     @property
+    def sandbox_homes_dir(self) -> Path:
+        """Agents' sandbox home folders (``backends/sandbox_home.py``)."""
+        return self.root / "sandbox" / "homes"
+
+    @property
     def shared_dir(self) -> Path:
         return self.root / "shared"
 

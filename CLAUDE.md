@@ -755,6 +755,21 @@ bare `subprocess.run`. `tests/integration/test_sandbox_tooling_live.py` runs the
 real paths (middleware lane, tool bodies, `pip install`, `npm install -g`) against
 a container under a managed posture.
 
+**An agent's sandbox home is a bind mount, and no container is replaced before
+it is one** (`backends/sandbox_home.py`). `/home/sandbox` used to live in the
+container's own layer, so every release that moved the signature wiped the
+sign-ins command-line tools keep there (`~/.openjobs`, `~/.config/gh`). It is now
+`<home>/sandbox/homes/<container name>`, filled as `.tmp` and renamed into place,
+so the folder existing IS the "safely copied" state. `_start_persistent` calls
+`_prepare_home` before any `docker rm -f`: an existing container without a kept
+folder is stopped, its home piped out through `docker cp` into a helper container
+(written as the sandbox user, counted against the tar stream), and a failed copy
+**holds** the old container (`_hold_container`: started again only if it mounts
+nothing the new plan does not, else left stopped and the agent gets no shell). A
+new `docker rm -f` or prune that can reach a `lionclaw.signature` container needs
+the same question asked first. The home key joins the signature payload only when
+a home is kept. `tests/integration/test_sandbox_home_live.py` runs it all for real.
+
 **A matching signature is not proof the container still reaches anything.** The
 signature hashes the *recipe*, so a persistent sandbox is re-adopted across
 runtime restarts — and a **docker daemon** restart (engine upgrade, a firewall

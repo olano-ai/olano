@@ -74,3 +74,43 @@ def test_closing_the_last_tab_leaves_an_open_terminal_button_not_a_respawn(page,
     page.locator(f"{EMPTY} button").click()
     page.wait_for_selector(OPEN_DOT, timeout=20_000)
     assert page.locator(".term-tab").count() == 1
+
+
+def test_reset_home_folder_asks_first_and_reports(page, dashboard) -> None:
+    """Shown only where the shell runs in a sandbox; the harness runs on the
+    host, so the status probe is rewritten and the reset call answered here."""
+    calls: list[str] = []
+
+    def status(route) -> None:
+        body = route.fetch().json()
+        body.setdefault("capabilities", {})["terminal_sandbox"] = True
+        route.fulfill(json=body)
+
+    def reset(route) -> None:
+        calls.append(route.request.method)
+        route.fulfill(json={"ok": True, "restarted": False})
+
+    _open_terminal(page, dashboard)
+    button = page.locator("[data-testid='term-reset-home']")
+    assert button.count() == 0, "a host shell has no sandbox home to reset"
+
+    page.route("**/api/status*", status)
+    page.route(f"**/api/agents/{AGENT}/sandbox/home/reset", reset)
+    _open_terminal(page, dashboard)
+    button.wait_for(state="visible", timeout=10_000)
+    box, width = button.bounding_box(), page.viewport_size["width"]
+    assert box and box["x"] >= 0 and box["x"] + box["width"] <= width
+
+    dialog = page.locator("[role='alertdialog'], [role='dialog']").filter(
+        has_text="This cannot be undone"
+    )
+    button.click()
+    dialog.wait_for(state="visible", timeout=10_000)
+    page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden", timeout=10_000)
+    assert calls == []
+
+    button.click()
+    dialog.locator("button", has_text="Delete and reset").click()
+    page.locator("text=Home folder reset.").wait_for(state="visible", timeout=10_000)
+    assert calls == ["POST"]
