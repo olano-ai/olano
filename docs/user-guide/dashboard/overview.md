@@ -48,7 +48,9 @@ disappears on its own once its condition clears. The **bell** in the sidebar
 to run something that needs human sign-off (see
 [HITL](../feature-guides/human-in-the-loop.md)), the request appears here with
 the exact action described, and it waits for you to approve or reject. The
-sidebar shows a badge with the pending count.
+sidebar shows a badge with the pending count. Questions an agent
+[asks you itself](../feature-guides/human-in-the-loop.md#when-the-agent-asks-you-itself)
+are in the same list, with its explanation, and stay there until someone answers.
 
 **Disk** is a collapsible card on the same page, and it answers two different
 questions. Expand it and the first block, **Where the space went**, accounts for

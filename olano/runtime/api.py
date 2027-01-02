@@ -2758,7 +2758,15 @@ def create_api(runtime: Any) -> Any:
         # may resolve it. A no-op unless the server started the push dispatcher.
         try:
             from olano.push import events as _push_events
+            from olano.security import approval_requests
 
+            if approval_requests.is_request_id(req.id):
+                _push_events.approval_requested(
+                    request_id=str(req.id),
+                    agent=str(req.agent_name or ""),
+                    title=str(req.description or ""),
+                )
+                return
             _push_events.inbox_approval_needed(
                 request_id=str(req.id),
                 agent=str(req.agent_name or ""),

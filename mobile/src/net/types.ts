@@ -205,6 +205,10 @@ export interface PulseItem {
 
 export interface HitlPending {
   id: string;
+  /** "request": the agent asked with ask_user (title + details). Absent on an older runtime. */
+  kind?: "action" | "request";
+  title?: string;
+  details?: string;
   agent: string;
   action: string;
   description?: string;

@@ -888,6 +888,7 @@ class RuntimeServer:
         self._prompt_refresh_pending: set[str] = set()
         self._prompt_refresh_wake: asyncio.Event = asyncio.Event()
         self._cognition_drainer_wake: asyncio.Event = asyncio.Event()
+        self._approval_followups_wake: asyncio.Event = asyncio.Event()
         # Last MCP health sweep, agent → report dict (see `_mcp_health_loop` and
         # GET /api/diagnostics/mcp). Empty until the first tick completes.
         self._mcp_health: dict[str, dict[str, Any]] = {}
@@ -1590,6 +1591,15 @@ class RuntimeServer:
         # Start cognition drainer (runs queued run_worker pulse actions)
         self._background_tasks.append(
             asyncio.create_task(self._cognition_drainer_loop(), name="cognition_drainer")
+        )
+
+        # Start an agent again when a person answers a request it made
+        from olano.runtime.approval_followups import followup_loop
+
+        self._background_tasks.append(
+            asyncio.create_task(
+                followup_loop(self, self._approval_followups_wake), name="approval_followups"
+            )
         )
 
         logger.info(
@@ -4239,6 +4249,10 @@ class RuntimeServer:
     def wake_cognition_drainer(self) -> None:
         """Run queued Pulse worker jobs now rather than on the next 30s tick."""
         self._cognition_drainer_wake.set()
+
+    def wake_approval_followups(self) -> None:
+        """Hand a person's answer to the agent that asked, now."""
+        self._approval_followups_wake.set()
 
     async def _drain_cognition_jobs(self) -> None:
         import json

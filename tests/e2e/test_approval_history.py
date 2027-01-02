@@ -109,3 +109,30 @@ def test_history_lists_decisions_with_who_and_how(page, _record) -> None:
     # Newest first.
     assert text.index("wallet_send") < text.index("gmail_send")
     history.screenshot(path=str(_record / f"approval-history-{page.viewport_size['width']}.png"))
+
+
+def test_ask_user_question_shows_and_is_answered(page, tmp_path):
+    """An agent's own question reads as its words, not as a tool name."""
+    import os
+
+    from olano.security import approval_requests
+
+    _, row = approval_requests.create(
+        agent="desk",
+        title="Refund order 1182 ($40)?",
+        details="The parcel arrived broken.\n\nIf you decline, I will offer a replacement instead.",
+        thread_id="orders",
+    )
+    assert row is not None
+    page.reload()
+    question = page.get_by_text("Refund order 1182 ($40)?")
+    question.wait_for(timeout=15000)
+    page.get_by_text("I will offer a replacement instead.").wait_for()
+    question.scroll_into_view_if_needed()
+    if shots := os.environ.get("OLANO_DASH_SHOTS"):
+        width = page.viewport_size["width"]
+        page.screenshot(path=f"{shots}/approvals-{width}.png")
+    page.get_by_role("button", name="Approve", exact=True).click()
+    question.wait_for(state="detached", timeout=15000)
+    answered = approval_requests.get(row["id"])
+    assert answered is not None and answered["status"] == "approved"

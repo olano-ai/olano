@@ -1621,11 +1621,11 @@ def test_0023_is_idempotent_and_skips_an_unparseable_config(tmp_path: Path):
     assert broken.read_text(encoding="utf-8") == "{ this is not json"
 
 
-def test_retired_tool_names_resolve_quietly(capsys):
+def test_ask_user_is_a_real_tool_again():
+    """0023 removed the terminal picker; the name now asks through Approvals."""
     from olano.tools.registry import resolve_tools
 
-    assert resolve_tools(["ask_user"]) == []
-    assert "unknown tool" not in capsys.readouterr().out
+    assert [t.name for t in resolve_tools(["ask_user"])] == ["ask_user"]
 
 
 # ── 0024: Gmail attachment download ─────────────────────────────────────────

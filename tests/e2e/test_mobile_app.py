@@ -3842,6 +3842,32 @@ def _swipe(page: Any, row: Any, direction: str) -> None:
     page.mouse.up()
 
 
+def test_ask_user_question_in_the_inbox(phone: Any, mobile_app: MobileApp) -> None:
+    """A question an agent asked with ask_user reads as its own words, and the
+    answer given on the phone is the one the store records."""
+    from olano.security import approval_requests
+
+    _, row = approval_requests.create(
+        agent="nova",
+        title="Refund order 1182 ($40)?",
+        details="The parcel arrived broken.\n\nIf you decline, I will offer a replacement instead.",
+        thread_id="orders",
+    )
+    assert row is not None
+    page = phone
+    _connect(page, mobile_app)
+    page.locator("ion-tab-button[tab='inbox']").click()
+    inbox = _active(page)
+    inbox.get_by_text("Refund order 1182 ($40)?").wait_for(timeout=15000)
+    inbox.get_by_text("I will offer a replacement instead.").wait_for()
+    assert inbox.get_by_text("ask_user").count() == 0
+    _shot(page, "58-inbox-ask-user")
+    inbox.get_by_role("button", name="Approve").click()
+    inbox.get_by_text("Nothing to approve").wait_for(timeout=15000)
+    answered = approval_requests.get(row["id"])
+    assert answered is not None and answered["status"] == "approved"
+
+
 def test_cortex_triage(phone: Any, mobile_app: MobileApp) -> None:
     """Triage on the Cortex list: unopened rows are tinted until opened, a swipe
     left discards, a swipe right approves (the row is listed under the next
