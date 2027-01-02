@@ -186,8 +186,10 @@ def delete_agent(name: str, *, purge_sessions: bool = True) -> dict[str, Any]:
 
         purged_threads = delete_agent_threads(name)
     from olano.runtime import notifications
+    from olano.security import approval_requests
 
     notifications.forget_agent(name)
+    approval_requests.forget_agent(name)
     return {
         "name": name,
         "deleted": True,

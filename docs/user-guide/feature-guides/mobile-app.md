@@ -887,7 +887,7 @@ permission once. There are four kinds, and each phone chooses its own:
 | Kind | When it notifies | Who receives it |
 |---|---|---|
 | **Replies** | An agent finished answering a message you sent, and you were not looking at that conversation (the app was in the background and no browser had it open). Not sent for a reply you stopped. | You, the person who sent the message. |
-| **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
+| **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent, or a question the agent asks you itself). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
 | **Cortex** | Cortex wants approval for a change to an agent, or found something urgent. Ordinary findings wait in the Cortex tab. | Administrators and members with access to that agent. |
 | **Alerts** | A warning or error appeared on the bell, such as a channel that cannot start. Each problem notifies at most once every six hours. | Administrators only. |
 

@@ -15,7 +15,7 @@ import { useApprovals, resolveApproval, type PendingApproval } from "../approval
 const STR: LocalDict = {
   en: {
     "title": "Approvals",
-    "subtitle": "Gated actions an agent paused for a person's decision: background runs, delegated work, Gmail watch turns, and messages from people who are not the agent's owners.",
+    "subtitle": "What waits for a person's yes or no: questions agents ask on purpose, which stay here until someone answers, and gated actions they paused on (background runs, delegated work, Gmail watch turns, and messages from people who are not the agent's owners), which are declined when nobody answers in time.",
     "history.title": "Approval history",
     "history.hint": "Every approval decision, newest first: what was asked, the outcome, who decided and where. It includes actions an owner's own messages had approved without asking, and decisions answered in a WhatsApp chat. Kept permanently in audit/approvals.jsonl in the Olano home; members see only the agents they have access to.",
     "history.allAgents": "All agents",
@@ -31,6 +31,8 @@ const STR: LocalDict = {
     "status.rejected": "rejected",
     "status.timed_out": "timed out",
     "status.abandoned": "abandoned",
+    "status.withdrawn": "withdrawn",
+    "via.withdrawn": "the agent, which took its request back",
     "status.pending": "waiting",
     "via.dashboard": "the dashboard",
     "via.trusted-sender": "an owner's message (approved without asking)",
@@ -45,7 +47,7 @@ const STR: LocalDict = {
   },
   zh: {
     "title": "审批",
-    "subtitle": "智能体暂停、等待人工决定的受控操作:后台运行、委派任务、Gmail 监视回合,以及来自非所有者的消息。",
+    "subtitle": "等待人工批准或拒绝的事项:智能体主动提出的请求(会一直保留到有人答复),以及其暂停的受控操作(后台运行、委派任务、Gmail 监视回合,以及来自非所有者的消息),后者若未及时答复则视为拒绝。",
     "history.title": "审批历史",
     "history.hint": "所有审批决定,最新的在前:请求了什么、结果、由谁决定以及在哪里决定。包括所有者本人消息未经询问就批准的操作,以及在 WhatsApp 聊天中答复的决定。永久保存在 Olano 主目录的 audit/approvals.jsonl 中;成员只能看到其有权访问的智能体。",
     "history.allAgents": "所有智能体",
@@ -61,6 +63,8 @@ const STR: LocalDict = {
     "status.rejected": "已拒绝",
     "status.timed_out": "已超时",
     "status.abandoned": "已放弃",
+    "status.withdrawn": "已撤回",
+    "via.withdrawn": "智能体自行撤回",
     "status.pending": "等待中",
     "via.dashboard": "仪表盘",
     "via.trusted-sender": "所有者的消息(未经询问即批准)",
@@ -75,7 +79,7 @@ const STR: LocalDict = {
   },
   es: {
     "title": "Aprobaciones",
-    "subtitle": "Acciones controladas que un agente pausó para que una persona decida: ejecuciones en segundo plano, trabajo delegado, turnos de la vigilancia de Gmail y mensajes de quienes no son propietarios del agente.",
+    "subtitle": "Lo que espera un sí o un no de una persona: preguntas que los agentes hacen a propósito, que siguen aquí hasta que alguien responde, y acciones controladas que pausaron (ejecuciones en segundo plano, trabajo delegado, turnos de la vigilancia de Gmail y mensajes de quienes no son propietarios del agente), que se rechazan si nadie responde a tiempo.",
     "history.title": "Historial de aprobaciones",
     "history.hint": "Cada decisión de aprobación, la más reciente primero: qué se pidió, el resultado, quién decidió y dónde. Incluye las acciones que los propios mensajes de un propietario aprobaron sin preguntar y las decisiones respondidas en un chat de WhatsApp. Se guarda de forma permanente en audit/approvals.jsonl en el directorio de Olano; los miembros solo ven los agentes a los que tienen acceso.",
     "history.allAgents": "Todos los agentes",
@@ -91,6 +95,8 @@ const STR: LocalDict = {
     "status.rejected": "rechazado",
     "status.timed_out": "expirado",
     "status.abandoned": "abandonado",
+    "status.withdrawn": "retirada",
+    "via.withdrawn": "el agente, que retiró su solicitud",
     "status.pending": "en espera",
     "via.dashboard": "el panel",
     "via.trusted-sender": "un mensaje de un propietario (aprobado sin preguntar)",
@@ -131,9 +137,13 @@ function Row({ item, t }: { item: PendingApproval; t: (k: string, v?: Record<str
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8, padding: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, fontWeight: 600 }}>
-          {item.action}
-        </span>
+        {item.kind === "request" ? (
+          <span style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{item.title}</span>
+        ) : (
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, fontWeight: 600 }}>
+            {item.action}
+          </span>
+        )}
         {item.risk && (
           <span className="badge" style={{ padding: "0 6px", color: RISK_COLOR[item.risk] || "var(--text-3)" }}>
             {item.risk}
@@ -151,9 +161,18 @@ function Row({ item, t }: { item: PendingApproval; t: (k: string, v?: Record<str
           </span>
         )}
       </div>
-      {item.description && (
-        <div className="muted" style={{ fontSize: 13 }}>{item.description}</div>
-      )}
+      {item.kind === "request"
+        ? item.details && (
+            <div
+              className="muted"
+              style={{ fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+            >
+              {item.details}
+            </div>
+          )
+        : item.description && (
+            <div className="muted" style={{ fontSize: 13 }}>{item.description}</div>
+          )}
       {args && (
         <pre
           style={{
@@ -193,6 +212,7 @@ interface HistoryRow {
   id: string;
   agent: string;
   action: string;
+  description?: string;
   status: string;
   decided_by: string;
   via: string;
@@ -207,6 +227,7 @@ const STATUS_COLOR: Record<string, string> = {
   rejected: "var(--danger)",
   timed_out: "var(--warn)",
   abandoned: "var(--text-3)",
+  withdrawn: "var(--text-3)",
   pending: "var(--text-3)",
 };
 
@@ -293,7 +314,11 @@ function ApprovalHistory({
             return (
               <div key={r.id} className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 600 }}>{r.action}</span>
+                  {r.action === "ask_user" ? (
+                    <span style={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{r.description}</span>
+                  ) : (
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 600 }}>{r.action}</span>
+                  )}
                   <span className="badge" style={{ padding: "0 6px", color: STATUS_COLOR[r.status] || "var(--text-3)" }}>
                     {t(`status.${r.status}`)}
                   </span>

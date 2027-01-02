@@ -170,7 +170,7 @@ def _reconcile_audit_log() -> None:
             except ValueError:
                 continue
             rid = str(row.get("id") or "")
-            if row.get("event") == "requested":
+            if row.get("event") == "requested" and not row.get("durable"):
                 open_reqs[rid] = int(row.get("pid") or 0)
             elif row.get("event") in ("decided", "abandoned"):
                 open_reqs.pop(rid, None)
@@ -187,7 +187,7 @@ def read_audit_log(
     """Recent approval records, newest first, one row per request.
 
     Each row merges the request with its outcome: ``status`` is ``pending``,
-    ``approved``, ``rejected``, ``timed_out`` or ``abandoned``. ``agents``
+    ``approved``, ``rejected``, ``timed_out``, ``withdrawn`` or ``abandoned``. ``agents``
     limits rows to that set (a member's grants).
     """
     path = audit_log_path()
@@ -225,6 +225,8 @@ def read_audit_log(
             )
             if ev.get("via") == "timeout":
                 status = "timed_out"
+            elif ev.get("via") == "withdrawn":
+                status = "withdrawn"
             else:
                 status = "approved" if ev.get("approved") else "rejected"
             row.update(
@@ -360,6 +362,16 @@ def has_delivery() -> bool:
     Used by the deferral path to avoid blocking a turn on an approval that no
     one can resolve (e.g. a one-shot CLI run with no runtime inbox)."""
     return _delivery_fn is not None
+
+
+async def announce(req: ApprovalRequest) -> None:
+    """Tell the inbox about a request nothing is blocked on. Never raises."""
+    if _delivery_fn is None:
+        return
+    try:
+        await _delivery_fn(req)
+    except Exception as exc:
+        logger.warning("HITL delivery failed: %s", exc)
 
 
 async def request_approval(

@@ -434,6 +434,19 @@ folder is refused with the path to use. Your new skill loads after
   `issue_show`, `issue_comment`, `issue_assign`, `issue_close`,
   `issue_reopen`. You act as yourself; the dashboard Issues tab shows the same
   list. Use them for work that outlives the conversation.
+- **Asking a person** for a yes or no: `ask_user(title, details)`. Use it before spending, publishing,
+  contacting someone, deleting, or choosing a direction you cannot undo, when
+  nobody is in the chat to ask. A scheduled run is independent: act without
+  asking there, unless the task's own instructions tell you to ask. It
+  waits in Approvals on the dashboard and the phone for as long as it takes.
+  Write it so the person can decide from it alone: what you will do, why, the
+  cost, and what happens if they say no. Then leave that step undone, finish
+  the rest, and end the turn; you are started again with the answer. Check
+  `approvals_list` first so a recurring job does not ask twice, and withdraw a
+  request that no longer matters with `approvals_reject`. An issue is for work
+  to track, a notification is for information: neither is a way to ask.
+  A tool that needs approval pauses by itself when you call it, so do not file
+  a request for the call on top.
 - **Memory**: `memory_save` for durable facts, `memory_append_daily` for the
   day's log, `memory_search` / `memory_read` before asking something you may
   already know. `USER.md`, `IDENTITY.md`, `SOUL.md` and `MEMORY.md` are read

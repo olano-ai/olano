@@ -106,7 +106,7 @@ function ApprovalCard({
         <IonNote>{ago(when)}</IonNote>
       </div>
       <h3>{title}</h3>
-      {body && <p>{body}</p>}
+      {body && <p className="olano-approval-body">{body}</p>}
       <div className="olano-approval-buttons">
         <ActionButton fill="outline" color="medium" busy={busy === "decline"} busyLabel="Declining…" disabled={busy !== null} onClick={() => void answer(false)}>
           Decline
@@ -330,8 +330,8 @@ export function InboxPage() {
             {hitl.data?.map((item) => (
               <ApprovalCard
                 key={`h${item.id}`}
-                title={item.description || item.action}
-                body={item.description ? item.action : undefined}
+                title={item.title || item.description || item.action}
+                body={item.kind === "request" ? item.details : item.description ? item.action : undefined}
                 agent={item.agent}
                 risk={item.risk}
                 when={item.created_at}

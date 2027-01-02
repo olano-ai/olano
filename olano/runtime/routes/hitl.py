@@ -3,6 +3,7 @@
 Split out of ``olano.runtime.api.create_api``; see ``olano.runtime.routes``.
 """
 
+import asyncio
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -53,9 +54,12 @@ def register_hitl_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
 
         These are gated actions an autonomous (scheduled/cognition) or delegated
         A2A turn paused on — the turn is blocked on each request's future until
-        resolved here or it times out. See ``security/hitl.py``.
+        resolved here or it times out. See ``security/hitl.py``. The requests
+        agents make themselves (``ask_user``) are listed with them,
+        as ``kind: "request"`` with their own ``title`` and ``details``; those
+        block nothing and do not time out (``security/approval_requests.py``).
         """
-        from olano.security import hitl
+        from olano.security import approval_requests, hitl
 
         # Members only see (and can only count) approvals for their agents.
         allowed = auth_layer.allowed_agent_names()
@@ -76,6 +80,30 @@ def register_hitl_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
                     "args": (req.payload or {}).get("args"),
                     "created_at": req.created_at.isoformat(),
                     "timeout_seconds": req.timeout_seconds,
+                    "kind": "action",
+                }
+            )
+        for row in await asyncio.to_thread(approval_requests.list_open):
+            if allowed is not None and row["agent"] not in allowed:
+                continue
+            origin = row["context"].get("origin") or {}
+            title, details = row["title"], row["details"]
+            items.append(
+                {
+                    "id": row["id"],
+                    "agent": row["agent"],
+                    "action": approval_requests.ACTION,
+                    # A phone app that predates `kind` shows this line alone.
+                    "description": f"{title}: {details}" if details else title,
+                    "title": title,
+                    "details": details,
+                    "risk": "",
+                    "root_source": origin.get("root_source", ""),
+                    "call_path": origin.get("call_path", []),
+                    "args": None,
+                    "created_at": row["created_at"],
+                    "timeout_seconds": 0,
+                    "kind": "request",
                 }
             )
         return {"pending": items}
@@ -84,7 +112,7 @@ def register_hitl_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
     async def hitl_resolve(body: dict) -> dict:
         """Approve or reject a pending inbox approval. Body:
         ``{"id": str, "approved": bool, "note": str?}``."""
-        from olano.security import hitl
+        from olano.security import approval_requests, hitl
 
         req_id = (body or {}).get("id")
         approved = bool((body or {}).get("approved"))
@@ -95,6 +123,26 @@ def register_hitl_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
         # resolve requests belonging to agents they can access (404 otherwise,
         # so foreign approval ids are not disclosed).
         allowed = auth_layer.allowed_agent_names()
+        if approval_requests.is_request_id(str(req_id)):
+            row = await asyncio.to_thread(approval_requests.get, str(req_id))
+            if row is not None and (allowed is None or row["agent"] in allowed):
+                row = await asyncio.to_thread(
+                    approval_requests.answer,
+                    str(req_id),
+                    approved=approved,
+                    decided_by=_decider_principal(),
+                    via="dashboard",
+                    note=note,
+                )
+            else:
+                row = None
+            if row is None:
+                raise HTTPException(status_code=404, detail="No such pending approval")
+            wake = getattr(runtime, "wake_approval_followups", None)
+            if callable(wake):
+                wake()
+            _api._push_event("approvals_changed", {"resolved": req_id})
+            return {"ok": True}
         if allowed is not None:
             target = next((r for r in hitl.list_pending() if r.id == req_id), None)
             if target is None or target.agent_name not in allowed:

@@ -634,6 +634,12 @@ ion-button[fill="clear"] ion-spinner[slot="start"] {
   color: var(--ion-color-danger);
 }
 
+/* An agent's own request explains itself over several lines. */
+.olano-approval-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .olano-approval-buttons {
   display: flex;
   justify-content: flex-end;

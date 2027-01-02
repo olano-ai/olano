@@ -7,8 +7,7 @@ on the dashboard and every messaging channel it could only ever answer
 explicitly, so agents installed from them carry it in ``tools``, and
 customer-service carried it in ``disabled_tools``.
 
-``registry.resolve_tools`` skips the name quietly (``_RETIRED_TOOLS``), so an
-un-migrated config still boots; rewriting the files means the Tools tab and a
+Rewriting the files means the Tools tab and a
 human reading ``agent.json5`` stop seeing a tool that does not exist.
 
 Removed from every list that holds OUR tool names (``tools``,
@@ -17,6 +16,10 @@ Removed from every list that holds OUR tool names (``tools``,
 security maps (``security.tools``, ``security.rate_limits.per_tool``).
 ``mcp_servers`` is skipped outright: those are the MCP server's own tool names.
 ``system_prompt`` is left alone; no shipped prompt names the tool.
+
+The name came back later for a different tool (``tools/pulse_tools.py``: the
+question waits in Approvals). This still strips the old entries: they were
+written for the picker, and the new tool is a default that needs no listing.
 
 Idempotent: a config without the name is left byte-for-byte alone, and files
 are only rewritten (as plain JSON, like every earlier tool-name migration) when
