@@ -1,7 +1,7 @@
 /**
  * An agent's page: who it is, whether it is running and, when it is not, why
  * (the error it failed to start with, or what holds it back). Admins get
- * Start, Stop and Restart; everyone gets the way to its conversations, files
+ * Start, Stop and Restart, and pick its mascot; everyone gets the way to its conversations, files
  * and scheduled tasks.
  */
 
@@ -40,6 +40,7 @@ import { Avatar, displayName } from "../../ui/Avatar.tsx";
 import { ErrorNote } from "../../ui/Empty.tsx";
 import { useAgents } from "../chats/AgentsPage.tsx";
 import { useAppLayout } from "../../state/layoutStore.ts";
+import { MascotSection } from "./MascotSection.tsx";
 
 type Action = "start" | "stop" | "restart";
 
@@ -161,6 +162,8 @@ export function AgentInfoPage() {
             {!admin && health.state !== "running" && (
               <IonNote className="olano-list-note">Ask an admin of this deployment to start it.</IonNote>
             )}
+
+            {admin && <MascotSection agent={agent} />}
 
             <IonList inset>
               {agent.model && (

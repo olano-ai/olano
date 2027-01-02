@@ -359,8 +359,14 @@ example), or **Stopped** when someone stopped it. Administrators also get:
 - **Stop**: the agent stops answering messages, channels and scheduled tasks
   until someone starts it again, and it stays stopped if the deployment
   restarts.
+- **Mascot**: the face the agent wears when it has no photo. Tap a shape (star,
+  circle, square, triangle, flower or spark) and a color, or use the last circle
+  for a color of your own. **Surprise Me** picks a random one, and **Use the
+  Emoji Instead** goes back to the emoji. An agent with a photo shows **Use a
+  Mascot**, which removes the photo after asking. Each change saves at once and
+  shows everywhere, in the dashboard too.
 
-Members see the status and the reason, without the buttons. The page also
+Members see the status and the reason, without the buttons or the mascot picker. The page also
 leads to the agent's conversations, files and scheduled tasks.
 
 ## Files and sharing into Olano
