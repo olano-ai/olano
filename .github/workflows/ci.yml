@@ -77,9 +77,14 @@ on:
   # rules out report as passed without spending their runner time.
   pull_request:
 
+# A new push to a pull request cancels the run it replaces. A push to a
+# long-lived branch never does, and each commit gets its own group: GitHub's
+# badge shows a cancelled run as "failing", so two merges a minute apart turned
+# the README badge red with no test failing. `cancel-in-progress: false` on a
+# shared group is not enough, since a third run still cancels a waiting second.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_SYSTEM_PYTHON: 1

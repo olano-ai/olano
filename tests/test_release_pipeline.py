@@ -232,6 +232,16 @@ def test_ci_covers_release_branches() -> None:
         assert "release/**" in branches, f"{name}: hotfix branches would skip the gate"
 
 
+def test_ci_never_cancels_a_run_on_main() -> None:
+    # GitHub's badge calls a cancelled run "failing", so a merge that cancels
+    # the one before it turns the README badge red with every test passing.
+    concurrency = _load(WORKFLOWS / "ci.yml")["concurrency"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    assert concurrency["group"].endswith(
+        "github.event_name == 'pull_request' && github.ref || github.sha }}"
+    )
+
+
 # ── checks-green.sh: every verdict, offline ──────────────────────────────────
 
 
