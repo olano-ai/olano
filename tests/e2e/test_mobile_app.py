@@ -1204,6 +1204,8 @@ def test_voice_note_heard_on_the_phone_and_the_reply_read_aloud(
     ).wait_for()
     reloaded.get_by_role("button", name="Read reply aloud").click()
     reloaded.get_by_role("button", name="Stop reading").wait_for(timeout=10000)
+    # The button changes on the tap, before the deployment has been asked.
+    harness._wait_until(lambda: bool(spoken_by_deployment), 10, "the deployment's voice")
     assert spoken_by_deployment == [(reply_said, "mp3")]
     reloaded.get_by_role("button", name="Read reply aloud").wait_for(timeout=10000)
     assert fresh.evaluate("window.__spoken") == []
