@@ -79,7 +79,9 @@ function handle(type: string, data: Record<string, unknown>): void {
     case "agent_status":
     case "agent_joined":
     case "agent_avatar_updated":
+    case "prompt_updated": // a running agent took up its new name or instructions
       invalidate("agents");
+      invalidate("agent-detail:");
       break;
     case "notifications_changed":
       invalidate("notifications");

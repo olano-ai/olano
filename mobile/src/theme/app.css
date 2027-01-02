@@ -4612,3 +4612,52 @@ ion-item.olano-moving {
   color: var(--ion-color-danger);
   background: rgba(var(--ion-color-danger-rgb), 0.14);
 }
+
+/* An agent's page, About: a small label over each value; the prompt as a preview that opens in full. */
+.olano-about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.olano-about-head ion-button {
+  margin: -8px 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.olano-about h3 {
+  font-size: 16px;
+  word-break: break-word;
+}
+
+.olano-about h3.none {
+  color: var(--olano-muted);
+}
+
+.olano-about .olano-prompt-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+.olano-about-loading {
+  text-align: center;
+  padding: 16px;
+}
+
+.olano-prompt-text {
+  padding: 16px 20px calc(24px + var(--ion-safe-area-bottom, 0px));
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.olano-edit-error {
+  margin: 16px 0 0;
+}

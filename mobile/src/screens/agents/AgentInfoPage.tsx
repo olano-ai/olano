@@ -1,5 +1,5 @@
 /**
- * An agent's page: who it is, whether it is running and, when it is not, why
+ * An agent's page: who it is (`AboutSection`), whether it is running and, when it is not, why
  * (the error it failed to start with, or what holds it back). Admins get
  * Start, Stop and Restart; everyone gets the way to its conversations, files
  * and scheduled tasks.
@@ -40,6 +40,7 @@ import { Avatar, displayName } from "../../ui/Avatar.tsx";
 import { ErrorNote } from "../../ui/Empty.tsx";
 import { useAgents } from "../chats/AgentsPage.tsx";
 import { useAppLayout } from "../../state/layoutStore.ts";
+import { AboutSection, useAgentDetail } from "./AboutSection.tsx";
 
 type Action = "start" | "stop" | "restart";
 
@@ -55,6 +56,9 @@ export function AgentInfoPage() {
   const name = params.agent ?? "";
   const [agents, reload] = useAgents();
   const agent = agents.data?.find((a) => a.name === name);
+  // The configuration is ahead of the roster, which names a running agent as it was last built.
+  const [detail, reloadDetail] = useAgentDetail(agent ? name : "");
+  const title = agent?.title || detail.data?.title;
   const me = useStore(session).me;
   const admin = !!me?.user?.is_admin || me?.multi_user === false;
   const [busy, setBusy] = useState<Action | null>(null);
@@ -103,7 +107,7 @@ export function AgentInfoPage() {
         </IonToolbar>
       </IonHeader>
       <IonContent fullscreen className="olano-grouped">
-        <IonRefresher slot="fixed" onIonRefresh={(e) => void reload().finally(() => e.detail.complete())}>
+        <IonRefresher slot="fixed" onIonRefresh={(e) => void Promise.all([reload(), reloadDetail()]).finally(() => e.detail.complete())}>
           <IonRefresherContent />
         </IonRefresher>
         {agents.error && !agents.data && <ErrorNote message={agents.error} onRetry={() => void reload()} />}
@@ -118,8 +122,8 @@ export function AgentInfoPage() {
           <>
             <div className="olano-agent-hero">
               <Avatar agent={agent} size={72} />
-              <h2>{displayName(agent)}</h2>
-              {(agent.title || agent.description) && <p>{agent.title || agent.description}</p>}
+              <h2>{displayName(detail.data ?? agent)}</h2>
+              {title && <p>{title}</p>}
             </div>
 
             <IonList inset>
@@ -161,6 +165,8 @@ export function AgentInfoPage() {
             {!admin && health.state !== "running" && (
               <IonNote className="olano-list-note">Ask an admin of this deployment to start it.</IonNote>
             )}
+
+            <AboutSection name={name} />
 
             <IonList inset>
               {agent.model && (

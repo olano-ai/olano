@@ -7682,8 +7682,20 @@ example), or **Stopped** when someone stopped it. Administrators also get:
   until someone starts it again, and it stays stopped if the deployment
   restarts.
 
-Members see the status and the reason, without the buttons. The page also
-leads to the agent's conversations, files and scheduled tasks.
+Members see the status and the reason, without the buttons.
+
+**About** shows who the agent is: its name, its handle (the permanent
+identifier other agents use), its description, and its system prompt, the
+standing instructions it follows. Tap the system prompt to read all of it.
+Everyone who can chat with the agent can read these, as in the dashboard.
+
+Administrators also get **Edit**, which changes the name, the description and
+the system prompt. The handle never changes. A running agent picks up a new
+name or system prompt within a few seconds, without a restart. These are the
+same fields as the agent's **Overview** tab in the dashboard, so a change made
+in one place shows in the other.
+
+The page also leads to the agent's conversations, files and scheduled tasks.
 
 #### Files and sharing into Olano
 

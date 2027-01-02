@@ -19,6 +19,7 @@ import type {
   IssueEvent,
   IssuePeople,
   Agent,
+  AgentDetail,
   CascadeState,
   CortexItemDetail,
   GroupMessage,
@@ -162,6 +163,11 @@ export class Api {
   // ── agents and threads ────────────────────────────────────────────────────
 
   agents = () => this.get<Agent[]>("/api/agents");
+  /** One agent's configuration: everyone who can chat with it may read it. */
+  agentDetail = (agent: string) => this.get<AgentDetail>(`/api/agents/${encodeURIComponent(agent)}`);
+  /** Changes the fields given and leaves the rest as they are (admins). */
+  updateAgent = (agent: string, changes: Partial<Pick<AgentDetail, "display_name" | "description" | "system_prompt">>) =>
+    this.call<{ ok: boolean }>("PUT", `/api/agents/${encodeURIComponent(agent)}`, changes);
   /** The agent's browser: whether one is open and whether it can be watched live. */
   browserStatus = (agent: string) => this.get<BrowserStatus>(`/api/agents/${encodeURIComponent(agent)}/browser`);
   /** Record the agent's browser to a video in its workspace (`recordings/`), or stop and get the file. */
