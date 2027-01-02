@@ -95,6 +95,14 @@ class SecurityConfig(BaseModel):
     # Shell execution guardrails
     shell_guard: bool = True
 
+    # Control Zero tool-call guard (opt-in; see security/controlzero_guard.py)
+    controlzero_enabled: bool = False
+    controlzero_policy_file: str = "controlzero.yaml"
+    controlzero_mode: Literal["watch", "enforce"] = "watch"
+    controlzero_refund_cap: float = 50.0
+    controlzero_refund_currency: str = "USD"
+    controlzero_log_retention_days: int = 30
+
     # Human-in-the-loop approval flow
     hitl_enabled: bool = False
     hitl_shell: bool = False

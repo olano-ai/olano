@@ -152,6 +152,7 @@ nav:
       - Agent-to-agent and the org chart: feature-guides/agent-to-agent.md
       - Human in the loop and approvals: feature-guides/human-in-the-loop.md
       - Privacy and security: feature-guides/privacy-and-security.md
+      - Control Zero guard: feature-guides/control-zero-guard.md
       - Multi-user: feature-guides/multi-user.md
       - Subscriptions and monetization: feature-guides/subscriptions-and-monetization.md
       - MCP servers: feature-guides/mcp-servers.md
