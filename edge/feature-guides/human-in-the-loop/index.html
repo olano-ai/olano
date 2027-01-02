@@ -1377,6 +1377,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Human in the loop and approvals
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -1393,6 +1411,47 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#when-the-agent-asks-you-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the agent asks you itself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approvals-in-chats-and-the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approvals in chats, and the record
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -2094,6 +2153,36 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#when-the-agent-asks-you-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the agent asks you itself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approvals-in-chats-and-the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approvals in chats, and the record
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2138,6 +2227,9 @@ exact action described, and the agent waits for your decision (up to
         O-&gt;&gt;A: the action does not run
     end
     O-&gt;&gt;O: the decision goes into the approval record</code></pre>
+<p>That is the automatic kind: Olano pauses an action because of its type, whether
+or not the agent thought of asking. An agent can also
+<a href="#when-the-agent-asks-you-itself">ask you on purpose</a>.</p>
 <p>Approval is decided in three layers, each overriding the one before:</p>
 <p><strong>1. The profile</strong> (<code>security.profile</code>) sets the baseline:</p>
 <table>
@@ -2176,6 +2268,10 @@ A command's card shows its exact text; a coding agent run's card shows the
 task and the folder, because the coding agent chooses its own commands.</p>
 <p><strong>3. Per-tool overrides</strong> win over everything:
 <code>security.tools.&lt;tool_name&gt;.approval</code> set to <code>"always"</code> or <code>"never"</code>.</p>
+<p><strong>Scheduled runs</strong> (the Scheduler, the heartbeat and the issue check) work
+unattended: scheduling the job was your go-ahead, so they do not pause for the
+profile, the toggles or a tool set to <code>"always"</code>. Only the two things that are
+always approved one by one (below) still ask.</p>
 <p><code>security.hitl_enabled: false</code> is the master off switch — full autonomy, no
 approvals at all. All three profiles enable it by default.</p>
 <p><strong>Two things are always individually approved, in every profile:</strong> running a
@@ -2202,6 +2298,40 @@ promotions down the funnel and the execution of prototypes and projects. An owne
 who really wants an agent to act unattended on all of it sets
 <code>approval_required: []</code> for that agent; one who wants only identity protected
 lists just <code>["identity_edit"]</code>.</p>
+<h2 id="when-the-agent-asks-you-itself">When the agent asks you itself<a class="headerlink" href="#when-the-agent-asks-you-itself" title="Permanent link">¶</a></h2>
+<p>Every agent has a tool for asking a yes or no question, <code>ask_user</code>. It
+is meant for a decision that is yours: spending money, publishing something,
+contacting someone, deleting something, or choosing a direction that is hard to
+undo. The request shows up with the others, in <strong>Overview → Approvals</strong> and in
+the phone app under <strong>Inbox → Approvals</strong>, with a one-line question and the
+agent's explanation of what it will do and why.</p>
+<p>What makes it different from a paused action:</p>
+<ul>
+<li><strong>It waits for you.</strong> There is no time limit, and a restart does not lose it.</li>
+<li><strong>It does not block the agent.</strong> The agent finishes the rest of its work and
+  leaves that step undone.</li>
+<li><strong>Your answer starts the agent again</strong>, in the conversation it asked from, with
+  your decision. Approved, it goes ahead; declined, it drops that step and tidies
+  up. The follow-up run uses credits like any other run.</li>
+</ul>
+<p>An approval answers the question that was asked and nothing more. If the agent
+then calls a tool that is set to ask first, that call still raises its own card,
+with the exact details of what will run.</p>
+<p>The same question is not filed twice while it is open, and one you declined is
+not asked again for seven days unless the agent says the facts changed. An agent
+can hold up to 20 open requests. It can withdraw its own request, but it can
+never approve one. If a follow-up run fails, a notification tells you.</p>
+<p><strong>Scheduled jobs stay independent.</strong> Whether a job asks is up to you: it uses
+<code>ask_user</code> only when you write that in its task, and even then it does not
+pause. It files the question and finishes.</p>
+<p>To make an agent ask more, say so in its instructions: "Before you accept a job
+worth more than $50, ask me with <code>ask_user</code>." To stop it, switch the
+tool off on the agent's <strong>Tools</strong> tab. Agents in Customer Service mode do not
+have the tool, and neither do group chats or members without administrator
+rights.</p>
+<p>Use an <a href="../../dashboard/issues/">issue</a> for work to keep track of, and a
+notification for news. Neither one gets you an Approve button.</p>
+<h2 id="approvals-in-chats-and-the-record">Approvals in chats, and the record<a class="headerlink" href="#approvals-in-chats-and-the-record" title="Permanent link">¶</a></h2>
 <p><strong>Approvals from WhatsApp.</strong> When someone talks to an agent on any of the
 three WhatsApp connectors, the outcome of a risky action depends on who they
 are:</p>
@@ -2222,8 +2352,8 @@ are:</p>
 </ul>
 <p><strong>The approval record.</strong> Every approval decision is written to an append-only
 file, <code>audit/approvals.jsonl</code> in the Olano home: the action and its details,
-when it was asked, the outcome (approved, rejected, timed out, or abandoned when
-the server stopped before anyone answered), who decided (a dashboard user as
+when it was asked, the outcome (approved, rejected, timed out, withdrawn by the agent
+that asked, or abandoned when the server stopped before anyone answered), who decided (a dashboard user as
 <code>human-&lt;username&gt;</code>, a messenger sender as <code>&lt;platform&gt;:&lt;id&gt;</code>) and through which
 surface. Actions an owner's messages had approved without asking are recorded
 too. Read it on the <strong>Overview</strong> page under <strong>Approvals → Approval history</strong>,
