@@ -992,6 +992,17 @@ class OlanoScheduler:
             result = str(response).strip() or "completed"
             db.add_history(task_id, result=result[:2000])
             _resolve_run_alert(task_id)
+            # A customer's own task answers the customer, and a step an agent
+            # booked for itself is Cortex work: neither is news for an admin.
+            if not (identity_platform and identity_user) and root_source == "scheduled":
+                _push_run_result(
+                    task_id,
+                    agent=agent_name,
+                    name=task_name,
+                    thread_id=thread_id,
+                    response=response,
+                    manual=manual,
+                )
             if task.get("run_at") and not task.get("schedule"):
                 db.update_task(task_id, enabled=0)
                 self.remove_db_task(task_id)
@@ -1700,6 +1711,9 @@ class OlanoScheduler:
             # task_history table DB tasks use.
             _record_config_run(job_id, result=(str(response)[:2000] or "completed"))
             _resolve_run_alert(job_id)
+            _push_run_result(
+                job_id, agent=agent_name, name="", thread_id=thread_id, response=response
+            )
         except Exception as e:
             logger.error("Scheduled job '%s' failed: %s", job_id, e)
             _record_config_run(job_id, error=str(e))
@@ -2165,6 +2179,22 @@ def _notify_run_problem(
         )
     except Exception:
         logger.debug("Scheduled-run notification failed for %s", job_id, exc_info=True)
+
+
+def _push_run_result(
+    job_id: str, *, agent: str, name: str, thread_id: str, response: Any, manual: bool = False
+) -> None:
+    """Tell phones a run finished (olano.push). Never raises."""
+    from olano.push import events as push_events
+
+    push_events.scheduled_run_finished(
+        agent=agent,
+        task_id=job_id,
+        name=name,
+        thread_id=thread_id,
+        text=str(response or ""),
+        manual=manual,
+    )
 
 
 def _resolve_run_alert(job_id: str) -> None:

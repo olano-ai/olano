@@ -65,11 +65,14 @@ demo).
       team has none.
 - [ ] In Certificates, Identifiers & Profiles, Identifiers (automatic signing
       registers these on the first archive, but check):
-  - `ai.olano.app`: capabilities **Push Notifications**, **App Groups**
+  - `ai.olano.app`: capabilities **Push Notifications**,
+    **Communication Notifications** (the agent's picture on a notification), **App Groups**
     (`group.ai.olano.mobile`), Associated Domains not needed, **Siri** (App
     Intents need no entitlement; leave Siri off unless Xcode asks).
   - `ai.olano.app.share`: **App Groups** (`group.ai.olano.mobile`).
   - `ai.olano.app.widgets`: **App Groups** (`group.ai.olano.mobile`).
+  - `ai.olano.app.notifications`: **App Groups** (`group.ai.olano.mobile`) and
+    **Communication Notifications**.
   - App Group `group.ai.olano.mobile` exists.
   - Keychain Sharing needs no registration (`$(AppIdentifierPrefix)ai.olano.app`).
 - [ ] An App Store Connect API key with the **Admin** role (Users and Access,

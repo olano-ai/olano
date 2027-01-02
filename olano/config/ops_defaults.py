@@ -37,6 +37,8 @@ UNIVERSAL_AGENT_TOOL_NAMES: list[str] = [
     "talk_to_agent",  # Send messages to other agents in the runtime
     # User interaction
     "notification_send_text",  # Push text updates to the user
+    "notification_push_status",  # Does the person have the mobile app, with push on?
+    "notification_send_push",  # Push notification to the person's phone (Olano app)
     "notification_send_photo",  # Push image attachments (local path or URL) to a channel
     "notification_send_document",  # Push file attachments (local path or URL) to a channel
     # Addressing companions for the notification tools — resolve chat/group/user

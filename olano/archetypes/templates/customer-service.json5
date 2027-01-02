@@ -101,6 +101,8 @@
     "whoami", "workspace_context",
     // outbound email
     "gmail_send",
+    // the team's phones (the Olano app is for the people who run the bot)
+    "notification_push_status", "notification_send_push",
     // cortex idea pipeline
     "cortex_list", "cortex_view", "cortex_add", "cortex_edit",
     "cortex_discard", "cortex_restore", "cortex_promote", "cortex_explore",

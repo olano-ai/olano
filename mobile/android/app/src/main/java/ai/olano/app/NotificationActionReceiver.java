@@ -1,6 +1,7 @@
 package ai.olano.app;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -55,11 +56,20 @@ public class NotificationActionReceiver extends BroadcastReceiver {
     private static final String EXTRA_DATA = "olano_data";
     private static final String REPLY_KEY = "olano_reply";
     private static final int ID = 1;
+    /** The category of a push without buttons, drawn here for its agent's picture. */
+    private static final String PLAIN = "plain";
 
-    /** Draws a push that carries buttons. */
+    /**
+     * Draws a push that came as data: one with buttons, or one from an agent,
+     * whose picture goes beside the text. Runs on the messaging service's
+     * worker thread, so fetching the picture here holds nothing up.
+     */
     static void show(Context context, String messageId, Map<String, String> data) {
         if (!canNotify(context)) return;
         String category = value(data, KEY_CATEGORY);
+        // The app shows live updates itself while it is open, and Android draws
+        // no notification message then either.
+        if (PLAIN.equals(category) && inForeground()) return;
         String tag = tagOf(data);
         Bundle bundle = new Bundle();
         for (Map.Entry<String, String> entry : data.entrySet()) {
@@ -77,6 +87,13 @@ public class NotificationActionReceiver extends BroadcastReceiver {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(value(data, KEY_BODY)))
             .setAutoCancel(true)
             .setContentIntent(openApp(context, messageId, bundle, tag));
+
+        String sender = value(data, "sender");
+        if (!sender.isEmpty()) {
+            String origin = ServerStore.get(context);
+            boolean ours = origin != null && sameHost(origin, value(data, "host"));
+            builder.setLargeIcon(AgentPicture.of(context, ours ? origin : null, value(data, "avatar"), sender, value(data, "agent")));
+        }
 
         if ("approval".equals(category)) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH);
@@ -258,6 +275,12 @@ public class NotificationActionReceiver extends BroadcastReceiver {
     private static boolean canNotify(Context context) {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static boolean inForeground() {
+        ActivityManager.RunningAppProcessInfo state = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(state);
+        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
     }
 
     private static int requestCode(String tag, String what) {

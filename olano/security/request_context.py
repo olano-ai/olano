@@ -44,6 +44,12 @@ def get_request_context() -> RequestContext:
 # delegated agent can resolve HITL correctly. See ``security/hitl_policy.py``.
 ORIGIN_KEY = "origin"
 
+# ``metadata[PUSH_USER_KEY]`` is the users-table id of the person whose dashboard
+# or app turn this is: whose phone ``notification_send_push`` reaches. Addressing
+# only. It grants nothing, and is separate from ``RequestContext.user_id`` because
+# binding that on a chat turn would change HITL and tool-policy evaluation.
+PUSH_USER_KEY = "push_user_id"
+
 # ``metadata[HIDDEN_PROMPT_KEY] = True`` marks a turn whose *prompt* is written
 # for the model, not for the human reading the thread: the runner stamps the
 # persisted ``user`` row ``hidden`` and the transcript readers skip it, while

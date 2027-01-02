@@ -130,10 +130,12 @@ https://developer.apple.com/account/resources/identifiers/list
 
 1. "+", **App Groups**, identifier `group.ai.olano.mobile`.
 2. "+", **App IDs**, App, Bundle ID (explicit) `ai.olano.app`, description
-   "Olano". Capabilities: **Push Notifications** and **App Groups** (then
-   *Configure*, tick `group.ai.olano.mobile`).
+   "Olano". Capabilities: **Push Notifications**, **Communication
+   Notifications** and **App Groups** (then *Configure*, tick `group.ai.olano.mobile`).
 3. The same for `ai.olano.app.share` (description "Olano Share") and
-   `ai.olano.app.widgets` ("Olano Widgets"), each with **App Groups** only.
+   `ai.olano.app.widgets` ("Olano Widgets"), each with **App Groups** only,
+   and for `ai.olano.app.notifications` ("Olano Notifications") with **App
+   Groups** and **Communication Notifications**.
    (Automatic signing would create these identifiers on the first build, but
    doing it by hand avoids a failed first run.)
 4. **Register one test device**, before the first `Mobile TestFlight` run

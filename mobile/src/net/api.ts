@@ -24,6 +24,7 @@ import type {
   GroupMessage,
   GroupSummary,
   CortexItems,
+  DeviceRow,
   HitlPending,
   Me,
   NotificationList,
@@ -532,9 +533,10 @@ export class Api {
   pushStatus = () => this.get<PushStatus>("/api/push/status");
   /** The app layout an admin set (dashboard Config > Mobile app); 404 on a deployment that predates it. */
   mobileConfig = () => this.get<unknown>("/api/mobile/config");
-  registerDevice = (body: { token: string; platform: string; name?: string; app_version?: string; events?: string[] }) =>
-    this.post<{ device: { id: string; events: string[] } }>("/api/push/devices", body);
-  updateDevice = (id: string, events: string[]) => this.patch<{ device: { id: string; events: string[] } }>(`/api/push/devices/${encodeURIComponent(id)}`, { events });
+  registerDevice = (body: { token: string; platform: string; name?: string; app_version?: string; events?: string[]; known_events?: string[] }) =>
+    this.post<{ device: DeviceRow }>("/api/push/devices", body);
+  updateDevice = (id: string, change: { events?: string[]; known_events?: string[]; previews?: boolean }) =>
+    this.patch<{ device: DeviceRow }>(`/api/push/devices/${encodeURIComponent(id)}`, change);
   removeDevice = (id: string) => this.del<{ ok: boolean }>(`/api/push/devices/${encodeURIComponent(id)}`);
   testPush = () => this.post<{ ok: boolean }>("/api/push/test");
 }

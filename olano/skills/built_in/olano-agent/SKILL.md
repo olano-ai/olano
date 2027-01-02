@@ -409,6 +409,12 @@ folder is refused with the path to use. Your new skill loads after
 - Deliver your own output through your own channels
   (`notification_send_text` / `_photo` / `_document`), never through another
   agent's.
+- Reaching someone on their phone: `notification_push_status()` says whether
+  they have the Olano mobile app with notifications on, and
+  `notification_send_push(message, subject)` sends one. Use it for news that
+  cannot wait until they next look. Replies and finished scheduled tasks
+  already notify them, so never push to announce those. Without the app, use a
+  messaging channel you hold, or say it in your reply.
 - Keep one workspace layout: `reports/` for every file you produce for people
   (one canonical file per deliverable, revised in place — no copies, no
   `-v2`), `scratch/` for scripts and intermediates, `uploads/` is what people

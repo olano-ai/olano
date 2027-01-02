@@ -873,17 +873,19 @@ class PushSettings(BaseModel):
     Push notifications to the Olano mobile app (:mod:`olano.push`). They need
     the Olano Cloud relay, so they only ever leave a managed deployment.
     ``enabled: false`` stops the dispatcher at the next server boot; registered
-    phones are kept. ``previews: true`` puts the start of a reply, or a Cortex
-    finding's title, into the notification itself, which then passes through
-    Apple's or Google's push service; off, a notification says only who needs
-    you and why. ``cortex_min_priority`` is the lowest Pulse priority that
+    phones are kept. ``previews`` decides whether a notification carries what was
+    written (the start of a reply, a task's result, an issue's title), which then
+    passes through Apple's or Google's push service. Unset, each person decides
+    on their own phone, off until they do; ``true`` turns it on for every phone
+    that has not chosen; ``false`` forbids it, and a notification says only who
+    needs you and why. ``cortex_min_priority`` is the lowest Pulse priority that
     pushes (``urgent`` by default, so a phone is not buzzed for every idea);
     Cortex items waiting for approval always push. ``alert_min_level`` is the
     lowest bell-notification level that pushes to admins.
     """
 
     enabled: bool = True
-    previews: bool = False
+    previews: bool | None = None
     cortex_min_priority: str = "urgent"
     alert_min_level: str = "warn"
 

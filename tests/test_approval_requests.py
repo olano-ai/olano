@@ -347,21 +347,33 @@ async def test_scheduled_runs_stay_independent(
 
 
 class TestPush:
-    def _sent(self, monkeypatch, previews: bool):
+    def _entries(self, monkeypatch, previews: bool | None) -> dict[str, dict]:
+        """What each of two phones gets: one shows message text, one never chose."""
         from olano.push import events
+        from olano.push.store import Device
 
+        phones = [
+            Device(id=name, token=f"{name:0<64}", platform="ios", user_id="owner", previews=choice)
+            for name, choice in (("a", True), ("b", None))
+        ]
         sent: list = []
         monkeypatch.setattr(events, "_active", lambda: True)
-        monkeypatch.setattr(events, "_devices", lambda users, kind: [object()])
+        monkeypatch.setattr(events, "_devices", lambda users, kind: phones)
         monkeypatch.setattr(events, "_settings", lambda: SimpleNamespace(previews=previews))
         monkeypatch.setattr(events, "_submit", lambda m: sent.append(m) or True)
         events.approval_requested(request_id="req-1", agent="marcus", title="Pay Ana $80")
-        return sent[0]
+        return {d["token"][0]: e for e in sent[0].entries() for d in e["devices"]}
 
-    def test_the_question_leaves_the_box_only_with_previews(self, monkeypatch) -> None:
-        plain = self._sent(monkeypatch, previews=False)
-        # No buttons on a question the phone cannot show.
-        assert "Ana" not in plain.body and plain.category == ""
-        shown = self._sent(monkeypatch, previews=True)
-        assert shown.body == "Pay Ana $80" and shown.category == "approval"
-        assert shown.data["kind"] == "inbox_approval" and shown.data["item_id"] == "req-1"
+    def test_the_question_and_its_buttons_go_only_where_it_can_be_read(self, monkeypatch) -> None:
+        got = self._entries(monkeypatch, previews=None)
+        assert got["a"]["body"] == "Pay Ana $80" and got["a"]["category"] == "approval"
+        # No buttons on a question the phone does not show.
+        assert "Ana" not in json.dumps(got["b"]) and "category" not in got["b"]
+        for entry in got.values():
+            assert entry["title"] == "marcus" and entry["subtitle"] == "Asks for your approval"
+            assert entry["data"]["kind"] == "inbox_approval"
+            assert entry["data"]["item_id"] == "req-1" and entry["data"]["sender"] == "marcus"
+
+    def test_an_operator_can_keep_every_question_on_the_box(self, monkeypatch) -> None:
+        for entry in self._entries(monkeypatch, previews=False).values():
+            assert "Ana" not in json.dumps(entry) and "category" not in entry

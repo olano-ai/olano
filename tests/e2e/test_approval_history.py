@@ -134,5 +134,11 @@ def test_ask_user_question_shows_and_is_answered(page, tmp_path):
         page.screenshot(path=f"{shots}/approvals-{width}.png")
     page.get_by_role("button", name="Approve", exact=True).click()
     question.wait_for(state="detached", timeout=15000)
+    # The card leaves on the tap, before the runtime has recorded the answer.
+    harness._wait_until(
+        lambda: (approval_requests.get(row["id"]) or {}).get("status") != "pending",
+        10,
+        "the answer to be recorded",
+    )
     answered = approval_requests.get(row["id"])
     assert answered is not None and answered["status"] == "approved"

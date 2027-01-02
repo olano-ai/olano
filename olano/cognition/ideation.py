@@ -634,6 +634,7 @@ EXECUTE_TOOL_NAMES: tuple[str, ...] = (
     "pages_status",
     "talk_to_agent",
     "notification_send_text",
+    "notification_send_push",
     "notification_send_document",
     "render_html_image",
     "render_html_pdf",

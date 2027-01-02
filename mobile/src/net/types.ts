@@ -243,6 +243,20 @@ export interface PushStatus {
   enabled?: boolean;
   managed?: boolean;
   reason?: string;
+  /** The kinds this deployment can send; the switches the app offers. */
+  events?: string[];
+  /** What a phone that has not chosen does with message text. */
+  previews?: boolean;
+  /** False when an admin forbids message text; absent before phones could choose. */
+  previews_allowed?: boolean;
+}
+
+/** One registered phone, as the deployment answers it. */
+export interface DeviceRow {
+  id: string;
+  events?: string[];
+  known_events?: string[];
+  previews?: boolean | null;
 }
 
 /** How the deployment counts money (`GET /api/credits`). */

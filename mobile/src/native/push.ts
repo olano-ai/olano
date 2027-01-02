@@ -12,6 +12,7 @@ import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 
 import { ApiError } from "../net/api.ts";
+import type { DeviceRow } from "../net/types.ts";
 import { say } from "../state/notice.ts";
 import { createStore } from "../state/store.ts";
 import { session } from "../state/session.ts";
@@ -20,17 +21,30 @@ import { answerFor, answerNotice, routeFor, type NotificationAnswer } from "./pu
 export { routeFor };
 import { appInfo, isNative, platform } from "./shell.ts";
 
-export type PushKind = "replies" | "approvals" | "cortex" | "alerts";
-export const PUSH_KINDS: { kind: PushKind; label: string; help: string }[] = [
+export type PushKind = "replies" | "messages" | "scheduled" | "approvals" | "issues" | "cortex" | "alerts";
+export const PUSH_KINDS: { kind: PushKind; label: string; help: string; adminOnly?: boolean }[] = [
   { kind: "replies", label: "Replies", help: "When an agent finishes answering and you are not looking." },
+  { kind: "messages", label: "Messages from agents", help: "When an agent decides to tell you something." },
+  { kind: "scheduled", label: "Scheduled tasks", help: "When a scheduled task finishes, fails or is skipped (admins only).", adminOnly: true },
   { kind: "approvals", label: "Approvals", help: "When an agent needs your OK before it acts." },
+  { kind: "issues", label: "Issues", help: "When an issue is assigned to you." },
   { kind: "cortex", label: "Cortex", help: "Urgent updates the agents post on their own." },
-  { kind: "alerts", label: "Alerts", help: "Problems on the deployment (admins only)." },
+  { kind: "alerts", label: "Alerts", help: "Problems on the deployment (admins only).", adminOnly: true },
 ];
 
 export type EnableResult =
   | { ok: true; events: PushKind[] }
   | { ok: false; reason: "unsupported" | "denied" | "prompt" | "token" | "server" | "old_runtime"; detail?: string };
+
+/** This phone as the deployment knows it, remembered between launches. */
+export interface SavedDevice {
+  id: string;
+  events: PushKind[];
+  /** The kinds `events` was chosen from; absent on a deployment that predates it. */
+  known_events?: string[];
+  /** "Show message text"; null while the person has not chosen. */
+  previews?: boolean | null;
+}
 
 const DEVICE_KEY = "olano.pushDevice";
 
@@ -45,16 +59,16 @@ function deviceKey(): string {
   return `${DEVICE_KEY}:${session.get().origin ?? ""}`;
 }
 
-export function savedDevice(): { id: string; events: PushKind[] } | null {
+export function savedDevice(): SavedDevice | null {
   try {
     const raw = localStorage.getItem(deviceKey());
-    return raw ? (JSON.parse(raw) as { id: string; events: PushKind[] }) : null;
+    return raw ? (JSON.parse(raw) as SavedDevice) : null;
   } catch {
     return null;
   }
 }
 
-function saveDevice(device: { id: string; events: PushKind[] } | null): void {
+function saveDevice(device: SavedDevice | null): void {
   try {
     if (device) localStorage.setItem(deviceKey(), JSON.stringify(device));
     else localStorage.removeItem(deviceKey());
@@ -98,7 +112,7 @@ function requestToken(): Promise<string> {
  * (a button the person pressed) may show the system dialog; `prompt: false`
  * (every launch) only refreshes a permission already given.
  */
-export async function enablePush(options: { prompt: boolean; events?: PushKind[] }): Promise<EnableResult> {
+export async function enablePush(options: { prompt: boolean; events?: PushKind[]; known?: string[] }): Promise<EnableResult> {
   if (!pushSupported()) return { ok: false, reason: "unsupported" };
   const api = session.get().api;
   if (!api) return { ok: false, reason: "server" };
@@ -120,15 +134,18 @@ export async function enablePush(options: { prompt: boolean; events?: PushKind[]
   }
   const info = await appInfo();
   try {
-    const events = options.events ?? savedDevice()?.events;
+    const before = savedDevice();
+    const events = options.events ?? before?.events;
+    const known = options.events ? options.known : before?.known_events;
     const { device } = await api.registerDevice({
       token,
       platform: platform() === "android" ? "android" : "ios",
       name: platform() === "android" ? "Android phone" : /iPad/.test(navigator.userAgent) ? "iPad" : "iPhone",
       app_version: info.version,
       ...(events ? { events } : {}),
+      ...(known ? { known_events: known } : {}),
     });
-    const saved = { id: device.id, events: (device.events ?? []) as PushKind[] };
+    const saved = fromServer(device);
     saveDevice(saved);
     return { ok: true, events: saved.events };
   } catch (error) {
@@ -137,13 +154,24 @@ export async function enablePush(options: { prompt: boolean; events?: PushKind[]
   }
 }
 
-export async function setPushEvents(events: PushKind[]): Promise<boolean> {
+function fromServer(device: DeviceRow): SavedDevice {
+  return {
+    id: device.id,
+    events: (device.events ?? []) as PushKind[],
+    ...(device.known_events ? { known_events: device.known_events } : {}),
+    previews: device.previews ?? null,
+  };
+}
+
+/** Changes which kinds this phone gets, or whether they show what was written. */
+export async function updatePush(change: { events?: PushKind[]; previews?: boolean }): Promise<boolean> {
   const device = savedDevice();
   const api = session.get().api;
   if (!device || !api) return false;
   try {
-    const result = await api.updateDevice(device.id, events);
-    saveDevice({ id: device.id, events: (result.device.events ?? events) as PushKind[] });
+    const known = change.events && device.known_events ? { known_events: device.known_events } : {};
+    const result = await api.updateDevice(device.id, { ...change, ...known });
+    saveDevice(fromServer(result.device));
     return true;
   } catch {
     return false;

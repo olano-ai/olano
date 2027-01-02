@@ -39,6 +39,7 @@ MAX_NOTIFICATIONS = 10
 MAX_DEVICES_PER_NOTIFICATION = 10
 MAX_SENDS_PER_REQUEST = 50
 TITLE_MAX = 120
+SUBTITLE_MAX = 120
 BODY_MAX = 240
 
 QUEUE_MAX = 256
@@ -63,6 +64,13 @@ class PushMessage:
     devices: list[Device]
     title: str
     body: str = ""
+    #: The line under the title. The relay before it learnt the field ignores it.
+    subtitle: str = ""
+    #: The body with what was written in it, for phones that show message text.
+    preview: str = ""
+    #: ``push.previews``: None lets each phone decide (off until it does), True
+    #: is on unless the phone said no, False is never.
+    previews: bool | None = None
     data: dict[str, str] = field(default_factory=dict)
     collapse_key: str = ""
     thread_id: str = ""
@@ -70,11 +78,20 @@ class PushMessage:
     #: The app's button set: "approval" shows Approve and Decline, "reply" a
     #: Reply field.
     category: str = ""
+    #: Leave the buttons off on phones that get the fixed body: nobody can answer
+    #: a question they cannot read.
+    category_needs_text: bool = False
     priority: str = "high"
     #: Messages sharing a throttle key within ``throttle_seconds`` are dropped
     #: after the first. Empty means never throttled.
     throttle_key: str = ""
     throttle_seconds: float = 0.0
+
+    def shows_text(self, device: Device) -> bool:
+        """Whether ``device`` gets :attr:`preview` instead of the fixed body."""
+        if not self.preview or self.previews is False:
+            return False
+        return bool(self.previews) if device.previews is None else device.previews
 
     def entries(self) -> list[dict[str, Any]]:
         """The relay's ``notifications[]`` entries for this message."""
@@ -82,8 +99,8 @@ class PushMessage:
             "title": self.title[:TITLE_MAX] or "Olano",
             "priority": "normal" if self.priority == "normal" else "high",
         }
-        if self.body:
-            base["body"] = self.body[:BODY_MAX]
+        if self.subtitle:
+            base["subtitle"] = self.subtitle[:SUBTITLE_MAX]
         if self.data:
             base["data"] = {str(k): str(v) for k, v in self.data.items()}
         if self.collapse_key:
@@ -95,9 +112,17 @@ class PushMessage:
         if self.category:
             base["category"] = self.category
         out = []
-        devs = [{"token": d.token, "platform": d.platform} for d in self.devices]
-        for i in range(0, len(devs), MAX_DEVICES_PER_NOTIFICATION):
-            out.append({**base, "devices": devs[i : i + MAX_DEVICES_PER_NOTIFICATION]})
+        for text, shown in ((self.body, False), (self.preview, True)):
+            devs = [
+                {"token": d.token, "platform": d.platform}
+                for d in self.devices
+                if self.shows_text(d) is shown
+            ]
+            content = {**base, "body": text[:BODY_MAX]} if text else dict(base)
+            if self.category_needs_text and not shown:
+                content.pop("category", None)
+            for i in range(0, len(devs), MAX_DEVICES_PER_NOTIFICATION):
+                out.append({**content, "devices": devs[i : i + MAX_DEVICES_PER_NOTIFICATION]})
         return out
 
 

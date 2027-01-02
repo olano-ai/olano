@@ -24,9 +24,12 @@ name: Mobile TestFlight
 # Apps, "+", New App: platform iOS, name Olano, bundle ID ai.olano.app (it
 # appears in the list after the first run of this workflow registers it, or
 # register it yourself under Certificates, Identifiers & Profiles, with the
-# Push Notifications and App Groups capabilities), any SKU. Uploads to a bundle
-# ID without an app record are rejected. Link the app, ai.olano.app.share and
-# ai.olano.app.widgets to group.ai.olano.mobile under Identifiers, App Groups.
+# Push Notifications, Communication Notifications and App Groups
+# capabilities), any SKU. Uploads to a bundle
+# ID without an app record are rejected. Link the app, ai.olano.app.share,
+# ai.olano.app.widgets and ai.olano.app.notifications to group.ai.olano.mobile
+# under Identifiers, App Groups. ai.olano.app.notifications also needs
+# Communication Notifications.
 #
 # The build number is this workflow's run number plus an offset, so every run
 # uploads a build App Store Connect has not seen; the version is

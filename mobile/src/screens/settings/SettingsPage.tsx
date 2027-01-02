@@ -52,7 +52,7 @@ import {
   PUSH_KINDS,
   pushSupported,
   savedDevice,
-  setPushEvents,
+  updatePush,
   type EnableResult,
   type PushKind,
 } from "../../native/push.ts";
@@ -163,6 +163,7 @@ export function SettingsPage() {
   const [status] = usePushStatus();
   const [enabled, setEnabled] = useState(() => !!savedDevice());
   const [events, setEvents] = useState<PushKind[]>(() => savedDevice()?.events ?? PUSH_KINDS.map((k) => k.kind));
+  const [previews, setPreviews] = useState<boolean | null>(() => savedDevice()?.previews ?? null);
   const [busy, setBusy] = useState(false);
   const [toast] = useIonToast();
   const [sheet] = useIonActionSheet();
@@ -199,10 +200,21 @@ export function SettingsPage() {
   useEffect(() => {
     void appInfo().then(setInfo);
     void permission().then((state) => {
-      if (state !== "granted") setEnabled(false);
+      // Taken back in the phone's own settings.
+      if (state === "denied" || state === "prompt") setEnabled(false);
     });
   }, []);
 
+  // Registering again at launch may have taught this phone newer kinds.
+  useEffect(() => {
+    const device = savedDevice();
+    if (!device) return;
+    setEvents(device.events);
+    setPreviews(device.previews ?? null);
+  }, [status.data]);
+
+  // A deployment older than a kind refuses it, so only what it names is offered.
+  const offered = status.data?.events ?? ["replies", "approvals", "cortex", "alerts"];
   const serverOff = status.data === null || status.data?.reason === "not_managed" || status.data?.enabled === false;
   const pushNote =
     !pushSupported()
@@ -219,10 +231,11 @@ export function SettingsPage() {
     setBusy(true);
     try {
       if (on) {
-        const result = await enablePush({ prompt: true, events });
+        const result = await enablePush({ prompt: true, events: events.filter((k) => offered.includes(k)), known: offered });
         if (result.ok) {
           setEnabled(true);
           setEvents(result.events);
+          setPreviews(savedDevice()?.previews ?? null);
         } else {
           setEnabled(false);
           void toast({ message: pushProblem(result), duration: 3500 });
@@ -239,7 +252,16 @@ export function SettingsPage() {
   async function toggleKind(kind: PushKind, on: boolean) {
     const next = on ? [...new Set([...events, kind])] : events.filter((k) => k !== kind);
     setEvents(next);
-    if (!(await setPushEvents(next))) void toast({ message: "Could not save that. Try again.", duration: 2500 });
+    if (await updatePush({ events: next })) return;
+    setEvents(events);
+    void toast({ message: "Could not save that. Try again.", duration: 2500 });
+  }
+
+  async function togglePreviews(on: boolean) {
+    setPreviews(on);
+    if (await updatePush({ previews: on })) return;
+    setPreviews(previews);
+    void toast({ message: "Could not save that. Try again.", duration: 2500 });
   }
 
   /** Turning the lock on proves the phone can unlock it first, so nobody locks themselves out. */
@@ -273,7 +295,8 @@ export function SettingsPage() {
   }
 
   const user = me?.user;
-  const kinds = PUSH_KINDS.filter((k) => k.kind !== "alerts" || user?.is_admin);
+  const kinds = PUSH_KINDS.filter((k) => offered.includes(k.kind) && (!k.adminOnly || user?.is_admin));
+  const mayPreview = status.data?.previews_allowed;
 
   return (
     <IonPage>
@@ -474,7 +497,7 @@ export function SettingsPage() {
               disabled={busy || !pushSupported() || serverOff}
               onIonChange={(e) => void toggle(e.detail.checked)}
             >
-              <IonLabel>
+              <IonLabel className="ion-text-wrap">
                 Push notifications
                 {pushNote && <p className="olano-muted">{pushNote}</p>}
               </IonLabel>
@@ -484,14 +507,38 @@ export function SettingsPage() {
             kinds.map((k) => (
               <IonItem key={k.kind}>
                 <IonToggle checked={events.includes(k.kind)} onIonChange={(e) => void toggleKind(k.kind, e.detail.checked)}>
-                  <IonLabel>
+                  <IonLabel className="ion-text-wrap">
                     {k.label}
                     <p className="olano-muted">{k.help}</p>
                   </IonLabel>
                 </IonToggle>
               </IonItem>
             ))}
+          {enabled && mayPreview !== undefined && (
+            <IonItem lines="none">
+              <IonToggle
+                checked={mayPreview && (previews ?? status.data?.previews ?? false)}
+                disabled={!mayPreview}
+                onIonChange={(e) => void togglePreviews(e.detail.checked)}
+              >
+                <IonLabel className="ion-text-wrap">
+                  Show message text
+                  <p className="olano-muted">
+                    {mayPreview
+                      ? "Notifications show the start of what the agent wrote, and the names of tasks and issues. Off, they only say who it is and why."
+                      : "Turned off for this deployment by an admin."}
+                  </p>
+                </IonLabel>
+              </IonToggle>
+            </IonItem>
+          )}
         </IonList>
+        {enabled && mayPreview && (
+          <div className="olano-section-note">
+            Message text passes through {platform() === "android" ? "Google's" : "Apple's"} notification service on its way to this
+            phone, and can show on its lock screen.
+          </div>
+        )}
 
         <IonList inset>
           <IonItem button detail onClick={() => confirm("switch")}>

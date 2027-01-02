@@ -114,3 +114,8 @@ def notify_assignment(issue: dict, actor: str) -> None:
         )
     except Exception:
         logger.debug("issue assignment notification failed", exc_info=True)
+    # The bell row is info level, which never pushes; the person it was
+    # assigned to hears about it under their own "Issues" switch instead.
+    from olano.push import events as push_events
+
+    push_events.issue_assigned(issue=issue, assignee=assignee, actor=actor)

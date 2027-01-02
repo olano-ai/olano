@@ -21,7 +21,7 @@ from olano.runtime import api as _api
 from olano.runtime import auth as auth_layer
 from olano.runtime import demo_access
 from olano.runtime.agent_lifecycle import agent_unavailable_http_exc
-from olano.security.request_context import AGENT_ADMIN_KEY
+from olano.security.request_context import AGENT_ADMIN_KEY, PUSH_USER_KEY
 
 #: How often a turn paused on an approval re-checks whether anyone is still
 #: watching it. The first check is immediate; this is how long a phone that goes
@@ -411,6 +411,8 @@ def register_chat_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
             # ingress: that context exited before this body runs, which is why
             # everything here has to be re-bound in the first place.)
             _turn_meta: dict[str, Any] = {AGENT_ADMIN_KEY: agent_admin}
+            if push_user_id:
+                _turn_meta[PUSH_USER_KEY] = push_user_id
             if human_name:
                 _turn_meta["name"] = human_name
             if (body.client or "").strip().lower() == CHANNEL_MOBILE:

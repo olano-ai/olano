@@ -1,7 +1,6 @@
 """Push notifications to the Olano mobile app.
 
-The app (``mobile/`` at the repository root) is a Capacitor shell that loads this
-box's own dashboard and registers the phone's push token here, per signed-in
+The app (``mobile/`` at the repository root) talks to this box's API and registers the phone's push token here, per signed-in
 human. When something happens that a person should hear about while the app is
 closed, this package decides who that is and asks the Olano Cloud to deliver it.
 
@@ -14,9 +13,10 @@ Three rules shape it:
   install) has no push, and says so on ``GET /api/push/status``.
 * **Nothing the user wrote leaves the box by default.** A notification carries a
   title, a fixed sentence and the ids the app needs to open the right screen.
-  Reply text and Cortex finding titles ride along only when the operator turns on
-  ``push.previews`` in ``config.yaml``, because they then pass through Apple's or
-  Google's servers.
+  Reply text, task and issue names and what an agent wrote ride along only on a
+  phone whose owner turned on "Show message text" (or on every phone when the
+  operator set ``push.previews: true``), because they then pass through Apple's
+  or Google's servers. ``push.previews: false`` forbids it for everyone.
 * **A notification is for someone who is not looking.** A finished reply or a
   mid-turn approval is pushed only when no dashboard is attached to that turn's
   stream. The app drops its streams when it goes to the background, so a phone in
@@ -31,6 +31,19 @@ from __future__ import annotations
 
 #: The kinds of notification a device can opt in or out of. Order is the order
 #: the app's settings sheet lists them in.
-EVENT_KINDS: tuple[str, ...] = ("replies", "approvals", "cortex", "alerts")
+EVENT_KINDS: tuple[str, ...] = (
+    "replies",
+    "messages",
+    "scheduled",
+    "approvals",
+    "issues",
+    "cortex",
+    "alerts",
+)
 
-__all__ = ["EVENT_KINDS"]
+#: The kinds an app that does not say which ones it knows was built with. Its
+#: list says nothing about the newer kinds, so those keep their own setting (on
+#: for a phone that never chose) instead of reading as switched off.
+LEGACY_EVENT_KINDS: tuple[str, ...] = ("replies", "approvals", "cortex", "alerts")
+
+__all__ = ["EVENT_KINDS", "LEGACY_EVENT_KINDS"]
