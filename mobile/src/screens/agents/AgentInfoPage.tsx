@@ -1,7 +1,7 @@
 /**
  * An agent's page: who it is (`AboutSection`), whether it is running and, when it is not, why
  * (the error it failed to start with, or what holds it back). Admins get
- * Start, Stop and Restart; everyone gets the way to its conversations, files
+ * Start, Stop and Restart, and pick its mascot; everyone gets the way to its conversations, files
  * and scheduled tasks.
  */
 
@@ -28,6 +28,7 @@ import {
 import { alarmOutline, chatbubblesOutline, folderOpenOutline } from "ionicons/icons";
 import { useState } from "react";
 
+import { canEditAgent } from "../../agents/details.ts";
 import { agentHealth } from "../../agents/health.ts";
 import { modelLabel } from "../../chat/models.ts";
 import { haptic } from "../../native/haptics.ts";
@@ -41,6 +42,7 @@ import { ErrorNote } from "../../ui/Empty.tsx";
 import { useAgents } from "../chats/AgentsPage.tsx";
 import { useAppLayout } from "../../state/layoutStore.ts";
 import { AboutSection, useAgentDetail } from "./AboutSection.tsx";
+import { MascotSection } from "./MascotSection.tsx";
 
 type Action = "start" | "stop" | "restart";
 
@@ -167,6 +169,7 @@ export function AgentInfoPage() {
             )}
 
             <AboutSection name={name} />
+            {canEditAgent(me, name) && <MascotSection agent={agent} />}
 
             <IonList inset>
               {agent.model && (

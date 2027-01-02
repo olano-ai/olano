@@ -35,6 +35,7 @@ import type {
   ThreadPage,
   ThreadSummary,
 } from "./types.ts";
+import type { MascotOptions } from "../agents/mascot.ts";
 import type { BrowserStatus, LiveRecording, SavedBrowserFile } from "../browser/model.ts";
 import type { ProvidersResponse } from "../chat/models.ts";
 import { normalizeThreadPage, type ThreadPageRequest } from "../chat/threadPages.ts";
@@ -189,6 +190,13 @@ export class Api {
   startAgent = (agent: string) => this.post<{ ok?: boolean }>(`/api/agents/${encodeURIComponent(agent)}/start`);
   /** Stops an agent and keeps it stopped across restarts until it is started again (admins). */
   stopAgent = (agent: string) => this.post<{ ok?: boolean }>(`/api/agents/${encodeURIComponent(agent)}/stop`);
+  /** The mascot shapes and suggested colors on offer; 404 on a runtime from before mascots. */
+  mascots = () => this.get<MascotOptions>("/api/mascots");
+  /** Changes an agent's mascot (admins); what is left out keeps its value. */
+  setMascot = (agent: string, patch: { enabled?: boolean; shape?: string; color?: string }) =>
+    this.call<{ url: string | null }>("PUT", `/api/agents/${encodeURIComponent(agent)}/mascot`, patch);
+  /** Removes an agent's photo (admins). */
+  removeAvatar = (agent: string) => this.del<unknown>(`/api/agents/${encodeURIComponent(agent)}/avatar`);
   /** Every thread of the agent, as a list (the dashboard's read; the app pages instead). */
   threads = (agent: string) => this.get<ThreadSummary[]>(`/api/agents/${encodeURIComponent(agent)}/threads`);
   /**

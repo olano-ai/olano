@@ -110,12 +110,13 @@ export interface AgentInfo {
   name: string;
   label: string;
   emoji?: string;
+  avatarUrl?: string | null;
   status: string;
 }
 
 export function agentInfo(a: Agent, status: string): AgentInfo {
   const label = (a.display_name || "").trim() || a.name;
-  return { name: a.name, label, emoji: a.emoji, status };
+  return { name: a.name, label, emoji: a.emoji, avatarUrl: a.avatar_url, status };
 }
 
 interface RowBase {

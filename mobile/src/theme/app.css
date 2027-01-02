@@ -4661,3 +4661,67 @@ ion-item.olano-moving {
 .olano-edit-error {
   margin: 16px 0 0;
 }
+
+/* The mascot picker on an agent's page. */
+.olano-mascot-shapes,
+.olano-mascot-colors {
+  display: grid;
+  width: 100%;
+  padding: 10px 0;
+  justify-items: center;
+}
+
+.olano-mascot-shapes {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.olano-mascot-colors {
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.olano-mascot-shape,
+.olano-mascot-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  background: none;
+}
+
+.olano-mascot-shape {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.olano-mascot-color {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.olano-mascot-color span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.45);
+}
+
+.olano-mascot-shape[aria-pressed="true"],
+.olano-mascot-color[aria-pressed="true"],
+.olano-mascot-color.on {
+  border-color: var(--ion-color-primary);
+}
+
+.olano-mascot-color.custom span {
+  background: conic-gradient(#e63946, #ffc02e, #2fb36d, #58b7ff, #8a63f4, #ff7ab6, #e63946);
+}
+
+.olano-mascot-color.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}

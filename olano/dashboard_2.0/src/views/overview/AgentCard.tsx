@@ -109,7 +109,7 @@ export function AgentCard({
         {/* head: avatar + name + model */}
         <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
           <div
-            className={`lc-ov-avatar ${avatarStateClass}`}
+            className={`lc-ov-avatar face-tile ${avatarStateClass}`}
             style={{
               width: 40,
               height: 40,

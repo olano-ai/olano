@@ -15,7 +15,8 @@ import { readAvatar, writeAvatar } from "./avatarCache.ts";
 
 const cache = new Map<string, Promise<string | null>>();
 
-export function loadImage(path: string): Promise<string | null> {
+/** `keep: false` leaves it out of the phone's bounded set of kept faces (a preview nobody may choose). */
+export function loadImage(path: string, { keep = true }: { keep?: boolean } = {}): Promise<string | null> {
   let pending = cache.get(path);
   if (!pending) {
     const { api, origin } = session.get();
@@ -27,7 +28,7 @@ export function loadImage(path: string): Promise<string | null> {
         ? api
             .image(path)
             .then((value) => {
-              if (value && origin) writeAvatar(defaultCacheStore(), origin, path, value);
+              if (keep && value && origin) writeAvatar(defaultCacheStore(), origin, path, value);
               return value;
             })
             .catch(() => null)

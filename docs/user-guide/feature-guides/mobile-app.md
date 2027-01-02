@@ -364,20 +364,28 @@ example), or **Stopped** when someone stopped it. Administrators also get:
   until someone starts it again, and it stays stopped if the deployment
   restarts.
 
-Everyone else sees the status and the reason, without the buttons.
-
 **About** shows who the agent is: its name, its handle (the permanent
 identifier other agents use), its description, and its system prompt, the
 standing instructions it follows. Tap the system prompt to read all of it.
 Everyone who can chat with the agent can read these, as in the dashboard.
 
-Administrators and the agent's owner also get **Edit**, which changes the name, the description and
-the system prompt. The handle never changes. A running agent picks up a new
-name or system prompt within a few seconds, without a restart. These are the
-same fields as the agent's **Overview** tab in the dashboard, so a change made
-in one place shows in the other.
+Administrators and the agent's owners also get:
 
-The page also leads to the agent's conversations, files and scheduled tasks.
+- **Edit**, next to About, which changes the name, the description and the
+  system prompt. The handle never changes. A running agent picks up a new name
+  or system prompt within a few seconds, without a restart. These are the same
+  fields as the agent's **Overview** tab in the dashboard, so a change made in
+  one place shows in the other.
+- **Mascot**: the face the agent wears when it has no photo. Tap a shape (star,
+  circle, square, triangle, flower or spark) and a color, or use the last circle
+  for a color of your own. **Surprise Me** picks a random one, and **Use the
+  Emoji Instead** goes back to the emoji. An agent with a photo shows **Use a
+  Mascot**, which removes the photo after asking. Each change saves at once and
+  shows everywhere, in the dashboard too.
+
+Everyone else who can chat with the agent sees the status and the reason, without
+the buttons, **Edit** or the mascot picker. The page also
+leads to the agent's conversations, files and scheduled tasks.
 
 ## Files and sharing into Olano
 

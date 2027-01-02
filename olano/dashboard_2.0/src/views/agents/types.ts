@@ -382,6 +382,8 @@ export interface AgentConfig {
   tool_error_retry_limit?: number;
   color?: string | null;
   avatar_url?: string | null;
+  // The drawn face used when there is no photo, as in effect (resolved).
+  mascot?: { enabled?: boolean; shape?: string | null; color?: string | null } | null;
   // Resolved per-pose sprite URLs (GET /api/agents/{name}) once a character has
   // been generated. Map of pose name → image URL.
   sprites?: Record<string, string> | null;

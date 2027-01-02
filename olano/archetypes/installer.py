@@ -24,6 +24,7 @@ from olano.config.workspace import (
     WORKSPACE_STATE_DIRNAME,
     adopt_legacy_state_dir,
 )
+from olano.mascots import random_mascot
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,8 @@ def _guarded_agent_config_write(config_path: Path, template: dict) -> None:
                 old_raw = _load_json5(config_path.read_text(encoding="utf-8"))
             except Exception:
                 old_raw = {}
+        # A new agent gets a random look; a reinstall keeps the one it has.
+        template.setdefault("mascot", (old_raw or {}).get("mascot") or random_mascot())
         decision = dep_enforcement.validate_config_write(name, old_raw, template)
         if not decision.allowed:
             raise dep_enforcement.DeploymentLimitExceeded(decision)
