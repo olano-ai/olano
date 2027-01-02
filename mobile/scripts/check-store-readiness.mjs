@@ -2,7 +2,8 @@
 // repository can get wrong, checked on every `npm test` so a later edit cannot
 // quietly undo it (mobile/store/SUBMISSION.md is the human half):
 //
-// - every iOS target (App, ShareExtension, OlanoWidgets) bundles its own
+// - every iOS target (App, ShareExtension, OlanoWidgets,
+//   OlanoNotifications) bundles its own
 //   PrivacyInfo.xcprivacy, declares no tracking, and the app's declares the
 //   required-reason APIs its Swift uses;
 // - Info.plist carries a purpose string for every permission the code asks
@@ -24,7 +25,7 @@ const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
 const appGroup = "group.ai.olano.mobile";
 need(read("ios/App/App/Shared/OlanoShared.swift").includes(`static let id = "${appGroup}"`), "App and widget must use the registered App Group");
 need(read("ios/App/ShareExtension/ShareViewController.swift").includes(`static let appGroup = "${appGroup}"`), "ShareExtension must write to the registered App Group");
-for (const target of ["App", "ShareExtension", "OlanoWidgets"]) {
+for (const target of ["App", "ShareExtension", "OlanoWidgets", "OlanoNotifications"]) {
   const entitlements = read(`ios/App/${target}/${target}.entitlements`);
   const groups = /<key>com\.apple\.security\.application-groups<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(entitlements)?.[1];
   need(groups?.includes(`<string>${appGroup}</string>`), `${target}: missing App Group ${appGroup}`);
@@ -39,7 +40,7 @@ for (const target of ["App", "ShareExtension", "OlanoWidgets"]) {
   need(/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/.test(manifest), `${target}: no tracking domains`);
 }
 const inResources = pbxproj.match(/PrivacyInfo\.xcprivacy in Resources \*\/,/g) ?? [];
-need(inResources.length === 3, `each target's Resources phase must list its PrivacyInfo.xcprivacy (found ${inResources.length})`);
+need(inResources.length === 4, `each target's Resources phase must list its PrivacyInfo.xcprivacy (found ${inResources.length})`);
 
 const appManifest = read("ios/App/App/PrivacyInfo.xcprivacy");
 for (const reason of ["CA92.1", "1C8F.1", "C617.1"]) {
@@ -49,6 +50,13 @@ const widgetManifest = read("ios/App/OlanoWidgets/PrivacyInfo.xcprivacy");
 need(widgetManifest.includes("<string>1C8F.1</string>"), "OlanoWidgets privacy manifest: UserDefaults 1C8F.1 missing");
 
 const plist = read("ios/App/App/Info.plist");
+// A notification shows its agent's picture only when the app and the extension
+// both carry the entitlement and the app names the intent; without one of them
+// it builds and quietly shows the app's icon instead.
+for (const target of ["App", "OlanoNotifications"]) {
+  need(read(`ios/App/${target}/${target}.entitlements`).includes("com.apple.developer.usernotifications.communication"), `${target}: missing the Communication Notifications entitlement`);
+  need(read(`ios/App/${target}/Info.plist`).includes("<string>INSendMessageIntent</string>"), `${target}/Info.plist: NSUserActivityTypes must name INSendMessageIntent`);
+}
 const purpose = (key) => new RegExp(`<key>${key}</key>\\s*<string>([^<]{20,})</string>`).exec(plist)?.[1];
 for (const key of [
   "NSCameraUsageDescription",
@@ -62,7 +70,7 @@ for (const key of [
 }
 need(/<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(plist), "Info.plist: ITSAppUsesNonExemptEncryption must be false");
 need(!/<string>armv7<\/string>/.test(plist), "Info.plist: UIRequiredDeviceCapabilities must not name armv7 (the app is arm64 only)");
-for (const target of ["App", "ShareExtension", "OlanoWidgets"]) {
+for (const target of ["App", "ShareExtension", "OlanoWidgets", "OlanoNotifications"]) {
   const info = read(`ios/App/${target}/Info.plist`);
   need(info.includes("$(MARKETING_VERSION)") && info.includes("$(CURRENT_PROJECT_VERSION)"), `${target}/Info.plist: versions must come from the build settings`);
 }

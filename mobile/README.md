@@ -810,8 +810,10 @@ End to end:
    `olano/runtime/routes/push.py`): token, platform (`ios` or `android`), a
    device name, the app version and the kinds of notification wanted. The box
    keeps one list per signed-in person.
-3. **When something happens** (a reply finished while nobody watched, an
-   approval is waiting, a Cortex finding, a deployment alert), the box sends the
+3. **When something happens** (a reply finished while nobody watched, an agent
+   sent a message with its tool, a scheduled task finished or failed, an approval
+   is waiting, an issue was assigned, a Cortex finding, a deployment alert), the
+   box sends the
    notification to the Olano Cloud relay, `POST /api/v1/push`, authenticated with
    its deployment token (`olano/push/`).
 4. **The relay** signs and sends it through APNs for iOS and FCM for Android. The
@@ -855,6 +857,28 @@ End to end:
    - `src/native/pushActions.ts` still answers an `approve` / `decline`
      `actionId` that reaches the screens (an older native build).
 
+7. **The agent's picture.** A push an agent sent names it in `data.sender` and
+   its picture in `data.avatar`, a path on the deployment. The phone fetches it
+   with its own session, so it never passes through the cloud, Apple or Google;
+   an agent without one gets its initial.
+   - **iOS.** The relay sets `mutable-content`, so the `OlanoNotifications`
+     extension (`ios/App/OlanoNotifications`) runs first. It turns the content
+     into a communication notification (`INSendMessageIntent`), the only kind
+     iOS draws with a picture in place of the app's icon. That style shows no
+     subtitle, so the reason becomes the first line of the text. It needs the
+     Communication Notifications entitlement on the app and the extension and
+     `INSendMessageIntent` in both `Info.plist` files. Debug builds have no push,
+     so this is only seen in a Release build.
+   - **Android.** The relay sends it as data only, with `olano_category: "plain"`
+     when it has no buttons, and `NotificationActionReceiver.show` draws it with
+     the picture from `AgentPicture` as its large icon.
+
+Which kinds a phone receives, and whether notifications carry message text
+(**Show message text**), are chosen per phone and kept with its token
+(`olano/push/store.py`). The deployment's `push.previews` can settle the text for
+everyone. An app sends the kinds it knows (`known_events`), so a kind added later
+starts on instead of reading as switched off.
+
 The deployment sends a reply or approval notification only when nobody is
 watching the turn. The app closes every stream it holds when it goes to the
 background (`src/native/lifecycle.ts`), so a phone in a pocket never counts as
@@ -865,7 +889,7 @@ What each platform needs, none of it committed:
 | | Where | What |
 |---|---|---|
 | Android build | `android/app/google-services.json` | From the Firebase project's Android app registered as `ai.olano.app`. The Gradle build applies the Google Services plugin only when this file exists. |
-| iOS build | `ios/App/App/App.entitlements` (committed) | `aps-environment` is `development`; an App Store or TestFlight build is signed with a distribution profile, which turns it into `production`. The same file, `ShareExtension.entitlements` and `OlanoWidgets.entitlements` hold the App Group `group.ai.olano.mobile` the share extension hands shares over in, and the app's and the widgets' files list the keychain access group `$(AppIdentifierPrefix)ai.olano.app` the widgets read the session from. No `GoogleService-Info.plist` is needed. **Release only**: the Debug configuration (what Xcode runs on a plugged-in phone) signs with `App.debug.entitlements`, `ShareExtension.debug.entitlements` and `OlanoWidgets.debug.entitlements`, which carry no push and no App Group, because a personal (free) Apple ID team is refused the Push Notifications and App Groups capabilities and could not run the app at all; they keep the keychain access group, which every team is granted. On such a build notifications stay off (Settings says so) and the share sheet's Olano does nothing; both work in a TestFlight or App Store build, which is Release and needs the paid Developer Program anyway. The widgets work on either. To test push on a device from Xcode on a paid team, run the Release configuration (Edit Scheme, Run, Build Configuration). |
+| iOS build | `ios/App/App/App.entitlements` (committed) | `aps-environment` is `development`; an App Store or TestFlight build is signed with a distribution profile, which turns it into `production`. The same file, `ShareExtension.entitlements`, `OlanoWidgets.entitlements` and `OlanoNotifications.entitlements` hold the App Group `group.ai.olano.mobile` the share extension hands shares over in, and the app's and the widgets' files list the keychain access group `$(AppIdentifierPrefix)ai.olano.app` the widgets read the session from. No `GoogleService-Info.plist` is needed. **Release only**: the Debug configuration (what Xcode runs on a plugged-in phone) signs with `App.debug.entitlements`, `ShareExtension.debug.entitlements` and `OlanoWidgets.debug.entitlements`, which carry no push and no App Group, because a personal (free) Apple ID team is refused the Push Notifications and App Groups capabilities and could not run the app at all; they keep the keychain access group, which every team is granted. On such a build notifications stay off (Settings says so) and the share sheet's Olano does nothing; both work in a TestFlight or App Store build, which is Release and needs the paid Developer Program anyway. The widgets work on either. To test push on a device from Xcode on a paid team, run the Release configuration (Edit Scheme, Run, Build Configuration). |
 | Cloud relay | GitHub Actions secrets of `olano-ai/cloud` | The APNs `.p8` key with its Key ID and Team ID, and the Firebase service-account JSON (see that repository's push document). |
 
 `google-services.json`, `GoogleService-Info.plist`, `*.p8` and signing files are
@@ -892,9 +916,11 @@ listed in `mobile/.gitignore`.
 
 ### App Store Connect
 
-- Bundle IDs `ai.olano.app` (display name *Olano*) and `ai.olano.app.share`
-  (the share extension). The app's App ID needs the Push Notifications and App
-  Groups capabilities, the extension's App Groups, both with the group
+- Bundle IDs `ai.olano.app` (display name *Olano*), `ai.olano.app.share` (the
+  share extension), `ai.olano.app.widgets` and `ai.olano.app.notifications`. The
+  app's App ID needs the Push Notifications, Communication Notifications and App
+  Groups capabilities, `ai.olano.app.notifications` the last two, the others App
+  Groups, all with the group
   `group.ai.olano.mobile`. Automatic signing with the workflow's API key registers
   them; if a first archive fails on the group, create it under Certificates,
   Identifiers & Profiles, Identifiers, App Groups, and run it again.

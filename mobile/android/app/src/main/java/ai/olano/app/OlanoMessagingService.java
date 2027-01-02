@@ -5,10 +5,11 @@ import com.capacitorjs.plugins.pushnotifications.MessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
 /**
- * Capacitor's push service, plus the notifications that carry buttons.
+ * Capacitor's push service, plus the notifications the app draws itself.
  *
- * A push with buttons (Approve / Decline, or a Reply field) arrives as data
- * only: Android's own drawing of a notification message has no buttons (the
+ * A push with buttons (Approve / Decline, or a Reply field), and any an agent
+ * sent, arrives as data only: Android's own drawing of a notification message
+ * has no buttons and cannot fetch the agent's picture with the session (the
  * relay's fcm.ts sends the {@code olano_*} keys instead). This draws those
  * ({@link NotificationActionReceiver#show}); everything else, and the hand-off
  * to the app's screens, stays Capacitor's. Registered in place of Capacitor's
