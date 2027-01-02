@@ -119,7 +119,11 @@ class TestDeviceStore:
     def test_events_are_kept_in_canonical_order(self, tmp_path) -> None:
         store = DeviceStore(tmp_path / "push.json")
         dev = store.register(
-            user_id="u1", token=APNS_TOKEN, platform="ios", events=["alerts", "replies"]
+            user_id="u1",
+            token=APNS_TOKEN,
+            platform="ios",
+            events=["alerts", "replies"],
+            known_events=list(EVENT_KINDS),
         )
         assert dev.events == ["replies", "alerts"]
 
@@ -386,7 +390,7 @@ class TestProducers:
         )
         (msg,) = recorder.messages
         assert msg.title == "maria"
-        assert "secret" not in msg.body
+        assert "secret" not in json.dumps(msg.entries())
         assert msg.data["kind"] == "reply"
         assert msg.data["agent"] == "maria" and msg.data["thread_id"] == "t1"
         assert msg.channel == "replies"
@@ -401,8 +405,9 @@ class TestProducers:
             user_id="owner", agent="maria", thread_id="t1", text="Done:\n" + "x" * 400
         )
         (msg,) = recorder.messages
-        assert msg.body.startswith("Done: x")
-        assert len(msg.body) <= push_events.PREVIEW_CHARS
+        (entry,) = msg.entries()
+        assert entry["body"].startswith("Done: x")
+        assert len(entry["body"]) <= push_events.PREVIEW_CHARS
 
     def test_a_failed_turn_says_so(self, recorder) -> None:
         _register()
@@ -437,7 +442,13 @@ class TestProducers:
             request_id="req1", agent="maria", action="wallet_send", risk="high"
         )
         (msg,) = recorder.messages
-        assert msg.data == {"kind": "inbox_approval", "agent": "maria", "item_id": "req1"}
+        assert msg.data == {
+            "kind": "inbox_approval",
+            "agent": "maria",
+            "sender": "maria",
+            "item_id": "req1",
+        }
+        assert (msg.title, msg.subtitle) == ("maria", "Needs approval")
         assert "high risk" in msg.body
         # High risk: the notification opens the app instead of offering buttons.
         assert msg.category == ""
@@ -506,7 +517,7 @@ class TestProducers:
         assert push_events.pulse_item_added(agent="maria", item=item) is pushes
         if pushes:
             (msg,) = recorder.messages
-            assert "Quarterly" not in msg.body, "finding titles are content"
+            assert "Quarterly" not in json.dumps(msg.entries()), "finding titles are content"
             assert msg.channel == "cortex"
 
     def test_pulse_threshold_is_configurable(self, recorder, tmp_path, monkeypatch) -> None:
@@ -539,6 +550,189 @@ class TestProducers:
             assert msg.title == "Telegram can't start"
             assert msg.throttle_key == "alert:channel:maria:telegram"
             assert msg.throttle_seconds >= 3600
+
+
+class TestPerPhoneChoices:
+    def test_an_older_app_does_not_switch_off_kinds_it_never_heard_of(self, tmp_path) -> None:
+        store = DeviceStore(tmp_path / "push.json")
+        args = {"user_id": "u1", "token": APNS_TOKEN, "platform": "ios"}
+        # It registers on every launch with the four kinds it was built with.
+        dev = store.register(**args, events=["replies", "approvals", "alerts"])
+        assert dev.events == [k for k in EVENT_KINDS if k != "cortex"]
+        # A current app says what it chose from, so leaving one out means off.
+        dev = store.update(dev.id, events=["replies"], known_events=list(EVENT_KINDS))
+        assert dev.events == ["replies"]
+        # And the older app, back on that phone, leaves the newer ones off.
+        assert store.register(**args, events=["replies", "alerts"]).events == ["replies", "alerts"]
+
+    def test_a_row_written_before_the_new_kinds_gets_them(self, tmp_path) -> None:
+        path = tmp_path / "push.json"
+        row = {"id": "d", "user_id": "u", "token": APNS_TOKEN, "platform": "ios"}
+        path.write_text(json.dumps({"devices": [{**row, "events": ["replies"]}]}))
+        (dev,) = DeviceStore(path).all()
+        assert dev.events == ["replies", "messages", "scheduled", "issues"]
+
+    def test_message_text_is_each_phones_choice(self, recorder, tmp_path, monkeypatch) -> None:
+        store = get_device_store()
+        store.register(user_id="owner", token=APNS_TOKEN, platform="ios", previews=True)
+        store.register(user_id="owner", token=FCM_TOKEN, platform="android")
+
+        def bodies() -> dict[str, str]:
+            recorder.messages.clear()
+            push_events.reply_ready(user_id="owner", agent="a", thread_id="t", text="Hello")
+            return {
+                d["platform"]: e["body"]
+                for e in recorder.messages[0].entries()
+                for d in e["devices"]
+            }
+
+        fixed = "Replied to your message."
+        assert bodies() == {"ios": "Hello", "android": fixed}
+        _write_push_config(tmp_path, monkeypatch, {"previews": True})
+        assert bodies() == {"ios": "Hello", "android": "Hello"}
+        _write_push_config(tmp_path, monkeypatch, {"previews": False})
+        assert recorder.messages and "Hello" not in str(bodies())
+
+
+class TestScheduledAndIssues:
+    def _finished(self, **kw) -> bool:
+        args = {"agent": "maria", "task_id": "t1", "name": "Brief", "thread_id": "s1", "text": "Ok"}
+        return push_events.scheduled_run_finished(**{**args, **kw})
+
+    def test_a_finished_run_opens_its_conversation(self, recorder) -> None:
+        _register()
+        assert self._finished()
+        (msg,) = recorder.messages
+        assert (msg.title, msg.subtitle) == ("maria", "Scheduled task finished")
+        assert msg.data["kind"] == "reply" and msg.data["thread_id"] == "s1"
+        assert msg.preview == "Brief: Ok" and msg.throttle_seconds > 0
+        assert not self._finished(text="  "), "a run with nothing to say is silent"
+
+    def test_the_switch_covers_failures_too(self, recorder) -> None:
+        note = SimpleNamespace(
+            id="n", kind="scheduled_run", level="warn", title="T", dedupe_key="scheduled_run:t1"
+        )
+        _register(events=["alerts"])
+        get_device_store().update(
+            get_device_store().all()[0].id, events=["alerts"], known_events=list(EVENT_KINDS)
+        )
+        assert not self._finished()
+        assert not push_events.operator_alert(notification=note)
+        _register(events=["scheduled"])
+        assert push_events.operator_alert(notification=note)
+        assert recorder.messages[0].data["task_id"] == "t1"
+
+    async def test_the_scheduler_announces_a_task_and_not_a_cortex_step(
+        self, recorder, monkeypatch
+    ) -> None:
+        from unittest.mock import AsyncMock, MagicMock
+
+        from olano.scheduler.cron import OlanoScheduler
+
+        _register()
+        sched = OlanoScheduler()
+        runner = MagicMock()
+        runner.ainvoke = AsyncMock(return_value="Three new leads.")
+        monkeypatch.setattr(sched, "_runners", {"maria": runner})
+        task = {"id": "abc12345", "agent_name": "maria", "name": "Leads", "prompt": "go"}
+        await sched._execute_db_task(task, MagicMock(), manual=True)
+        await sched._execute_db_task({**task, "created_by": "cortex:maria"}, MagicMock())
+        (msg,) = recorder.messages
+        assert msg.preview == "Leads: Three new leads."
+
+    def test_an_issue_reaches_its_assignee(self, recorder, monkeypatch) -> None:
+        monkeypatch.setattr(push_events, "_multi_user", lambda: True)
+        from olano.issues.delivery import notify_assignment
+        from olano.users.store import get_user_store
+
+        db = get_user_store().db
+        user = db.create_user(email="c@example.com", name="Carla", password_hash="x")
+        other = db.create_user(email="o@example.com", name="Otto", password_hash="x")
+        _register(user.id)
+        get_device_store().register(user_id=other.id, token=FCM_TOKEN, platform="android")
+        issue = {"id": 95, "title": "Review", "assignee": f"human-{user.username}"}
+        notify_assignment(issue, "ai-marcus")
+        (msg,) = recorder.messages
+        assert [d.user_id for d in msg.devices] == [user.id]
+        assert (msg.title, msg.subtitle) == ("marcus", "Assigned you issue #95")
+        assert msg.data["issue_id"] == "95"
+
+
+class TestAgentTool:
+    @pytest.fixture(autouse=True)
+    def _turn(self):
+        from olano.security.request_context import PUSH_USER_KEY, push_request_context
+        from olano.tools.talk_to import current_agent
+
+        push_events._SENT.clear()
+        push_events._ANNOUNCED.clear()
+        token = current_agent.set("maria")
+        with push_request_context(
+            source="api", session_id="t1", metadata={PUSH_USER_KEY: "u-member"}
+        ):
+            yield
+        current_agent.reset(token)
+
+    def _send(self, text: str = "Invoice paid") -> str:
+        from olano.tools.notification_tools import notification_send_push
+
+        return notification_send_push.invoke({"message": text})
+
+    def _status(self) -> str:
+        from olano.tools.notification_tools import notification_push_status
+
+        return notification_push_status.invoke({})
+
+    def test_says_why_it_cannot(self, recorder) -> None:
+        assert "has the Olano mobile app" in self._send()
+        _register("somebody-else")
+        assert "has the Olano mobile app" in self._status()
+        set_push_dispatcher(None)
+        assert "cannot send" in self._send()
+
+    def test_reaches_the_person_of_the_turn(self, recorder) -> None:
+        dev = _register("u-member")
+        assert "can receive" in self._status()
+        assert "text is hidden" in self._send()
+        get_device_store().update(dev.id, previews=True)
+        assert "hidden" not in self._send()
+        msg = recorder.messages[-1]
+        assert msg.entries()[0]["body"] == "Invoice paid"
+        assert msg.data["thread_id"] == "t1" and msg.data["sender"] == "maria"
+
+    def test_a_muted_phone_and_a_looping_agent(self, recorder) -> None:
+        dev = _register("u-member")
+        for _ in range(push_events.AGENT_PUSHES_PER_HOUR):
+            assert "queued" in self._send()
+        assert "too many" in self._send()
+        get_device_store().update(dev.id, events=["replies"], known_events=list(EVENT_KINDS))
+        assert "switched off" in self._send()
+
+    def test_a_run_that_pushed_is_not_announced_again(self, recorder) -> None:
+        from olano.security.request_context import PUSH_USER_KEY, push_request_context
+
+        _register()
+        with push_request_context(
+            source="scheduled", session_id="s1", metadata={PUSH_USER_KEY: ""}
+        ):
+            assert "queued" in self._send()
+        args = {"agent": "maria", "task_id": "t", "name": "n", "text": "x"}
+        assert not push_events.scheduled_run_finished(**args, thread_id="s1")
+        assert push_events.scheduled_run_finished(**args, thread_id="s2")
+
+
+def test_the_agents_picture_is_named_by_path(recorder) -> None:
+    from olano.config.home import get_olano_paths
+
+    folder = get_olano_paths().root / "agents" / "maria"
+    folder.mkdir(parents=True)
+    (folder / "agent.json5").write_text('{name: "maria", display_name: "Maria Lopez"}')
+    (folder / "avatar.png").write_bytes(b"x")
+    _register()
+    push_events.reply_ready(user_id="owner", agent="maria", thread_id="t1")
+    (msg,) = recorder.messages
+    assert msg.title == msg.data["sender"] == "Maria Lopez"
+    assert msg.data["avatar"].startswith("/api/agents/maria/avatar?v=")
 
 
 class TestProducerWiring:
@@ -625,7 +819,10 @@ class TestRoutes:
         listed = client.get("/api/push/status").json()["devices"]
         assert [d["id"] for d in listed] == [device["id"]]
 
-        patched = client.patch(f"/api/push/devices/{device['id']}", json={"events": ["approvals"]})
+        patched = client.patch(
+            f"/api/push/devices/{device['id']}",
+            json={"events": ["approvals"], "known_events": list(EVENT_KINDS)},
+        )
         assert patched.json()["device"]["events"] == ["approvals"]
         assert (
             client.patch(f"/api/push/devices/{device['id']}", json={"events": ["nope"]}).status_code

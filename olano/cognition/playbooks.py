@@ -645,7 +645,8 @@ notes about results. In this mode you also have:
   file paths, and record its reply in the item folder. Its own approval rules
   apply on its side. Several teammates can each take one piece of a step; you
   collect the pieces.
-- `notification_send_text` / `notification_send_document`: tell the owner when
+- `notification_send_text` / `notification_send_document` (a messaging channel) or
+  `notification_send_push` (the owner's phone, through the Olano app): tell the owner when
   a step produced something they should see (a result, a published page, a
   blocker only they can clear). One message per run at most; include paths.
 - Outbound tools you hold yourself (email, calendar, posts): use them when the

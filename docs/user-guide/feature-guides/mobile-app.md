@@ -882,19 +882,29 @@ is open on screen you see things happen live instead, so it does not also
 notify you.
 
 Turn them on in **Settings, Push notifications**; your phone asks for
-permission once. There are four kinds, and each phone chooses its own:
+permission once. There are seven kinds, and each phone chooses its own. All are
+on to start with:
 
 | Kind | When it notifies | Who receives it |
 |---|---|---|
 | **Replies** | An agent finished answering a message you sent, and you were not looking at that conversation (the app was in the background and no browser had it open). Not sent for a reply you stopped. | You, the person who sent the message. |
+| **Messages from agents** | An agent decided to tell you something, for example because you asked it to let you know when a long job is done. At most 12 an hour from one agent. | The person the agent is talking to. From a scheduled run or other background work, administrators. |
+| **Scheduled tasks** | A scheduled task finished with something to say, failed, or was skipped. A task that runs often notifies about its results at most once every 30 minutes. | Administrators only. |
 | **Approvals** | An agent is waiting for you to approve or reject an action: in a conversation you started, or in the Approvals inbox for an agent you can act on (a scheduled run, Cortex, a request from another agent). | The person who started the conversation; for the inbox, every administrator and every member with access to that agent. |
+| **Issues** | An issue was assigned to you. | You, the person it was assigned to. |
 | **Cortex** | Cortex wants approval for a change to an agent, or found something urgent. Ordinary findings wait in the Cortex tab. | Administrators and members with access to that agent. |
 | **Alerts** | A warning or error appeared on the bell, such as a channel that cannot start. Each problem notifies at most once every six hours. | Administrators only. |
 
-Tapping a notification opens what it is about: the conversation for a reply or
-an approval in a conversation, Pulse in the Cortex tab for a Cortex finding, and
-the Inbox for an inbox approval, a Cortex card that needs an approval, or an
-alert.
+Tapping a notification opens what it is about: the conversation for a reply, a
+scheduled run or an approval in a conversation, the issue for an issue, Pulse in
+the Cortex tab for a Cortex finding, and the Inbox for an inbox approval, a
+Cortex card that needs an approval, or an alert.
+
+**Asking an agent to notify you.** Every agent can send a notification to your
+phone. Ask for it in your own words: "check the build every hour and notify my
+phone if it breaks". The agent can first check whether you have a phone that
+receives its notifications, and tells you when you have none or have switched
+**Messages from agents** off.
 
 **Answering from the notification.** An approval notification has **Approve**
 and **Decline** buttons, and a reply notification has a **Reply** field: press
@@ -915,12 +925,22 @@ out, five minutes unless the agent sets `security.hitl_timeout_seconds`
 
 ### What a notification contains
 
-By default a notification names the agent and the reason ("maria needs your
-approval", "Replied to your message.") and never contains what anyone wrote, or
-the details of the action awaiting approval beyond its name. An administrator
-can set `push.previews: true` in [`config.yaml`](../config-yaml.md) to include
-the start of replies and Cortex finding titles; that text then passes through
-Apple's or Google's notification service on its way to the phone.
+A notification has the agent's name as its title, the reason under it (such as
+"Replied", "Scheduled task finished" or "Needs your approval"), and the agent's
+picture, or its initial when it has none. The phone fetches the picture from your
+deployment itself. An alert comes from the deployment, so it shows the Olano icon.
+
+Its text depends on **Show message text**, a switch each phone has under
+**Settings, Push notifications**. It starts off: a notification then says who it
+is and why, and never contains what anyone wrote, or the details of the action
+awaiting approval beyond its name. On, it also shows the start of what the agent
+wrote, and the names of tasks and issues. That text passes through Apple's or
+Google's notification service on its way to the phone, and can be read on the
+lock screen unless the phone hides it.
+
+An administrator can decide for everyone with `push.previews` in
+[`config.yaml`](../config-yaml.md): `false` keeps message text out of every
+notification, and `true` shows it on every phone that has not switched it off.
 
 Signing out in the app, or switching deployment, stops that deployment's
 notifications on that phone. Deleting a person's account stops them on every
@@ -933,5 +953,5 @@ deployments that run on Olano Cloud and are recent enough to send them. Any
 other deployment can still be used in the app for chat, Cortex and the inbox;
 **Settings** says why its notifications are unavailable. An administrator
 controls them for the whole deployment with the `push:` block in
-[`config.yaml`](../config-yaml.md): switching them off, the previews above, the
+[`config.yaml`](../config-yaml.md): switching them off, message text, the
 lowest Cortex priority that notifies, and the lowest alert level that notifies.

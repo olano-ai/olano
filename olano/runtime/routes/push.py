@@ -24,11 +24,15 @@ class DeviceRegisterRequest(BaseModel):
     name: str | None = None
     app_version: str | None = None
     events: list[str] | None = None
+    known_events: list[str] | None = None
+    previews: bool | None = None
 
 
 class DevicePatchRequest(BaseModel):
     name: str | None = None
     events: list[str] | None = None
+    known_events: list[str] | None = None
+    previews: bool | None = None
 
 
 def _status_payload(user_id: str) -> dict[str, Any]:
@@ -55,7 +59,9 @@ def _status_payload(user_id: str) -> dict[str, Any]:
         "enabled": settings.enabled,
         "available": dispatcher is not None,
         "reason": reason,
-        "previews": settings.previews,
+        # What a phone that never chose does, and whether a phone may choose.
+        "previews": bool(settings.previews),
+        "previews_allowed": settings.previews is not False,
         "events": list(EVENT_KINDS),
         "last_sent_at": stats.get("last_sent_at"),
         "devices": [d.public() for d in get_device_store().for_user(user_id)],
@@ -100,9 +106,11 @@ def register_push_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
     async def push_register(body: DeviceRegisterRequest) -> dict:
         """Register (or refresh) the caller's phone. Called on every app launch.
 
-        ``events`` (optional) is the subset of ``replies``, ``approvals``,
-        ``cortex`` and ``alerts`` the phone wants; omitted keeps the current
-        choice, or all of them for a new phone.
+        ``events`` (optional) is the subset of ``status.events`` the phone
+        wants; omitted keeps the current choice, or all of them for a new phone.
+        ``known_events`` is the list of kinds the app chose from, so a kind it
+        has never heard of is not read as switched off. ``previews`` is the
+        phone's "Show message text".
         """
         from olano.push.store import InvalidDevice, get_device_store
 
@@ -116,6 +124,8 @@ def register_push_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
                 name=body.name or "",
                 app_version=body.app_version or "",
                 events=body.events,
+                known_events=body.known_events,
+                previews=body.previews,
             )
         except InvalidDevice as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -128,7 +138,12 @@ def register_push_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -
         _owned(device_id)
         try:
             device = await asyncio.to_thread(
-                get_device_store().update, device_id, name=body.name, events=body.events
+                get_device_store().update,
+                device_id,
+                name=body.name,
+                events=body.events,
+                known_events=body.known_events,
+                previews=body.previews,
             )
         except InvalidDevice as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -37,6 +37,8 @@ test("a notification opens what it is about", () => {
   assert.equal(routeFor({ kind: "pulse", agent: "nova", lane: "pulse" }), "/cortex/pulse");
   assert.equal(routeFor({ kind: "pulse", agent: "nova", lane: "approval" }), "/inbox");
   assert.equal(routeFor({ kind: "alert" }), "/inbox");
+  assert.equal(routeFor({ kind: "alert", agent: "nova", issue_id: "95" }), "/inbox/issues/95");
+  assert.equal(routeFor({ kind: "alert", agent: "nova", task_id: "cfg:nova:0" }), "/settings/scheduled/cfg%3Anova%3A0");
   assert.equal(routeFor({ kind: "reply", agent: "nova" }), null);
   assert.equal(routeFor({ kind: "other" }), null);
 });

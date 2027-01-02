@@ -51,8 +51,12 @@ export function routeFor(data: Record<string, unknown>): string | null {
     case "pulse":
       // A finding is read in Cortex; a card that needs an approval waits in the Inbox.
       return data.lane === "approval" ? "/inbox" : "/cortex/pulse";
-    case "inbox_approval":
     case "alert":
+      // The exact thing when the deployment named it, else the list it is in.
+      if (typeof data.issue_id === "string" && data.issue_id) return `/inbox/issues/${encodeURIComponent(data.issue_id)}`;
+      if (typeof data.task_id === "string" && data.task_id) return `/settings/scheduled/${encodeURIComponent(data.task_id)}`;
+      return "/inbox";
+    case "inbox_approval":
       return "/inbox";
     default:
       return null;

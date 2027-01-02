@@ -759,6 +759,46 @@ def test_backgrounding_lets_the_runtime_push_the_reply(phone: Any, mobile_app: M
     _active(page).get_by_text("ZXCVB").wait_for(timeout=20000)
 
 
+def test_choosing_which_notifications_a_phone_gets(phone: Any, mobile_app: MobileApp) -> None:
+    """Settings against the real runtime: a switch changes that phone's row, and
+    a kind this build lists is known to the deployment from then on."""
+    page = phone
+    _connect(page, mobile_app)
+    devices = f"{mobile_app.runtime_url}/api/push/devices"
+    # What registration leaves on the phone (the native plugin is not in a browser).
+    device = httpx.post(devices, json={"token": PUSH_TOKEN, "platform": "ios"}).json()["device"]
+    page.evaluate(
+        "(d) => localStorage.setItem('olano.pushDevice:' + location.origin, JSON.stringify(d))",
+        device,
+    )
+    page.reload()
+
+    def saved() -> dict[str, Any]:
+        rows = httpx.get(f"{mobile_app.runtime_url}/api/push/status").json()["devices"]
+        return next(row for row in rows if row["id"] == device["id"])
+
+    page.locator("ion-tab-button[tab='settings']").click()
+    for label in (
+        "Replies",
+        "Messages from agents",
+        "Scheduled tasks",
+        "Approvals",
+        "Issues",
+        "Cortex",
+        "Alerts",
+    ):
+        _active(page).locator("ion-toggle", has_text=label).first.wait_for(timeout=15000)
+    _active(page).locator("ion-toggle", has_text="Show message text").scroll_into_view_if_needed()
+    _shot(page, "20-notifications")
+
+    _active(page).locator("ion-toggle", has_text="Scheduled tasks").click()
+    harness._wait_until(lambda: "scheduled" not in saved()["events"], 10, "the kind switched off")
+    assert "issues" in saved()["events"]
+    _active(page).locator("ion-toggle", has_text="Show message text").click()
+    harness._wait_until(lambda: saved()["previews"] is True, 10, "message text switched on")
+    assert "scheduled" not in saved()["events"]
+
+
 def _photo(folder: Path, name: str, color: tuple[int, int, int]) -> Path:
     """A photo larger than the app sends (3000 x 2000), so the test sees it scaled down."""
     from PIL import Image, ImageDraw

@@ -603,6 +603,20 @@ INTERNAL_TOOL_CATALOG: list[InternalTool] = [
         description="Push a text notification to the user's channel.",
     ),
     InternalTool(
+        "notification_push_status",
+        CATEGORY_INTERACTION,
+        _default_grant("notification_push_status"),
+        requires=_DEFAULTS_REQUIRES,
+        description="Check whether the user has the Olano mobile app with notifications on.",
+    ),
+    InternalTool(
+        "notification_send_push",
+        CATEGORY_INTERACTION,
+        _default_grant("notification_send_push"),
+        requires=_DEFAULTS_REQUIRES,
+        description="Send a push notification to the user's phone through the Olano mobile app.",
+    ),
+    InternalTool(
         "notification_send_photo",
         CATEGORY_INTERACTION,
         _default_grant("notification_send_photo"),

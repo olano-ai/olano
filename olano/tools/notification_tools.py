@@ -225,6 +225,82 @@ def notification_broadcast(
         return f"[tool-error] notification_broadcast: {e}"
 
 
+_PUSH_PROBLEMS = {
+    "disabled": "push notifications are turned off for this deployment.",
+    "unavailable": "this deployment cannot send push notifications (they need Olano Cloud).",
+    "no_phone": (
+        "nobody this conversation is for has the Olano mobile app with notifications on. They "
+        "turn them on in the app under Settings, Push notifications."
+    ),
+    "muted": (
+        "they have the Olano app but switched off notifications from agents (Settings, "
+        "Messages from agents). Respect that."
+    ),
+    "rate_limited": "you have sent too many in the last hour. Do not retry; put it in your reply.",
+    "failed": "the notification could not be queued.",
+}
+
+
+@tool
+def notification_push_status() -> str:
+    """Check whether the person has the Olano mobile app and can get push notifications.
+
+    Answers for the person in this conversation, or the administrators in a
+    scheduled or background run.
+    """
+    try:
+        from olano.push.events import phones_in_reach
+
+        problem, phones = phones_in_reach()
+        if problem or not phones:
+            return f"No push notifications: {_PUSH_PROBLEMS[problem or 'no_phone']}"
+        rows = [
+            f"- {d.name or d.platform} ({d.platform}): messages from agents "
+            f"{'on' if 'messages' in d.events else 'off'}, scheduled task results "
+            f"{'on' if 'scheduled' in d.events else 'off'}"
+            for d in phones
+        ]
+        return "The Olano app is installed and can receive notifications:\n" + "\n".join(rows)
+    except Exception as exc:
+        return f"[tool-error] notification_push_status: {exc}"
+
+
+@tool
+def notification_send_push(
+    message: Annotated[
+        str, "What to tell them, in one or two plain sentences. The first 160 characters show."
+    ],
+    subject: Annotated[str, "Optional short topic, e.g. 'Invoice run'"] = "",
+) -> str:
+    """Send a push notification to the person's phone through the Olano mobile app.
+
+    For something they should know now while they are away: a result, a deadline,
+    a blocker. Your name and picture are shown with it, and a tap opens this
+    conversation. Do not use it for an ordinary reply or to announce that a
+    scheduled task finished: the app already notifies them of both. Write the
+    full detail in your reply as well, because a phone may hide the text.
+    """
+    try:
+        from olano.push.events import agent_message
+
+        if not message.strip():
+            return "Notification not sent: the message is empty."
+        phones, problem = agent_message(
+            agent=_sending_agent(), message=message.strip(), subject=subject.strip()
+        )
+        if not phones:
+            return f"Notification not sent: {_PUSH_PROBLEMS[problem or 'failed']}"
+        sent = f"Push notification queued for {phones} phone{'' if phones == 1 else 's'}."
+        if problem == "text_hidden":
+            sent += (
+                " Message text is hidden on it, so it only says that you sent an update: "
+                "put the full message in your reply."
+            )
+        return sent
+    except Exception as exc:
+        return f"[tool-error] notification_send_push: {exc}"
+
+
 @tool
 def notification_send_photo(
     photo_url: Annotated[str, "Local image file path or public image URL"],

@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from olano.push import EVENT_KINDS
+from olano.push import EVENT_KINDS, LEGACY_EVENT_KINDS
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,11 @@ class Device:
     name: str = ""
     app_version: str = ""
     events: list[str] = field(default_factory=lambda: list(EVENT_KINDS))
+    #: The kinds that existed when ``events`` was last written. A kind added to
+    #: the product later is on until the person turns it off.
+    known_events: list[str] = field(default_factory=lambda: list(EVENT_KINDS))
+    #: "Show message text" on this phone; None follows ``push.previews``.
+    previews: bool | None = None
     created_at: str = field(default_factory=_now)
     last_seen_at: str = field(default_factory=_now)
 
@@ -76,6 +81,7 @@ class Device:
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Device | None:
         try:
+            previews = raw.get("previews")
             return cls(
                 id=str(raw["id"]),
                 user_id=str(raw["user_id"]),
@@ -83,7 +89,10 @@ class Device:
                 platform=str(raw["platform"]),
                 name=str(raw.get("name") or ""),
                 app_version=str(raw.get("app_version") or ""),
-                events=normalize_events(raw.get("events")),
+                events=merge_events(
+                    raw.get("events"), raw.get("known_events"), current=list(EVENT_KINDS)
+                ),
+                previews=previews if isinstance(previews, bool) else None,
                 created_at=str(raw.get("created_at") or _now()),
                 last_seen_at=str(raw.get("last_seen_at") or _now()),
             )
@@ -102,6 +111,22 @@ def normalize_events(value: object) -> list[str]:
     if unknown:
         raise InvalidDevice(f"unknown event kinds: {', '.join(sorted(unknown))}")
     return [kind for kind in EVENT_KINDS if kind in wanted]
+
+
+def merge_events(value: object, known: object, *, current: list[str]) -> list[str]:
+    """The phone's new list, given the kinds its app knows about.
+
+    ``value`` only speaks for the kinds in ``known`` (an app that names none was
+    built with :data:`~olano.push.LEGACY_EVENT_KINDS`); every other kind keeps
+    what ``current`` says. Without this an app older than a kind would switch it
+    off on every launch, since it registers with the list it remembers.
+    """
+    if value is None:
+        return list(current)
+    wanted = set(normalize_events(value))
+    spoken = {str(k) for k in known} if isinstance(known, list | tuple) else set(LEGACY_EVENT_KINDS)
+    spoken |= wanted
+    return [k for k in EVENT_KINDS if (k in wanted if k in spoken else k in current)]
 
 
 def validate_token(token: object) -> str:
@@ -188,6 +213,8 @@ class DeviceStore:
         name: object = "",
         app_version: object = "",
         events: object = None,
+        known_events: object = None,
+        previews: bool | None = None,
     ) -> Device:
         """Insert or refresh a phone. Raises :class:`InvalidDevice`."""
         token_text = validate_token(token)
@@ -203,13 +230,16 @@ class DeviceStore:
                     # previous person's opt-outs do not follow it.
                     existing.user_id = user_id
                     existing.events = list(EVENT_KINDS)
+                    existing.previews = None
                 existing.platform = platform_text
                 if name_text:
                     existing.name = name_text
                 if version_text:
                     existing.app_version = version_text
                 if events is not None:
-                    existing.events = normalize_events(events)
+                    existing.events = merge_events(events, known_events, current=existing.events)
+                if previews is not None:
+                    existing.previews = previews
                 existing.last_seen_at = _now()
                 device = existing
             else:
@@ -220,7 +250,8 @@ class DeviceStore:
                     platform=platform_text,
                     name=name_text,
                     app_version=version_text,
-                    events=normalize_events(events),
+                    events=merge_events(events, known_events, current=list(EVENT_KINDS)),
+                    previews=previews,
                 )
                 devices.append(device)
             mine = sorted(
@@ -233,7 +264,15 @@ class DeviceStore:
             self._write(devices)
             return device
 
-    def update(self, device_id: str, *, name: object = None, events: object = None) -> Device:
+    def update(
+        self,
+        device_id: str,
+        *,
+        name: object = None,
+        events: object = None,
+        known_events: object = None,
+        previews: bool | None = None,
+    ) -> Device:
         with self._lock:
             devices = self._read()
             device = next((d for d in devices if d.id == device_id), None)
@@ -242,7 +281,9 @@ class DeviceStore:
             if name is not None:
                 device.name = str(name).strip()[:_NAME_MAX]
             if events is not None:
-                device.events = normalize_events(events)
+                device.events = merge_events(events, known_events, current=device.events)
+            if previews is not None:
+                device.previews = previews
             self._write(devices)
             return device
 

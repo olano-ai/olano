@@ -92,7 +92,8 @@ be an agent's brain, and setting one as `model` fails to load.
 **Every agent automatically gets a universal set** you do not have to ask for:
 self-awareness (`whoami`), time (`get_current_time`), peer messaging
 (`talk_to_agent`), outbound
-notifications (`notification_send_text` / `_photo` / `_document`), chat
+notifications (`notification_send_text` / `_photo` / `_document`), notifications
+to the mobile app (`notification_push_status` / `notification_send_push`), chat
 directory lookups, the issue-tracker tools, web search and fetch, document
 readers, SQL over data files (`data_query`), HTML rendering to PNG / PDF / SVG (`render_html_image` /
 `render_html_pdf` / `render_html_svg` — how charts, slides and social graphics
