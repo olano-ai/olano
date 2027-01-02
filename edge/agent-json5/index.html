@@ -5590,7 +5590,7 @@ answer — normally 25% of the machine's RAM and 50% of its cores (see the
 the one agent that runs heavy builds or data jobs; the limits are ceilings, so
 an agent that sits idle costs nothing regardless of what you set here.
 Changing a value rebuilds that agent's sandbox on its next start: its workspace
-survives, anything installed by hand inside the sandbox does not.</p>
+and its <a href="../config-yaml/#the-sandbox-home-folder">home folder</a> are kept.</p>
 <h2 id="runtime-knobs">Runtime knobs<a class="headerlink" href="#runtime-knobs" title="Permanent link">¶</a></h2>
 <table>
 <thead>

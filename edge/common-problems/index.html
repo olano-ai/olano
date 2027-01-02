@@ -2189,7 +2189,16 @@ issues and pull requests, the <code>git</code> toolkit to clone or push a privat
 repository — after connecting GitHub once in <strong>Connections</strong> (Connect, or Sign
 in with a code) or by asking the agent for the link. If you really want the
 tool itself signed in, do it yourself from the <strong>Terminal</strong> tab; that sign-in
-is yours alone and lasts until the sandbox is rebuilt.</p>
+is yours alone, and it stays in that agent's home folder until you sign out or
+reset the folder.</p>
+<p><strong>"The sandbox was not updated" appears in notifications.</strong>
+An update replaces each agent's sandbox. The first time, Olano copies the
+agent's home folder (<code>~</code> in the Terminal) out of the old sandbox, and it only
+replaces that sandbox once the copy is complete and checked. This notification
+says the copy did not finish, most often because the disk is full. Nothing was
+lost: the agent keeps its previous sandbox. Free some disk space, then restart
+the agent and it tries again. If nothing in that folder matters to you, press
+<strong>Reset home folder</strong> on the <a href="../dashboard/terminal/">Terminal</a> page instead.</p>
 <p><strong>The GitHub CLI card is gone from Connections.</strong>
 It merged into the <strong>GitHub</strong> card, which now offers both <strong>Connect</strong> (an
 OAuth app — Olano's or your own) and <strong>Sign in with a code</strong> (no app needed),

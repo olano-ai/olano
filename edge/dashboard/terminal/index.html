@@ -2162,6 +2162,12 @@ names as you type a path, ↑ and ↓ walk back through what you have run, and
   nothing is selected), Paste, Tab, ↑, ↓, Esc, Ctrl+C and Enter. If your browser
   refuses clipboard access, Paste falls back to asking for the text.</li>
 </ul>
+<p><strong>Reset home folder</strong> (admins only, shown when the shell runs in a sandbox)
+empties the selected agent's <a href="../../config-yaml/#the-sandbox-home-folder">home folder</a>,
+the place where command-line tools keep their sign-ins and settings. Use it when
+a tool is stuck on a broken sign-in or setting. It asks first, because it cannot
+be undone: the agent has to sign in to those tools again. Workspace files and
+installed tools are not touched.</p>
 
 
 

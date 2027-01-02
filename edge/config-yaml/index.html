@@ -1252,6 +1252,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Sandbox tool bundles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-sandbox-home-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The sandbox home folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2529,6 +2546,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Sandbox tool bundles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-sandbox-home-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The sandbox home folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3013,7 +3047,7 @@ never go in this file — they live in the vault.</p>
 <td><code>sandbox</code></td>
 <td>object</td>
 <td><code>{}</code></td>
-<td>Resource ceilings for the sandbox each agent runs shell commands in: <code>memory</code> (a size like <code>4g</code> or <code>2048m</code>, minimum <code>6m</code>) and <code>cpus</code> (cores, <code>0.1</code>–<code>64</code>; <code>0.5</code> is half a core). Leave either unset for the automatic limit — 25% of the machine's RAM and 50% of its cores, never below 512m and half a core — so a bigger machine gives every agent more room with nothing to configure. These are ceilings, not reservations: an idle agent uses nothing. A single agent can override both in its own <code>agent.json5</code>, and the <code>LIONCLAW_SANDBOX_MEMORY</code> / <code>LIONCLAW_SANDBOX_CPUS</code> environment variables (also accepted as <code>OLANO_SANDBOX_MEMORY</code> / <code>OLANO_SANDBOX_CPUS</code>; lionclaw is Olano's previous name) override everything. Edited in <strong>Config → Sandbox resources</strong>. Changing a limit rebuilds each agent's sandbox on its next start: workspaces and installed tool bundles are kept, anything installed by hand inside the sandbox is not.</td>
+<td>Resource ceilings for the sandbox each agent runs shell commands in: <code>memory</code> (a size like <code>4g</code> or <code>2048m</code>, minimum <code>6m</code>) and <code>cpus</code> (cores, <code>0.1</code>–<code>64</code>; <code>0.5</code> is half a core). Leave either unset for the automatic limit — 25% of the machine's RAM and 50% of its cores, never below 512m and half a core — so a bigger machine gives every agent more room with nothing to configure. These are ceilings, not reservations: an idle agent uses nothing. A single agent can override both in its own <code>agent.json5</code>, and the <code>LIONCLAW_SANDBOX_MEMORY</code> / <code>LIONCLAW_SANDBOX_CPUS</code> environment variables (also accepted as <code>OLANO_SANDBOX_MEMORY</code> / <code>OLANO_SANDBOX_CPUS</code>; lionclaw is Olano's previous name) override everything. Edited in <strong>Config → Sandbox resources</strong>. Changing a limit rebuilds each agent's sandbox on its next start: workspaces, installed tools and each agent's <a href="#the-sandbox-home-folder">home folder</a> are kept.</td>
 </tr>
 <tr>
 <td><code>checkpoint_backend</code></td>
@@ -3133,13 +3167,35 @@ keeps a stray command from reading a token it should never see. Whatever is
 installed in the sandbox beyond the standard toolkit is yours: unsupported,
 unauthenticated, and used at your own risk. You may sign a tool in yourself
 from the <strong>Terminal</strong> tab (<code>gh auth login</code>, say); that sign-in is your own, it
-is stored inside the sandbox only, and it lasts until the sandbox is rebuilt —
-a resource-limit change or an update does that. An agent will never do it for
+is stored in that agent's <a href="#the-sandbox-home-folder">home folder</a> only, and it
+lasts until you sign out or reset the folder. An agent will never do it for
 you and will never ask you for a token to do it. For everything the sandbox's
 tools would have reached, use the built-in integrations instead: the GitHub
 tools for repositories, issues and pull requests, the <code>git</code> toolkit for
 cloning and pushing private repositories (<a href="../agent-json5/#tools"><code>agent.json5</code> reference</a>), and the
 <strong>Connections</strong> page (account menu → Setup) to sign in once for all of them.</p>
+<h3 id="the-sandbox-home-folder">The sandbox home folder<a class="headerlink" href="#the-sandbox-home-folder" title="Permanent link">¶</a></h3>
+<p>Each agent has its own home folder inside its sandbox (<code>~</code> in the
+<a href="../dashboard/terminal/">Terminal</a>). Command-line tools save their settings and
+sign-ins there, for example in <code>~/.config</code>. The folder is private to that
+agent and is kept on the server, so it is still there after an update, a
+restart or a resource-limit change.</p>
+<ul>
+<li><strong>The first update to a version that keeps it</strong> copies the folder out of the
+  agent's old sandbox and checks the copy before that sandbox is replaced. An
+  agent with a large home folder takes longer to start that one time. Temporary
+  files in <code>~/.cache</code> are not copied.</li>
+<li><strong>If the copy fails</strong>, the agent keeps its previous sandbox, nothing is
+  deleted, and a notification says what to do.</li>
+<li><strong>To start over</strong>, an admin presses <strong>Reset home folder</strong> on the Terminal
+  page. Deleting an agent deletes its home folder too.</li>
+<li><strong>Anything changed elsewhere in the sandbox</strong>, outside the home folder, the
+  workspace, the shared folders and the installed tools, is still replaced with
+  the sandbox.</li>
+<li><strong>An agent you configured with your own sandbox image</strong> has a kept home
+  folder only if that image has one at <code>/home/sandbox</code>.</li>
+</ul>
+<p>It counts towards disk use, under <code>sandbox/homes</code> in the Olano home.</p>
 <h2 id="cognition-cortex-defaults-for-the-fleet"><code>cognition:</code> — Cortex defaults for the fleet<a class="headerlink" href="#cognition-cortex-defaults-for-the-fleet" title="Permanent link">¶</a></h2>
 <table>
 <thead>
