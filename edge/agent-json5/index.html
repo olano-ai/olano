@@ -2941,7 +2941,7 @@ name (see <a href="../feature-guides/channels-and-connectors/">Channels and conn
 <td><code>emoji</code></td>
 <td>string</td>
 <td><code>"🦁"</code></td>
-<td>The agent's face wherever no avatar is set.</td>
+<td>The agent's emoji. It is the agent's face only when there is no avatar image and the mascot is switched off.</td>
 </tr>
 <tr>
 <td><code>color</code></td>
@@ -2953,7 +2953,13 @@ name (see <a href="../feature-guides/channels-and-connectors/">Channels and conn
 <td><code>avatar_url</code></td>
 <td>string | null</td>
 <td><code>null</code></td>
-<td>URL of a square image used as the agent's face. Falls back to <code>emoji</code>.</td>
+<td>URL of a square image used as the agent's face. Without one the agent wears its mascot.</td>
+</tr>
+<tr>
+<td><code>mascot</code></td>
+<td>object</td>
+<td>a look picked from the agent's name</td>
+<td>The drawn face used when there is no avatar image: <code>{"shape": "star", "color": "#ff5829"}</code>. <code>shape</code> is one of <code>star</code>, <code>circle</code>, <code>square</code>, <code>triangle</code>, <code>flower</code>, <code>spark</code>; <code>color</code> is any <code>#rrggbb</code> hex. A new agent is created with a random shape and color; whatever is left out is picked from the agent's name and stays the same. <code>"enabled": false</code> shows the <code>emoji</code> instead.</td>
 </tr>
 <tr>
 <td><code>archetype</code></td>
