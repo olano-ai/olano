@@ -164,6 +164,13 @@ export function patchResource<T>(key: string, update: (prev: T | undefined) => T
   emit(e as Entry<unknown>);
 }
 
+/** `patchResource` for every key held that starts with `prefix`. */
+export function patchResources<T>(prefix: string, update: (prev: T | undefined, key: string) => T): void {
+  for (const key of [...entries.keys()]) {
+    if (key.startsWith(prefix)) patchResource<T>(key, (prev) => update(prev, key));
+  }
+}
+
 /**
  * Reads `key` with `loader`, loading it when first shown and again when it is
  * older than `staleMs`. Returns the resource and a `reload` for pull to refresh.

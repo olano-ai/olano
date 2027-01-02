@@ -329,6 +329,14 @@ export interface Issue {
   comment_count?: number;
 }
 
+/** Who can hold an issue (part of `/api/issues/meta`), as principals. */
+export interface IssuePeople {
+  agents: string[];
+  humans: string[];
+  /** Only the people whose name differs from their handle. */
+  display_names?: Record<string, string>;
+}
+
 /** What happened to an issue, oldest first: comments, assignments, closes and reopens. */
 export interface IssueEvent {
   id: number;

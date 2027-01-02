@@ -262,8 +262,9 @@ it. See [Cortex and Pulse](cortex-and-pulse.md).
   the issue is closed. See [Alerts](#alerts).
 - **Issues**: the issue tracker, every issue you can see, not only those an
   alert pointed at. The filter at the top shows **Open** ones (the default),
-  **Closed** ones, **All** of them, or the open ones **Assigned to me**. Tap an
-  issue to read it, comment, hand it to an agent or close it (see
+  **Closed** ones or **All** of them. **Assigned to** next to it narrows the
+  list to the people and agents you tick, one or several; **Everyone** (the
+  default) shows all issues, unassigned ones included. Tap an issue to read it, comment, hand it to an agent or close it (see
   [Alerts](#alerts) for what an issue screen offers). Closing one moves it from
   **Open** to **Closed** straight away.
 

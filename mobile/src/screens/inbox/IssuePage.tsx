@@ -27,14 +27,14 @@ import {
 import { arrowUp, ellipsisHorizontal } from "ionicons/icons";
 import { useState } from "react";
 
-import { ISSUE_FILTERS, agentPrincipal, bareName, eventLine, issueDraft, myPrincipal, principalKind, withIssue } from "../../inbox/issues.ts";
+import { agentPrincipal, bareName, eventLine, issueDraft, issueListFilter, principalKind, withIssue } from "../../inbox/issues.ts";
 import { haptic } from "../../native/haptics.ts";
 import { startDraft } from "../../native/shareIn.ts";
 import { messageOf } from "../../native/shell.ts";
 import type { Issue, IssueEvent } from "../../net/types.ts";
 import { useRouteParams } from "../../routeParams.ts";
-import { invalidate, patchResource, useResource } from "../../state/resources.ts";
-import { currentApi, session } from "../../state/session.ts";
+import { invalidate, patchResources, useResource } from "../../state/resources.ts";
+import { currentApi } from "../../state/session.ts";
 import { Avatar, displayName } from "../../ui/Avatar.tsx";
 import { ErrorNote } from "../../ui/Empty.tsx";
 import { Markdown } from "../../ui/Markdown.tsx";
@@ -70,14 +70,14 @@ export function IssuePage() {
       const changed = (await run()).issue;
       // The Inbox's lists now, not when the deployment's live event arrives
       // (it may not, on a phone's connection).
-      const me = myPrincipal(session.get().me);
-      for (const filter of ISSUE_FILTERS) {
-        patchResource<Issue[] | undefined>(`issues:list:${filter}`, (list) => withIssue(list, filter, changed, me));
-      }
+      patchResources<Issue[] | undefined>("issues:list:", (list, listKey) => {
+        const filter = issueListFilter(listKey);
+        return filter ? withIssue(list, filter, changed) : list;
+      });
       void haptic("success");
       if (done) void toast({ message: done, duration: 2500 });
       invalidate(key);
-      invalidate("issues:");
+      invalidate("issues:list:");
       // Closing an issue clears the alert that announced it.
       if (changed.state === "closed") invalidate("notifications");
       return true;
