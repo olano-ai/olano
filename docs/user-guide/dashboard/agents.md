@@ -39,6 +39,17 @@ Opening an agent gives you a detail page with these tabs:
   <figcaption>An agent's detail page, Overview tab: identity, model and reasoning effort.</figcaption>
 </figure>
 
+The **Avatar** card sets the agent's face. An agent without a photo wears a
+**mascot**: a small shape with two eyes, shown in the agent list, its chats, the
+org chart and the phone app. Every new agent starts with a random shape and
+color. Pick another **Shape** (star, circle, square, triangle, flower or spark)
+and **Color** (one of the suggested colors, or your own with the last swatch),
+or press **Surprise me** for a random one. Each change saves at once and needs no
+restart. **Upload photo** puts a picture in the mascot's place, and **Use a
+mascot** removes the picture again. **Use the emoji instead** shows the agent's
+emoji. In the simple view the same pickers are under **Edit** in an agent's
+profile.
+
 The Overview tab also carries an **Observability (Langfuse)** card: whether
 this agent's turns are traced, what each trace contains and the share of turns
 traced. Each choice can be **Follow Config**, which keeps the deployment's

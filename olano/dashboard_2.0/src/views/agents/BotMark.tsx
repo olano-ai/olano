@@ -21,6 +21,11 @@
  *   - **Free.** No image endpoint, no model call, no network, no layout shift
  *     while something loads. It paints in the first frame.
  *
+ * In practice the image is nearly always there: the runtime hands every agent
+ * without a photo the address of its mascot (olano/mascots.py) as its
+ * `avatar_url`. What follows is for an agent whose mascot is switched off, an
+ * image that failed to load, and a name with no roster entry.
+ *
  * Precedence is uploaded image → emoji → bead, with two exceptions that both
  * exist because the fallback must never be *worse* than the thing it replaces:
  * a **broken** image falls back to the bead (`onError`) rather than leaving the

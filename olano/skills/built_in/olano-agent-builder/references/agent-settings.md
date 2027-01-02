@@ -20,6 +20,7 @@ guessing.
 | `emoji` | string | `"🦁"` |
 | `color` | string \| null | `null` (CSS hex, e.g. `"#c96442"`) |
 | `avatar_url` | string \| null | `null` |
+| `mascot` | `{shape, color, enabled}` | random at creation. The face without an `avatar_url`. `shape`: star, circle, square, triangle, flower, spark; `color`: `#rrggbb`; `enabled: false` shows the `emoji` |
 | `archetype` | string \| null | `null` — set automatically on an archetype install, for traceability |
 
 `workspace` is derived automatically (`<home>/agents/<name>/workspace/`). **Do not

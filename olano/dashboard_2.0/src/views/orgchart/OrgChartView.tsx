@@ -26,6 +26,7 @@ import { subscribeStream, subscribeStreamState, getStreamState } from "../../cor
 import { useToast } from "../../ui/toast";
 import { STR } from "./strings";
 import { agentLabel } from "../agents/helpers";
+import { BotMark } from "../agents/BotMark";
 import { ChannelChip, ChannelOverflowChip } from "./ChannelChip";
 import {
   CHIP_ROW_H,
@@ -51,6 +52,7 @@ interface OrgAgent {
   name: string;
   display_name?: string;
   emoji?: string;
+  avatar_url?: string | null;
   color?: string | null;
   description?: string;
   running?: boolean;
@@ -2138,7 +2140,7 @@ export function OrgChartView() {
                     >
                       <div className="row" style={{ gap: 7, minWidth: 0 }}>
                         <span className="org-pip" style={{ background: color }} />
-                        {showEmoji && <span style={{ fontSize: 15, lineHeight: 1 }}>{a.emoji || "🦁"}</span>}
+                        {showEmoji && <BotMark name={a.name} avatarUrl={a.avatar_url} emoji={a.emoji} size={18} />}
                         <span className="org-name" style={{ flex: 1 }}>{agentLabel(a)}</span>
                         <span className={`org-dot${a.running ? " on" : ""}`} style={{ background: a.running ? "var(--success)" : "var(--text-5, var(--text-4))" }} title={a.running ? t("node.running") : t("node.stopped")} />
                       </div>
@@ -2212,7 +2214,7 @@ export function OrgChartView() {
           <aside className="org-drawer">
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <div className="row" style={{ gap: 8, minWidth: 0 }}>
-                {showEmoji && <span style={{ fontSize: 18 }}>{selectedAgent.emoji || "🦁"}</span>}
+                {showEmoji && <BotMark name={selectedAgent.name} avatarUrl={selectedAgent.avatar_url} emoji={selectedAgent.emoji} size={22} />}
                 <span className="org-name" style={{ fontSize: 15 }}>{selectedAgent.name}</span>
               </div>
               <button className="btn ghost sidebar-icon-btn" onClick={() => setSelected(null)} aria-label={t("drawer.close")} title={t("drawer.close")}>

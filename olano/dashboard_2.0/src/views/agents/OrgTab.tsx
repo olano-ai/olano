@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { api, ApiError } from "../../core/api";
 import { useT } from "../../core/i18n";
 import { useToast } from "../../ui/toast";
+import { BotMark } from "./BotMark";
 import { STR } from "./strings";
 
 // ── types ─────────────────────────────────────────────────────────────────
@@ -30,6 +31,7 @@ interface RosterAgent {
   name: string;
   description?: string;
   emoji?: string;
+  avatar_url?: string | null;
 }
 
 function normalize(o: Partial<OrgEntry> | undefined): OrgEntry {
@@ -136,7 +138,7 @@ function AgentPicker({
                 setOpen(false);
               }}
             >
-              <span className="org-pick-name">{a.emoji ? `${a.emoji} ` : ""}{a.name}</span>
+              <span className="org-pick-name"><BotMark name={a.name} avatarUrl={a.avatar_url} emoji={a.emoji} size={16} /> {a.name}</span>
               {a.description && <span className="org-pick-desc">{a.description}</span>}
             </button>
           ))}

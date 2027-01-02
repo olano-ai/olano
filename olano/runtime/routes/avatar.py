@@ -10,6 +10,16 @@ from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, Request
 
+from olano.config.agent_config import MascotConfig
+from olano.mascots import (
+    MASCOT_COLORS,
+    MASCOT_SHAPES,
+    RENDER_VERSION,
+    mascot_url,
+    normalize_color,
+    render_svg,
+    resolve_mascot,
+)
 from olano.runtime import api as _api
 from olano.runtime import avatar_media
 from olano.security.safe_paths import UnsafePathError, contained_path
@@ -55,6 +65,75 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
             return None
         stamp = avatar_media.content_stamp(path)
         return f"/api/agents/{name}/avatar" + (f"?v={stamp}" if stamp else "")
+
+    def _agent_face_url(name: str, data: dict | None = None) -> str | None:
+        """What every surface draws for an agent: its picture, else its mascot.
+
+        ``None`` only when the mascot is switched off, which is how an agent asks
+        for its emoji. ``data`` is the agent's raw config when the caller holds
+        it; otherwise it is read from the stat-keyed cache, so a new look shows
+        on a running agent without a restart."""
+        own = _agent_avatar_url(name)
+        if own:
+            return own
+        if data is None:
+            try:
+                data = _api._read_agent_config_cached(name)
+            except Exception:
+                data = {}
+        external = data.get("avatar_url")
+        # A stored link to this agent's own picture is stale once the file is gone.
+        if external and not str(external).startswith(f"/api/agents/{name}/avatar"):
+            return str(external)
+        return mascot_url(name, data.get("mascot"))
+
+    @app.get("/api/mascots")
+    async def list_mascots() -> dict:
+        """The shapes and the suggested colors the mascot picker offers."""
+        return {
+            "shapes": list(MASCOT_SHAPES),
+            "colors": list(MASCOT_COLORS),
+            "version": RENDER_VERSION,
+        }
+
+    @app.get("/api/mascots/{shape}")
+    async def get_mascot(shape: str, request: Request) -> Any:
+        """One mascot drawing. The address says everything about the picture, so
+        a versioned one is cached for good."""
+        from starlette.responses import Response
+
+        color = normalize_color(request.query_params.get("color"))
+        if shape not in MASCOT_SHAPES or color is None:
+            raise HTTPException(status_code=404, detail="Unknown mascot")
+        pinned = request.query_params.get("v") == str(RENDER_VERSION)
+        return Response(
+            render_svg(shape, color),
+            media_type="image/svg+xml",
+            headers={
+                "Cache-Control": "private, max-age=31536000, immutable"
+                if pinned
+                else "private, max-age=0, must-revalidate"
+            },
+        )
+
+    @app.put("/api/agents/{name}/mascot")
+    async def set_agent_mascot(name: str, body: MascotConfig) -> dict:
+        """Change an agent's mascot: any of ``shape``, ``color``, ``enabled``.
+
+        Fields left out keep their value. An uploaded picture still wins over
+        the mascot; remove it with ``DELETE …/avatar``."""
+        try:
+            data = await _api._read_agent_config_for_update(name)
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail=f"Agent '{name}' not found")
+        look = resolve_mascot(name, data.get("mascot"))
+        look.update({k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None})
+        data["mascot"] = look
+        await _api._write_agent_config_async(name, data)
+        url = _agent_face_url(name, data)
+        _api._push_event("agent_avatar_updated", {"name": name, "url": url})
+        _api._broadcast_roster_changed(name)
+        return {"ok": True, "name": name, "mascot": look, "url": url}
 
     def _media_response(path: Path, request: Request) -> Any:
         """Serve a media file with real validators and honest freshness.
@@ -1227,5 +1306,6 @@ def register_avatar_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
 
     # Closures that later route modules bind (see routes/__init__.py).
     closures["_agent_avatar_url"] = _agent_avatar_url
+    closures["_agent_face_url"] = _agent_face_url
     closures["_agent_sprites_urls"] = _agent_sprites_urls
     closures["_resolve_api_key"] = _resolve_api_key

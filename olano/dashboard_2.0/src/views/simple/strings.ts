@@ -293,9 +293,10 @@ export const STR: LocalDict = {
     "profile.titlePlaceholder": "Recruitment specialist",
     "profile.titleHelp":
       "The agent's position — what it is, as opposed to what it is called (e.g. “Recruitment specialist” for an agent named Hillary). Shown under its name here and in the chat header, and told to the agent so it introduces itself by name and describes its role by title. Optional; leave it empty for no position.",
+    "profile.mascot": "Mascot",
     "profile.emoji": "Icon",
     "profile.emojiHelp":
-      "A single emoji shown wherever this agent has no uploaded picture — e.g. 🦁 or 📈. Leave it empty to fall back to the agent's initials.",
+      "A single emoji, for example 📈. It is this agent's face only when it has no picture and its mascot is switched off (\"Use the emoji instead\" above). Left empty, or on the default 🦁, the agent shows a colored circle.",
     "profile.description": "What it does",
     "profile.descriptionPlaceholder": "Helps the sales team draft and follow up on quotes.",
     "profile.descriptionHelp":
@@ -303,7 +304,7 @@ export const STR: LocalDict = {
     "profile.avatar": "Picture",
     "profile.avatarUpload": "Upload a picture",
     "profile.avatarHelp":
-      "A square image (PNG, JPG, GIF or WebP) up to 10 MB, shown as this agent's face in the list, the chat header and beside every reply. Uploading a new one replaces the old picture; with no picture the agent shows its icon instead.",
+      "A square image (PNG, JPG, GIF or WebP) up to 10 MB, shown as this agent's face in the list, the chat header and beside every reply. Uploading a new one replaces the old picture; with no picture the agent shows its mascot.",
     "profile.avatarUpdated": "Picture updated.",
     "profile.avatarFailed": "Couldn't upload that picture.",
     "profile.avatarTooBig": "That picture is larger than 10 MB.",
@@ -587,8 +588,9 @@ export const STR: LocalDict = {
     "profile.titlePlaceholder": "招聘专员",
     "profile.titleHelp":
       "智能体的职位——它是什么，区别于它叫什么（例如名为 Hillary 的智能体，头衔为“招聘专员”）。显示在此处及聊天标题中的名称下方，并告知智能体，使其以名称自我介绍、以头衔描述职责。可选；留空表示没有职位。",
+    "profile.mascot": "吉祥物",
     "profile.emoji": "图标",
-    "profile.emojiHelp": "一个 emoji，在没有上传头像时显示——例如 🦁 或 📈。留空则使用智能体名称的首字母。",
+    "profile.emojiHelp": "一个 emoji，例如 📈。仅当智能体没有头像且已关闭吉祥物（上方的“改用表情符号”）时才作为形象显示。留空或使用默认 🦁 时显示彩色圆形。",
     "profile.description": "它能做什么",
     "profile.descriptionPlaceholder": "帮助销售团队起草报价并跟进。",
     "profile.descriptionHelp":
@@ -596,7 +598,7 @@ export const STR: LocalDict = {
     "profile.avatar": "头像",
     "profile.avatarUpload": "上传头像",
     "profile.avatarHelp":
-      "一张不超过 10 MB 的方形图片（PNG、JPG、GIF 或 WebP），用作智能体在列表、聊天标题栏和每条回复旁的形象。上传新图会替换旧图；没有图片时显示图标。",
+      "一张不超过 10 MB 的方形图片（PNG、JPG、GIF 或 WebP），用作智能体在列表、聊天标题栏和每条回复旁的形象。上传新图会替换旧图；没有图片时显示吉祥物。",
     "profile.avatarUpdated": "头像已更新。",
     "profile.avatarFailed": "无法上传该图片。",
     "profile.avatarTooBig": "该图片超过 10 MB。",
@@ -889,9 +891,10 @@ export const STR: LocalDict = {
     "profile.titlePlaceholder": "Especialista en selección",
     "profile.titleHelp":
       "El cargo del agente — lo que es, frente a cómo se llama (p. ej. «Especialista en selección» para un agente llamado Hillary). Se muestra bajo su nombre aquí y en la cabecera del chat, y se le indica al agente para que se presente por su nombre y describa su función por su cargo. Opcional; déjalo vacío para no tener cargo.",
+    "profile.mascot": "Mascota",
     "profile.emoji": "Icono",
     "profile.emojiHelp":
-      "Un único emoji que se muestra cuando el agente no tiene foto — por ejemplo 🦁 o 📈. Déjalo vacío y se usarán las iniciales del agente.",
+      "Un único emoji, por ejemplo 📈. Solo es la cara del agente cuando no tiene foto y su mascota está desactivada («Usar el emoji» arriba). Vacío, o con el 🦁 predeterminado, el agente muestra un círculo de color.",
     "profile.description": "Qué hace",
     "profile.descriptionPlaceholder": "Ayuda al equipo de ventas a redactar presupuestos y hacer seguimiento.",
     "profile.descriptionHelp":
@@ -899,7 +902,7 @@ export const STR: LocalDict = {
     "profile.avatar": "Foto",
     "profile.avatarUpload": "Subir una foto",
     "profile.avatarHelp":
-      "Una imagen cuadrada (PNG, JPG, GIF o WebP) de hasta 10 MB, usada como cara del agente en la lista, la cabecera del chat y junto a cada respuesta. Subir una nueva sustituye la anterior; sin foto se muestra el icono.",
+      "Una imagen cuadrada (PNG, JPG, GIF o WebP) de hasta 10 MB, usada como cara del agente en la lista, la cabecera del chat y junto a cada respuesta. Subir una nueva sustituye la anterior; sin foto se muestra la mascota.",
     "profile.avatarUpdated": "Foto actualizada.",
     "profile.avatarFailed": "No se pudo subir esa foto.",
     "profile.avatarTooBig": "Esa foto supera los 10 MB.",

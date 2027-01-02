@@ -1222,6 +1222,17 @@ Opening an agent gives you a detail page with these tabs:
 | **Advanced** | Backend/sandbox, ACP, budgets, prompt mode, iteration limits. |
 | **Config** | The raw `agent.json5`, when the raw editor is enabled. |
 
+The **Avatar** card sets the agent's face. An agent without a photo wears a
+**mascot**: a small shape with two eyes, shown in the agent list, its chats, the
+org chart and the phone app. Every new agent starts with a random shape and
+color. Pick another **Shape** (star, circle, square, triangle, flower or spark)
+and **Color** (one of the suggested colors, or your own with the last swatch),
+or press **Surprise me** for a random one. Each change saves at once and needs no
+restart. **Upload photo** puts a picture in the mascot's place, and **Use a
+mascot** removes the picture again. **Use the emoji instead** shows the agent's
+emoji. In the simple view the same pickers are under **Edit** in an agent's
+profile.
+
 The Overview tab also carries an **Observability (Langfuse)** card: whether
 this agent's turns are traced, what each trace contains and the share of turns
 traced. Each choice can be **Follow Config**, which keeps the deployment's
@@ -2313,9 +2324,10 @@ A minimal agent:
 | `display_name` | string | the handle | What the agent is *called*, as opposed to how it is addressed. Never empty: leave it unset and it becomes the handle itself. Free text — spaces, capitals, accents and punctuation are all fine (`"Merli the Analyst"`). It appears on the agent's dashboard cards and chat header, in its own system prompt and `whoami` output, in the roster other agents read when choosing who to delegate to, and in the `From:` line of any email it sends. Empty falls back to `name`. Unlike `name` this can be edited at any time — nothing is keyed off it, so changing it keeps every thread, memory and issue intact. |
 | `org.title` | string \| null | the archetype's label, else `null` | The agent's **title** — its position, what it *is* as opposed to what it is called (`"Recruitment Specialist"` for an agent named `Hillary`). Shown under the name on its cards, in the detail header, in the simple chat's header and profile, and on the org chart; told to the agent in its own prompt and `whoami` output, so it introduces itself by its name and describes its role by its title; and listed beside its name in the roster other agents read when delegating. Installing an archetype fills it with the archetype's human label unless you give one, so naming an install "Hillary" never costs her the role. Free text, optional, editable any time — **Title** on the Overview tab or the Talk to Agent tab. Empty means no position. |
 | `description` | string | `""` | One line explaining what the agent is for. Shown in the roster and to other agents deciding whether to delegate to it. |
-| `emoji` | string | `"🦁"` | The agent's face wherever no avatar is set. |
+| `emoji` | string | `"🦁"` | The agent's emoji. It is the agent's face only when there is no avatar image and the mascot is switched off. |
 | `color` | string \| null | `null` | CSS hex accent, e.g. `"#c96442"`. Themes the dashboard when this agent is active. |
-| `avatar_url` | string \| null | `null` | URL of a square image used as the agent's face. Falls back to `emoji`. |
+| `avatar_url` | string \| null | `null` | URL of a square image used as the agent's face. Without one the agent wears its mascot. |
+| `mascot` | object | a look picked from the agent's name | The drawn face used when there is no avatar image: `{"shape": "star", "color": "#ff5829"}`. `shape` is one of `star`, `circle`, `square`, `triangle`, `flower`, `spark`; `color` is any `#rrggbb` hex. A new agent is created with a random shape and color; whatever is left out is picked from the agent's name and stays the same. `"enabled": false` shows the `emoji` instead. |
 | `archetype` | string \| null | `null` | The template this agent was created from. Informational. |
 
 Every place an agent is created asks for **one name** — the New agent dialog

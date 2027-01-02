@@ -52,6 +52,7 @@ export function AgentDetailPanel({ agent, busy, onClose, onAction, onChat, onEdi
         <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div className="row" style={{ gap: 12, minWidth: 0 }}>
             <div
+              className="face-tile"
               style={{
                 width: 44,
                 height: 44,
