@@ -10,16 +10,16 @@ const me = (is_admin: boolean, multi_user = true, role = "member"): Me => ({
   agents: [{ agent_name: "nova", role }],
 });
 
-test("administrators edit an agent, members read it", () => {
-  assert.equal(canEditAgent(me(true)), true);
-  assert.equal(canEditAgent(me(false)), false);
-  // The runtime refuses an owner's save too, so the app does not offer it.
-  assert.equal(canEditAgent(me(false, true, "owner")), false);
-  assert.equal(canEditAgent(null), false);
+test("administrators and the agent's owner edit it, members read it", () => {
+  assert.equal(canEditAgent(me(true), "nova"), true);
+  assert.equal(canEditAgent(me(false, true, "owner"), "nova"), true);
+  assert.equal(canEditAgent(me(false, true, "owner"), "atlas"), false);
+  assert.equal(canEditAgent(me(false), "nova"), false);
+  assert.equal(canEditAgent(null, "nova"), false);
 });
 
 test("a deployment without accounts has one person, who edits", () => {
-  assert.equal(canEditAgent(me(false, false)), true);
+  assert.equal(canEditAgent(me(false, false), "nova"), true);
 });
 
 test("a save sends only what changed", () => {

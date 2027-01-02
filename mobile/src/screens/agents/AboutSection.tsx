@@ -1,7 +1,7 @@
 /**
  * Who an agent is, on its page: its name, handle, description and system
- * prompt. Everyone who can open the agent reads them; whoever may configure it
- * (`canEditAgent`, the dashboard's rule) gets Edit.
+ * prompt. Everyone who can open the agent reads them; an admin or the
+ * agent's owner (`canEditAgent`) gets Edit.
  */
 
 import {
@@ -40,7 +40,7 @@ export function useAgentDetail(name: string) {
 
 export function AboutSection({ name }: { name: string }) {
   const [resource, reload] = useAgentDetail(name);
-  const canEdit = canEditAgent(useStore(session).me);
+  const canEdit = canEditAgent(useStore(session).me, name);
   const [reading, setReading] = useState(false);
   const [editing, setEditing] = useState(false);
   const detail = resource.data;
@@ -93,7 +93,7 @@ export function AboutSection({ name }: { name: string }) {
           </IonLabel>
         </IonItem>
       </IonList>
-      {!canEdit && <IonNote className="olano-list-note">Only an admin of this deployment can change these.</IonNote>}
+      {!canEdit && <IonNote className="olano-list-note">Only an admin or this agent's owner can change these.</IonNote>}
 
       <IonModal isOpen={reading} onDidDismiss={() => setReading(false)}>
         <IonHeader>

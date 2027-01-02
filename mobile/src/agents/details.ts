@@ -6,13 +6,15 @@
 import type { AgentDetail, Me } from "../net/types.ts";
 
 /**
- * Whether this person can change an agent's settings. The same rule the
- * runtime applies to `PUT /api/agents/{name}` (olano/runtime/auth.py,
- * `_member_forbidden`): administrators can, everyone else reads. It only
- * decides what the app draws; the deployment checks every save itself.
+ * Whether this person can change who an agent is. The same rule the runtime
+ * applies to `PUT /api/agents/{name}` (olano/runtime/auth.py,
+ * `assert_agent_edit`): administrators and the agent's owner can, everyone
+ * else reads. It only decides what the app draws; the deployment checks every
+ * save itself.
  */
-export function canEditAgent(me: Me | null): boolean {
-  return !!me?.user?.is_admin || me?.multi_user === false;
+export function canEditAgent(me: Me | null, agent: string): boolean {
+  if (!me) return false;
+  return me.user.is_admin || me.multi_user === false || !!me.agents?.some((a) => a.agent_name === agent && a.role === "owner");
 }
 
 export interface AgentDraft {

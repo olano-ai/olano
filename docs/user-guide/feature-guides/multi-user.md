@@ -11,7 +11,10 @@ per-agent access grants. Without it, Olano runs single-user: everyone who can
 reach the dashboard is the owner. Managed deployments have it on by default.
 
 How access works: one or more **admins** configure everything and manage users.
-Each agent has an owner plus a flat list of members who may chat with it. Admins
+Each agent has an owner plus a flat list of members who may chat with it. An
+agent's owner can change its display name, description, system prompt and emoji,
+in the dashboard and the phone app, without being an admin; its model, tools,
+channels and every other setting stay with admins. Members only read them. Admins
 can reach every agent without holding an explicit grant — so the per-agent
 access list under-reports who can administer an agent, and the **Admin** page's
 access overview (account menu → Admin) is the complete picture. Bulk actions apply a role across many

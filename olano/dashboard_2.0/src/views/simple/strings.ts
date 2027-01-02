@@ -269,7 +269,7 @@ export const STR: LocalDict = {
     "profile.close": "Hide the agent's profile",
     "profile.about": "What it does",
     "profile.noDescription": "This agent doesn't have a description yet.",
-    "profile.readOnly": "Only this agent's owner can change its profile.",
+    "profile.readOnly": "Only this agent's owner or an admin can change its profile.",
     "profile.setup": "Set up & connect",
     "profile.setup.bot": "Agent settings",
     "profile.setup.botHelp": "Opens this agent's page in the full dashboard: its tools, MCP servers, connected channels (Telegram, WhatsApp, Slack and the rest), model and prompt. Switches you to the full dashboard; you can come back from the account menu there.",

@@ -1148,6 +1148,8 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
 
     @app.put("/api/agents/{name}")
     async def update_agent(name: str, body: _api.AgentUpdateRequest) -> dict:
+        # The central gate lets this path through for non-admins, so this line is the check.
+        auth_layer.assert_agent_edit(name, body.model_dump(exclude_unset=True))
         try:
             data = await _api._read_agent_config_for_update(name)
         except FileNotFoundError:

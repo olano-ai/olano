@@ -150,10 +150,13 @@ class TestMemberForbidden:
         assert _member_forbidden(_request("POST", "/api/agents")) is False
 
     def test_exemption_does_not_reach_sub_paths(self):
-        """Editing, deleting or reloading an existing agent stays admin-only."""
+        """Deleting, reloading or re-keying an existing agent stays admin-only.
+
+        ``PUT /api/agents/{name}`` is decided in its handler instead (the
+        agent's owner may change who it is): tests/test_agent_owner_edit.py."""
         enable_self_serve()
         for method, path in (
-            ("PUT", "/api/agents/merli"),
+            ("PUT", "/api/agents/merli/org"),
             ("PATCH", "/api/agents/merli"),
             ("DELETE", "/api/agents/merli"),
             ("POST", "/api/agents/merli/reload"),

@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -495,7 +495,7 @@ def _member_forbidden(request: Request) -> bool:
     )
     # Self-serve agent creation: the single narrowest exemption to the rule
     # above, opt-in and default off. It covers EXACTLY `POST /api/agents`
-    # (creating a new agent), never a sub-path — editing, deleting, reloading
+    # (creating a new agent), never a sub-path: deleting, reloading
     # or re-keying an existing agent stays admin-only, and so does every other
     # method on the collection. The config read is reached only once the path
     # and method already matched, so the hot path is unchanged; it goes through
@@ -515,6 +515,22 @@ def _member_forbidden(request: Request) -> bool:
         and "/access" not in path
         and "/vault/" not in path
         and not _is_agent_customers_path(path)
+        and not _is_agent_profile_edit(request.method, path)
+    )
+
+
+# What an agent's owner may change without being an admin: who the agent is, not
+# what it can reach (model, tools, channels, security stay with the admins).
+OWNER_EDITABLE_AGENT_FIELDS = frozenset({"display_name", "description", "system_prompt", "emoji"})
+
+
+def _is_agent_profile_edit(method: str, path: str) -> bool:
+    """``PUT /api/agents/{name}`` exactly: owner-or-admin, and for an owner only
+    ``OWNER_EDITABLE_AGENT_FIELDS``, both checked in-handler by
+    ``assert_agent_edit`` (the fields are in the body)."""
+    parts = path.split("/")
+    return (
+        method == "PUT" and len(parts) == 4 and parts[1:3] == ["api", "agents"] and bool(parts[3])
     )
 
 
@@ -586,6 +602,19 @@ def assert_agent_admin(agent_name: str) -> User:
         raise HTTPException(status_code=401, detail="auth_required")
     if not can_admin_agent(user, agent_name):
         raise HTTPException(status_code=403, detail="agent_admin_required")
+    return user
+
+
+def assert_agent_edit(agent_name: str, fields: Iterable[str]) -> User:
+    """Raise unless the current human may change these fields of the agent.
+
+    Admins change anything; the agent's owner only who it is
+    (``OWNER_EDITABLE_AGENT_FIELDS``). One field outside that refuses the whole
+    save, so an owner never gets half of what they sent.
+    """
+    user = assert_agent_admin(agent_name)
+    if not user.is_admin and not OWNER_EDITABLE_AGENT_FIELDS.issuperset(fields):
+        raise HTTPException(status_code=403, detail="admin_required")
     return user
 
 

@@ -267,18 +267,22 @@ export function BotProfilePanel({
               <p className="simple-hint">{t("profile.handleHelp")}</p>
             </div>
 
-            <div className="field">
-              <label htmlFor="simple-bot-title">{t("profile.titleField")}</label>
-              <input
-                id="simple-bot-title"
-                className="input"
-                value={title}
-                maxLength={80}
-                placeholder={t("profile.titlePlaceholder")}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              <p className="simple-hint">{t("profile.titleHelp")}</p>
-            </div>
+            {/* The title is part of the org chart, which only an admin may write
+                (PUT …/org); an owner who is not one is not offered it. */}
+            {user?.is_admin && (
+              <div className="field">
+                <label htmlFor="simple-bot-title">{t("profile.titleField")}</label>
+                <input
+                  id="simple-bot-title"
+                  className="input"
+                  value={title}
+                  maxLength={80}
+                  placeholder={t("profile.titlePlaceholder")}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+                <p className="simple-hint">{t("profile.titleHelp")}</p>
+              </div>
+            )}
 
             <div className="field">
               <label htmlFor="simple-bot-emoji">{t("profile.emoji")}</label>

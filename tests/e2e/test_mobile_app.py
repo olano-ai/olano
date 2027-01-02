@@ -3493,11 +3493,11 @@ def test_an_admin_reads_and_edits_who_an_agent_is(phone: Any, mobile_app: Mobile
 
 
 @pytest.mark.parametrize("role", ["member", "owner"])
-def test_who_an_agent_is_is_read_only_without_admin(
+def test_who_an_agent_is_for_its_owner_and_a_member(
     phone: Any, mobile_app: MobileApp, role: str
 ) -> None:
-    """A member reads the same fields with no Edit, and so does the agent's
-    owner: the deployment refuses both their saves, in the dashboard too."""
+    """Neither is an admin: the agent's owner edits who it is, a member reads
+    it with no Edit, and the deployment refuses a member's save."""
     from olano.config.home import update_home_config
     from olano.users.store import get_user_store
 
@@ -3520,9 +3520,19 @@ def test_who_an_agent_is_is_read_only_without_admin(
 
     info = _active(page)
     info.get_by_text("You are Nova, a research analyst.").wait_for(timeout=20000)
-    info.get_by_text("Only an admin of this deployment can change these.").wait_for()
-    assert info.get_by_role("button", name="Edit name, description and system prompt").count() == 0
     _shot(page, f"50-agent-about-{role}")
+    edit = info.get_by_role("button", name="Edit name, description and system prompt")
+    if role == "owner":
+        edit.click()
+        editor = page.locator("ion-modal:visible")
+        editor.locator("ion-textarea textarea").last.fill("You are Nova. Be brief.")
+        editor.get_by_role("button", name="Save").click()
+        editor.wait_for(state="hidden")
+        info.get_by_text("You are Nova. Be brief.").wait_for()
+        assert _agent_config("nova")["system_prompt"] == "You are Nova. Be brief."
+        return
+    info.get_by_text("Only an admin or this agent's owner can change these.").wait_for()
+    assert edit.count() == 0
     answer = page.evaluate(
         """async () => (await fetch('/api/agents/nova', {method: 'PUT',
           headers: {'Content-Type': 'application/json'},

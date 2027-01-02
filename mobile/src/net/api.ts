@@ -165,7 +165,7 @@ export class Api {
   agents = () => this.get<Agent[]>("/api/agents");
   /** One agent's configuration: everyone who can chat with it may read it. */
   agentDetail = (agent: string) => this.get<AgentDetail>(`/api/agents/${encodeURIComponent(agent)}`);
-  /** Changes the fields given and leaves the rest as they are (admins). */
+  /** Changes the fields given and leaves the rest as they are (admins and the agent's owner). */
   updateAgent = (agent: string, changes: Partial<Pick<AgentDetail, "display_name" | "description" | "system_prompt">>) =>
     this.call<{ ok: boolean }>("PUT", `/api/agents/${encodeURIComponent(agent)}`, changes);
   /** The agent's browser: whether one is open and whether it can be watched live. */
