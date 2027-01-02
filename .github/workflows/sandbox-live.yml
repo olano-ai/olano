@@ -105,13 +105,13 @@ jobs:
       # As root, like the runtime in its container: the suite checks the
       # root-seeded workspace hand-off to uid 1000, and the egress firewall
       # writes DOCKER-USER rules, which needs root. The venv interpreter is
-      # called directly so nothing root-owned lands in uv's cache.
+      # called directly so nothing root-owned lands in uv's cache. The runner's
+      # sudo ignores --preserve-env, so a variable the suite reads is named on
+      # the command.
       - name: Run tests/integration
-        env:
-          LIONCLAW_HOME_TEST_IMAGE: olano-sandbox:latest
         run: |
           set -o pipefail
-          sudo --preserve-env .venv/bin/python -m pytest tests/integration \
+          sudo env LIONCLAW_HOME_TEST_IMAGE=olano-sandbox:latest .venv/bin/python -m pytest tests/integration \
             -p no:cacheprovider -o addopts="" -q -rs --tb=short 2>&1 | tee pytest.log
 
       # Every module skips itself when Docker, the image or iptables is
