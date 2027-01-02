@@ -19,6 +19,7 @@ from olano.config.loader import (
     save_agent_config,
 )
 from olano.config.loader import list_agents as _list_agent_names
+from olano.mascots import random_mascot
 
 
 def list_agents(*, source: str = "auto") -> list[dict[str, Any]]:
@@ -92,6 +93,7 @@ def create_agent(
         org = dict(data.get("org") or {})
         org["title"] = title.strip()
         data["org"] = org
+    data.setdefault("mascot", random_mascot())
     secrets = _vault_channel_secrets(name, data)
     cfg = AgentConfig.model_validate(data)
     path = save_agent_config(cfg)

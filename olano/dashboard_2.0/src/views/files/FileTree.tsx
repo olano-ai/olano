@@ -33,6 +33,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { BotMark } from "../agents/BotMark";
 import { fmtSize, findByPrefix, splitKey, type NodeKey, type Row } from "./tree";
 
 export const ROW_HEIGHT = 28;
@@ -649,7 +650,7 @@ const TreeRow = memo(function TreeRow({
       {isAgent ? (
         <>
           <span className="agent-status-dot" style={{ background: statusColor(row.info.status) }} />
-          {row.info.emoji && <span className="agent-item-emoji">{row.info.emoji}</span>}
+          <BotMark name={row.info.name} avatarUrl={row.info.avatarUrl} emoji={row.info.emoji} size={16} />
         </>
       ) : (
         <span style={{ flexShrink: 0, display: "flex", color: selected ? "var(--accent)" : "var(--text-3)" }}>

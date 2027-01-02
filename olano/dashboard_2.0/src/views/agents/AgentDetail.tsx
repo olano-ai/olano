@@ -1027,6 +1027,7 @@ function OverviewTab({
       <AvatarEditor
         agentName={agentName}
         avatarUrl={cfg.avatar_url}
+        mascot={cfg.mascot}
         sprites={cfg.sprites}
         emoji={cfg.emoji}
         color={cfg.color}

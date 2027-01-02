@@ -1,7 +1,7 @@
 // Agent avatar editor — parity port of the original dashboard's avatarEditor /
 // openCharacterGenerate chain. Three ways to set the look:
 //   • Upload photo  → POST   /api/agents/{name}/avatar         (multipart)
-//   • Use emoji     → DELETE /api/agents/{name}/avatar
+//   • Mascot        → PUT    /api/agents/{name}/mascot         (MascotPicker)
 //   • Generate cartoon → POST /api/agents/{name}/character/generate (multipart)
 //        portrait + two 4×4 sprite pages. Runs on the Olano image service
 //        (credits, no key) by default; the Image engine select below lets the
@@ -29,6 +29,7 @@ import { useT } from "../../core/i18n";
 import { useToast } from "../../ui/toast";
 import { ApiError, api } from "../../core/api";
 import { Modal, Field, ConfirmModal } from "./Modal";
+import { MascotPicker, type Mascot } from "./MascotPicker";
 import { STR } from "./strings";
 
 // ── Locked technical prompts — mirrored verbatim from olano/sprites/prompts.py
@@ -345,6 +346,7 @@ function errText(e: unknown, fallback: string): string {
 export function AvatarEditor({
   agentName,
   avatarUrl,
+  mascot,
   sprites,
   emoji,
   color,
@@ -356,6 +358,7 @@ export function AvatarEditor({
 }: {
   agentName: string;
   avatarUrl?: string | null;
+  mascot?: Mascot | null;
   sprites?: Record<string, string> | null;
   emoji?: string;
   color?: string | null;
@@ -370,7 +373,6 @@ export function AvatarEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   const [genOpen, setGenOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirmEmoji, setConfirmEmoji] = useState(false);
   const [confirmSprites, setConfirmSprites] = useState(false);
 
   const hasSprites = !!sprites && STRIP_POSES.some((p) => sprites[p.key]);
@@ -397,20 +399,6 @@ export function AvatarEditor({
     }
   }
 
-  async function useEmoji() {
-    setBusy(true);
-    try {
-      await del(`/api/agents/${encodeURIComponent(agentName)}/avatar`);
-      toast.push(t("avatar.removed"));
-      onChanged();
-    } catch (e) {
-      toast.push(errText(e, t("avatar.clearFailed")), "error");
-    } finally {
-      setBusy(false);
-      setConfirmEmoji(false);
-    }
-  }
-
   async function removeSprites() {
     setBusy(true);
     try {
@@ -432,6 +420,7 @@ export function AvatarEditor({
       <strong style={{ fontSize: 13 }}>{t("avatar.title")}</strong>
       <div className="row" style={{ gap: 14, marginTop: 12, alignItems: "flex-start" }}>
         <div
+          className="face-tile"
           style={{
             width: 84,
             height: 84,
@@ -467,11 +456,6 @@ export function AvatarEditor({
             >
               <Sparkles size={13} strokeWidth={1.75} /> {t("avatar.generate")}
             </button>
-            {avatarUrl && (
-              <button className="btn ghost" style={{ padding: "5px 10px", fontSize: 12 }} disabled={busy} onClick={() => setConfirmEmoji(true)}>
-                {t("avatar.useEmoji")}
-              </button>
-            )}
           </div>
           <p className="muted" style={{ fontSize: 11, margin: "8px 0 0", lineHeight: 1.5 }}>
             {t("avatar.hint")}{" "}
@@ -485,6 +469,7 @@ export function AvatarEditor({
           </p>
         </div>
       </div>
+      <MascotPicker agentName={agentName} avatarUrl={avatarUrl} mascot={mascot} onChanged={onChanged} />
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={onUpload} />
 
       {/* sprite strip — real sprites win over a stale pending flag */}
@@ -519,16 +504,6 @@ export function AvatarEditor({
           onClose={() => setGenOpen(false)}
           onPending={onSpritesPending}
           onDone={onChanged}
-        />
-      )}
-      {confirmEmoji && (
-        <ConfirmModal
-          title={t("avatar.useEmojiTitle")}
-          message={t("avatar.useEmojiMsg")}
-          confirmLabel={t("avatar.useEmoji")}
-          busy={busy}
-          onConfirm={() => void useEmoji()}
-          onClose={() => setConfirmEmoji(false)}
         />
       )}
       {confirmSprites && (

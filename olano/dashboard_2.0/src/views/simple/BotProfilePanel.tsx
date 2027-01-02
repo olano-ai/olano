@@ -21,6 +21,7 @@ import { useDialogA11y } from "../../ui/dialogA11y";
 import { useToast } from "../../ui/toast";
 import { saveAgentTitle } from "../agents/helpers";
 import type { AgentConfig } from "../agents/types";
+import { MascotPicker } from "../agents/MascotPicker";
 import { BotMark } from "./BotMark";
 import { STR } from "./strings";
 
@@ -278,6 +279,19 @@ export function BotProfilePanel({
                 onChange={(e) => setTitle(e.target.value)}
               />
               <p className="simple-hint">{t("profile.titleHelp")}</p>
+            </div>
+
+            <div className="field">
+              <span className="simple-profile-label">{t("profile.mascot")}</span>
+              <MascotPicker
+                agentName={agent}
+                avatarUrl={avatarUrl}
+                mascot={cfg?.mascot}
+                onChanged={() => {
+                  load();
+                  onChanged();
+                }}
+              />
             </div>
 
             <div className="field">

@@ -3430,6 +3430,75 @@ def test_agent_page_and_admin_controls(phone: Any, mobile_app: MobileApp) -> Non
     info.get_by_text("Scheduled Tasks", exact=True).wait_for()
 
 
+def test_mascot_picker(phone: Any, mobile_app: MobileApp) -> None:
+    """An admin changes an agent's mascot on its page: the shape, a suggested
+    color, a color of their own, the emoji and back. The deployment keeps it."""
+    page = phone
+    base = mobile_app.runtime_url
+
+    def face() -> str:
+        rows = httpx.get(f"{base}/api/agents", timeout=10).json()
+        return next(a for a in rows if a["name"] == "nova")["avatar_url"] or ""
+
+    def wait_face(start: str) -> None:
+        deadline = time.time() + 15
+        while not face().startswith(start):
+            assert time.time() < deadline, f"{face()} is not {start}"
+            time.sleep(0.2)
+
+    _connect(page, mobile_app)
+    _open_agent(page, "nova")
+    _active(page).get_by_label("About nova").click()
+    info = _active(page)
+    info.get_by_role("button", name="Triangle").click()
+    wait_face("/api/mascots/triangle?")
+    info.get_by_role("button", name="Color #2fb36d").click()
+    wait_face("/api/mascots/triangle?color=2fb36d")
+    # What is on is marked, and the face at the top is a drawing, not the fallback.
+    info.locator('button[aria-label="Triangle"][aria-pressed="true"]').wait_for()
+    info.locator('.olano-agent-hero img[src^="data:image/svg+xml"]').wait_for()
+    _shot(page, "47-agent-mascot")
+    info.get_by_label("Custom color").fill("#123456")
+    wait_face("/api/mascots/triangle?color=123456")
+    info.locator(".olano-mascot-color.custom.on").wait_for()
+    info.get_by_text("Surprise Me").click()
+    info.locator('button[aria-label="Triangle"][aria-pressed="false"]').wait_for()
+    info.get_by_text("Use the Emoji Instead").click()
+    info.get_by_text("Use a Mascot").click()
+    info.get_by_role("button", name="Star").wait_for()
+    wait_face("/api/mascots/")
+
+
+@pytest.mark.parametrize("role", ["owner", "member"])
+def test_mascot_picker_is_for_the_agents_owners(
+    phone: Any, mobile_app: MobileApp, role: str
+) -> None:
+    """Someone who is not an admin sees the picker on an agent they own, and not
+    on one they only chat with. Starting and stopping stays with the admins."""
+    page = phone
+
+    def as_member(route: Any) -> None:
+        me = route.fetch().json()
+        me["user"] = {**me["user"], "is_admin": False}
+        me["multi_user"] = True
+        me["agents"] = [{"agent_name": "nova", "role": role}]
+        route.fulfill(json=me)
+
+    page.route("**/api/auth/me", as_member)
+    _connect(page, mobile_app)
+    _open_agent(page, "nova")
+    _active(page).get_by_label("About nova").click()
+    info = _active(page)
+    info.get_by_text("Scheduled Tasks").wait_for()
+    if role == "owner":
+        info.get_by_role("button", name="Triangle").click()
+        info.locator('button[aria-label="Triangle"][aria-pressed="true"]').wait_for()
+    else:
+        page.wait_for_timeout(1000)
+        assert info.get_by_role("button", name="Triangle").count() == 0
+    assert info.get_by_role("button", name="Stop").count() == 0
+
+
 def test_add_an_agent_to_a_chat(phone: Any, mobile_app: MobileApp) -> None:
     """A one-to-one conversation becomes a group with a second agent, and the
     conversation so far comes along."""

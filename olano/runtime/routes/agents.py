@@ -12,6 +12,7 @@ from olano.config.agent_state import is_agent_paused
 from olano.config.loader import _load_json5
 from olano.deployment import enforcement as dep_enforcement
 from olano.deployment import guard as dep_guard
+from olano.mascots import random_mascot, resolve_mascot
 from olano.runtime import api as _api
 from olano.runtime import auth as auth_layer
 
@@ -19,7 +20,7 @@ from olano.runtime import auth as auth_layer
 def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any]) -> None:
     """Attach the agents routes to ``app``."""
     # Closures defined by an earlier route module (see routes/__init__.py).
-    _agent_avatar_url = closures["_agent_avatar_url"]
+    _agent_face_url = closures["_agent_face_url"]
     _agent_sprites_urls = closures["_agent_sprites_urls"]
 
     # ── Agents ─────────────────────────────────────────────────────────────────
@@ -68,7 +69,7 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
                     "running": True,
                     "paused": is_agent_paused(name),
                     "color": getattr(cfg, "color", None),
-                    "avatar_url": _agent_avatar_url(name) or getattr(cfg, "avatar_url", None),
+                    "avatar_url": _agent_face_url(name),
                     "sprites": _agent_sprites_urls(name) or getattr(cfg, "sprites", None),
                     "status": (entry.status if entry else "running"),
                     "error": (entry.error if entry else ""),
@@ -124,7 +125,7 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
                     "running": False,
                     "paused": paused,
                     "color": data.get("color"),
-                    "avatar_url": _agent_avatar_url(name) or data.get("avatar_url"),
+                    "avatar_url": _agent_face_url(name, data),
                     "sprites": _agent_sprites_urls(name) or data.get("sprites"),
                     "status": status,
                     "error": err,
@@ -211,6 +212,7 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
                 "name": name,
                 "display_name": getattr(cfg, "display_name", "") or "",
                 "emoji": getattr(cfg, "emoji", "🦁"),
+                "avatar_url": _agent_face_url(name),
                 "color": getattr(cfg, "color", None),
                 "description": (getattr(cfg, "description", "") or "").strip(),
                 "running": runner is not None,
@@ -512,9 +514,8 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
         # them bare, and a bare URL still works — it just revalidates on every
         # use instead of being cached outright. Both are display-only mirrors
         # (`_IMMUTABLE_AGENT_FIELDS`), so the typed editor never writes these back.
-        stamped_avatar = _agent_avatar_url(name)
-        if stamped_avatar:
-            data["avatar_url"] = stamped_avatar
+        data["avatar_url"] = _agent_face_url(name, data)
+        data["mascot"] = resolve_mascot(name, data.get("mascot"))
         stamped_sprites = _agent_sprites_urls(name)
         if stamped_sprites:
             data["sprites"] = stamped_sprites
@@ -845,6 +846,7 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
             "display_name": display_name,
             "description": body.description or f"{label} agent",
             "emoji": body.emoji or "🦁",
+            "mascot": random_mascot(),
             "model": model,
             "system_prompt": body.system_prompt
             or (
@@ -1072,6 +1074,7 @@ def register_agents_routes(app: FastAPI, runtime: Any, closures: dict[str, Any])
         "description": "overview",
         "color": "overview",
         "emoji": "overview",
+        "mascot": "overview",  # the shape and color pickers on the Avatar card
         # Editable in the Overview identity card next to `description`, which
         # explains the interaction with the immutable `name`; a generic string
         # control in Advanced would lose that.

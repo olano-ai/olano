@@ -2195,6 +2195,29 @@ class AgentVisibilityConfig(BaseModel):
         return False
 
 
+class MascotConfig(BaseModel):
+    """The drawn face an agent wears when it has no picture (``olano/mascots.py``).
+
+    ``shape`` and ``color`` left out are picked from the agent's name.
+    """
+
+    enabled: bool = True  # False = show the emoji instead
+    shape: Literal["star", "circle", "square", "triangle", "flower", "spark"] | None = None
+    color: str | None = None  # "#rrggbb"
+
+    @field_validator("color")
+    @classmethod
+    def _hex_color(cls, value: str | None) -> str | None:
+        from olano.mascots import normalize_color
+
+        if not value:
+            return None
+        color = normalize_color(value)
+        if color is None:
+            raise ValueError('mascot color must be a hex color like "#ff5829"')
+        return color
+
+
 class AgentConfig(BaseModel):
     """Full configuration for a olano agent (agent.json5)."""
 
@@ -2223,8 +2246,11 @@ class AgentConfig(BaseModel):
     # agent's face in the dashboard (cards, playground head, chat assistant
     # avatar). Typically points at a workspace-relative
     # /api/agents/<name>/avatar endpoint that streams an uploaded or
-    # generated PNG/JPG. None falls back to the agent's emoji.
+    # generated PNG/JPG. None falls back to the mascot.
     avatar_url: str | None = None
+    # The drawn face used when there is no avatar image. Creation writes a random
+    # shape and color; an agent without the block gets a stable one from its name.
+    mascot: MascotConfig = Field(default_factory=MascotConfig)
 
     # Archetype (pre-configured template this agent derives from)
     archetype: str | None = None  # e.g. "merli", "lionFinance", "lionDev"

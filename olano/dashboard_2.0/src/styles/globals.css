@@ -1544,11 +1544,6 @@ button.agent-group-label:hover {
 .agent-item.active {
   color: var(--text);
 }
-.agent-item-emoji {
-  font-size: 13px;
-  line-height: 1;
-  flex-shrink: 0;
-}
 .agent-item-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7788,6 +7783,92 @@ a.notification-row-main:focus-visible {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
 }
 
+
+/* A mascot is a shape on nothing (olano/mascots.py), so the tile, ring and edge
+   drawn for photos and initials come off behind it. They are mostly inline
+   styles, hence !important. */
+img[src^="/api/mascots/"] {
+  background: none !important;
+  box-shadow: none !important;
+}
+.face-tile:has(> img[src^="/api/mascots/"]),
+.avatar-sm:has(> img[src^="/api/mascots/"]) {
+  background: none !important;
+  border-color: transparent !important;
+}
+
+.mascot-picker {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.mascot-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.mascot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mascot-shape {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.mascot-shape[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.mascot-color {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.mascot-color[aria-pressed="true"],
+.mascot-color.is-on {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+.mascot-color.is-custom {
+  background: conic-gradient(#e63946, #ffc02e, #2fb36d, #58b7ff, #8a63f4, #ff7ab6, #e63946);
+}
+.mascot-color.is-custom:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mascot-color.is-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mascot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.mascot-help {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
 
 .botmark-emoji {
   display: inline-flex;

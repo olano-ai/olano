@@ -24,6 +24,7 @@ import { useI18n } from "../../core/i18n";
 import { usePersistentState } from "../../core/usePersistentState";
 import type { Agent } from "../../core/types";
 import { AgentsIcon, CheckIcon, ChevronDownIcon } from "../../ui/icons";
+import { BotMark } from "../agents/BotMark";
 import { agentStatus, statusColor } from "../agents/helpers";
 
 export interface AgentPickerProps {
@@ -119,7 +120,7 @@ export function AgentPicker({ variant = "sidebar", rowExtra, emptyLabel, classNa
         onClick={() => choose(a.name)}
       >
         <span className="agent-status-dot" style={{ background: statusColor(agentStatus(a)) }} />
-        {a.emoji && <span className="agent-item-emoji">{a.emoji}</span>}
+        <BotMark name={a.name} avatarUrl={a.avatar_url} emoji={a.emoji} size={16} />
         <span className="agent-item-name">{a.name}</span>
         {rowExtra?.(a)}
         {selected && <CheckIcon size={14} className="agent-item-check" />}
@@ -157,7 +158,7 @@ export function AgentPicker({ variant = "sidebar", rowExtra, emptyLabel, classNa
       >
         <span className="agent-picker-current">
           <span className="agent-status-dot" style={{ background: statusColor(currentStatus) }} />
-          {current?.emoji && <span className="agent-item-emoji">{current.emoji}</span>}
+          {current && <BotMark name={current.name} avatarUrl={current.avatar_url} emoji={current.emoji} size={16} />}
           <span className="agent-picker-name">{agent || t("nav.agents")}</span>
         </span>
         <ChevronDownIcon className="agent-picker-chev" size={14} strokeWidth={2} />

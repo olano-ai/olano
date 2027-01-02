@@ -7,6 +7,7 @@ authoritative schema is `olano/config/agent_config.py` (`AgentConfig`).
 - `name` (str, required) — unique slug; also the directory name.
 - `description` (str) — one-line summary shown in lists/dashboard.
 - `emoji`, `color`, `label`, `avatar_url` — presentation.
+- `mascot` (`{shape, color, enabled}`): the face without an `avatar_url`. `shape`: star, circle, square, triangle, flower, spark; `color`: `#rrggbb`. Random at creation; `enabled: false` shows the `emoji`.
 - `archetype` (str|null) — the template this agent derives from.
 
 ## Model & prompt
